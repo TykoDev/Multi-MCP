@@ -4,8 +4,20 @@
  */
 import { assert, assertEquals } from '@std/assert';
 import { fromFileUrl } from '@std/path';
+import { CATALOG, DEFAULT_SCOPES } from '@tykotech/mcp';
 
 const ROOT = fromFileUrl(new URL('../..', import.meta.url));
+
+/**
+ * The browser tools a stdio child spawned here lists, by name: DEFAULT_SCOPES, no data directory, no encoder (no run
+ * grant), no HTTP mount (no live view, signed links or handoff), and `egress` only where its net grant is public.
+ */
+function stdioBrowserTools(egress: boolean): string[] {
+	return CATALOG.filter((tool) =>
+		(tool.scope === undefined || DEFAULT_SCOPES.includes(tool.scope)) &&
+		(tool.available?.({ persistence: false, recording: false, egress, headRouting: null }) ?? true)
+	).map((tool) => tool.name).sort();
+}
 
 type Message = Record<string, unknown>;
 
@@ -154,7 +166,7 @@ Deno.test('stdio: initialize, grouped tools/list, a call by name, and the opened
 		) {
 			assert(browser.includes(name), name);
 		}
-		assertEquals(browser.length, 47, browser.join(','));
+		assertEquals([...browser].sort(), stdioBrowserTools(false));
 	});
 });
 
@@ -166,7 +178,7 @@ Deno.test('stdio: browser_head is offered exactly when a public outbound grant i
 		assert(listed.includes('browser_head'), listed.join(','));
 		const unchanged = ['browser_close_all', 'browser_evaluate', 'browser_record', 'browser_run_task'];
 		assertEquals(unchanged.filter((name) => listed.includes(name)), []);
-		assertEquals(listed.filter((name) => name.startsWith('browser_')).length, 48);
+		assertEquals(listed.filter((name) => name.startsWith('browser_')).sort(), stdioBrowserTools(true));
 	}, '127.0.0.1,docs.example');
 });
 

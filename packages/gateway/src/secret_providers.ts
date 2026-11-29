@@ -1,5 +1,5 @@
 /** External secret providers — HashiCorp Vault KV v2 and 1Password Connect. */
-import { readCappedBody } from './body_cap.ts';
+import { jsonObject, readCappedBody } from './body_cap.ts';
 
 /** A parsed reference: which provider holds the secret, and where. */
 export type SecretRef =
@@ -240,11 +240,6 @@ async function getJson(
 	}
 }
 
-/** A JSON object, or `null`. */
-function record(value: unknown): Record<string, unknown> | null {
-	return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
-}
-
 /**
  * HashiCorp Vault, KV secrets engine version 2: `GET {addr}/v1/{mount}/data/{path}` with `X-Vault-Token` (and
  * `X-Vault-Namespace` on Enterprise); the value is `data.data[key]`.
@@ -262,8 +257,8 @@ export class VaultKv2Provider implements SecretProvider {
 		const url = apiUrl(this.#options.url, ['v1', ref.mount, 'data', ...ref.path.split('/')]);
 		const headers: Record<string, string> = { accept: 'application/json', 'x-vault-token': this.#options.token };
 		if (this.#options.namespace !== undefined) headers['x-vault-namespace'] = this.#options.namespace;
-		const body = record(await getJson(this.#options, url, headers, signal));
-		const data = record(record(body?.data)?.data);
+		const body = jsonObject(await getJson(this.#options, url, headers, signal));
+		const data = jsonObject(jsonObject(body?.data)?.data);
 		if (data === null) throw new ProviderReadError('the secret has no current version');
 		if (!Object.hasOwn(data, ref.key)) throw new ProviderReadError('the secret has no such key');
 		const value = data[ref.key];
@@ -288,7 +283,7 @@ export class OnePasswordConnectProvider implements SecretProvider {
 	async read(ref: SecretRef, signal: AbortSignal): Promise<string> {
 		if (ref.provider !== '1password') throw new ProviderReadError('the reference names another provider');
 		const url = apiUrl(this.#options.url, ['v1', 'vaults', ref.vault, 'items', ref.item]);
-		const body = record(
+		const body = jsonObject(
 			await getJson(
 				this.#options,
 				url,
@@ -296,7 +291,7 @@ export class OnePasswordConnectProvider implements SecretProvider {
 				signal,
 			),
 		);
-		const fields = Array.isArray(body?.fields) ? body.fields.map(record).filter((field) => field !== null) : [];
+		const fields = Array.isArray(body?.fields) ? body.fields.map(jsonObject).filter((field) => field !== null) : [];
 		const byId = fields.find((field) => field.id === ref.field);
 		const byLabel = fields.filter((field) => field.label === ref.field);
 		if (byId === undefined && byLabel.length > 1) throw new ProviderReadError('more than one field carries that label');

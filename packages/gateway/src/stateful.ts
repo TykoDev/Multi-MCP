@@ -9,6 +9,7 @@ import {
 	type SessionRegistry,
 	watchResourceChanges,
 } from '@tykotech/mcp';
+import { jsonObject } from './body_cap.ts';
 import type { Logger } from './logger.ts';
 
 /** Header the 2025 revision carries the transport session in. */
@@ -91,8 +92,7 @@ function initParamsOf(parsedBody: unknown): InitParams | null {
 	if (message?.method !== 'initialize' || params === undefined || typeof params.protocolVersion !== 'string') {
 		return null;
 	}
-	const object = (value: unknown): Record<string, unknown> =>
-		value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+	const object = (value: unknown): Record<string, unknown> => jsonObject(value) ?? {};
 	return {
 		protocolVersion: params.protocolVersion,
 		capabilities: object(params.capabilities),
@@ -146,10 +146,6 @@ export class StatefulMount {
 			? undefined
 			: new DurableJsonFile(options.persistPath, { logger: options.logger });
 		this.#restore();
-	}
-
-	get size(): number {
-		return this.#sessions.size;
 	}
 
 	/** Session ids currently held, for tests and diagnostics. */

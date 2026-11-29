@@ -13,7 +13,7 @@
 import {
 	type AccountKey,
 	api,
-	ApiError,
+	isForbidden,
 	type MintedKey,
 	type PublicUser,
 	type ScopeInfo,
@@ -25,23 +25,25 @@ import { onLeave } from './lifecycle.ts';
 import { clearCommands, registerCommands } from './palette.ts';
 import { field, formActions, passwordInput } from './password_dialog.ts';
 import {
+	ago,
 	avatar,
 	busy,
 	button,
 	confirmButton,
 	copyButton,
 	empty,
+	glyphMark,
 	iconButton,
 	messageOf,
 	openModal,
 	poll,
-	relativeTime,
 	scopeChips,
 	skeleton,
 	statTile,
 	tag,
 	tip,
 	toast,
+	when,
 } from './ui.ts';
 import { type Navigate, renderShell } from './shell.ts';
 
@@ -58,11 +60,6 @@ export function adoptVocabulary(declared: ScopeInfo[]): void {
 
 function isExplicit(scope: string): boolean {
 	return vocabulary.find((entry) => entry.scope === scope)?.explicit === true;
-}
-
-/** A glyph whose meaning is its tooltip and accessible name. */
-function glyph(name: IconName, meaning: string, className: string): HTMLElement {
-	return el('span', { class: className, role: 'img', 'aria-label': meaning, 'data-tip': meaning }, [icon(name)]);
 }
 
 /** A one-click selection the picker offers in its header ("Defaults", "Clear", "All"). */
@@ -91,7 +88,8 @@ function scopePicker(
 	const count = el('span', { class: 'acct-picker-count' });
 	const boxes = offered.map(({ scope, grants: hint, explicit }) => {
 		const id = `scope-${serial}-${scope}`;
-		const box = el('input', { type: 'checkbox', id, value: scope, class: 'acct-scope-box' });
+		// The checkbox stays a real, focusable control, out of sight; the row is its picture.
+		const box = el('input', { type: 'checkbox', id, value: scope, class: 'acct-scope-box sr-only' });
 		box.checked = initial.includes(scope);
 		const row = el('label', {
 			class: `acct-scope${explicit ? ' explicit' : ''}`,
@@ -438,10 +436,7 @@ export function usersView(navigate: Navigate): void {
 						]),
 						el('div', { class: 'acct-key-facts' }, [
 							scopeChips(key.scopes, key.scopes, key.scopes.filter(isExplicit)),
-							el('span', { class: 'acct-fact', 'data-tip': new Date(key.created_at).toLocaleString() }, [
-								icon('clock'),
-								el('span', { text: relativeTime(key.created_at) }),
-							]),
+							when(key.created_at, 'Created', 'acct-fact', 'clock'),
 						]),
 					]),
 					revoke,
@@ -617,8 +612,13 @@ export function usersView(navigate: Navigate): void {
 				fact('shield', 'Role', roleOf(user)),
 				fact('login', 'Open sign-ins', String(user.sessions)),
 				fact('key', 'API keys', String(user.keys?.length ?? 0)),
-				fact('calendar', 'Created', relativeTime(user.created_at), new Date(user.created_at).toLocaleString()),
-				fact('clock', 'Updated', relativeTime(user.updated_at), new Date(user.updated_at).toLocaleString()),
+				fact(
+					'calendar',
+					'Created',
+					ago(user.created_at, 'acct-stat-value'),
+					new Date(user.created_at).toLocaleString(),
+				),
+				fact('clock', 'Updated', ago(user.updated_at, 'acct-stat-value'), new Date(user.updated_at).toLocaleString()),
 			]),
 			el('section', { class: 'acct-section' }, [
 				el('div', { class: 'acct-section-head' }, [
@@ -689,7 +689,7 @@ export function usersView(navigate: Navigate): void {
 			head.replaceChildren(
 				el('div', { class: 'acct-avatar' }, [
 					avatar(current.username, 'lg'),
-					...(current.scopes.includes('admin') ? [glyph('shield', 'Administrator', 'acct-admin')] : []),
+					...(current.scopes.includes('admin') ? [glyphMark('shield', 'Administrator', 'acct-admin')] : []),
 				]),
 				el('div', { class: 'acct-who' }, [
 					el('div', { class: 'acct-name-row' }, [
@@ -730,9 +730,9 @@ export function usersView(navigate: Navigate): void {
 		const admin = user.scopes.includes('admin');
 		const status = statusOf(user);
 		const keyCount = user.keys?.length ?? 0;
-		const stat = (value: string, label: string, live = false): HTMLElement =>
+		const stat = (value: string | HTMLElement, label: string, live = false): HTMLElement =>
 			el('span', { class: `acct-card-stat${live ? ' live' : ''}` }, [
-				el('span', { class: 'acct-card-stat-value', text: value }),
+				typeof value === 'string' ? el('span', { class: 'acct-card-stat-value', text: value }) : value,
 				el('span', { class: 'acct-card-stat-label', text: label }),
 			]);
 		const node = el('button', {
@@ -744,7 +744,7 @@ export function usersView(navigate: Navigate): void {
 			el('span', { class: 'acct-card-head' }, [
 				el('span', { class: 'acct-avatar' }, [
 					avatar(user.username, 'lg'),
-					...(admin ? [glyph('shield', 'Administrator', 'acct-admin')] : []),
+					...(admin ? [glyphMark('shield', 'Administrator', 'acct-admin')] : []),
 				]),
 				el('span', { class: 'acct-who' }, [
 					el('span', { class: 'acct-name-row' }, [
@@ -758,7 +758,7 @@ export function usersView(navigate: Navigate): void {
 			el('span', { class: 'acct-card-stats' }, [
 				stat(String(user.sessions), user.sessions === 1 ? 'sign-in' : 'sign-ins', user.sessions > 0),
 				stat(String(keyCount), keyCount === 1 ? 'API key' : 'API keys'),
-				stat(relativeTime(user.updated_at), 'updated'),
+				stat(ago(user.updated_at, 'acct-card-stat-value'), 'updated'),
 			]),
 			el('span', { class: 'acct-card-scopes' }, [
 				el('span', { class: 'acct-card-scopes-label', text: `${user.scopes.length}/${vocabulary.length} scopes` }),
@@ -845,7 +845,7 @@ export function usersView(navigate: Navigate): void {
 		} catch (cause) {
 			if (list.querySelector('.skeleton-group') !== null) clear(list);
 			showNotice(
-				cause instanceof ApiError && cause.status === 403
+				isForbidden(cause)
 					? 'Access denied. Managing accounts requires the admin scope.'
 					: `Could not load accounts: ${messageOf(cause)}`,
 			);

@@ -176,11 +176,6 @@ export class NetworkLog {
 		return this.#evicted;
 	}
 
-	/** The highest `seq` minted so far. */
-	get highWaterMark(): number {
-		return this.#seq;
-	}
-
 	/**
 	 * Subscribes the log to one CDP client's typed `Network.*` events (every attached page and iframe session has
 	 * `Network.enable` from the attach cascade). Returns the unsubscribe; {@linkcode close} also detaches.

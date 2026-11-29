@@ -24,10 +24,38 @@ export function endedTaskRefusal(state: string, action: string): string {
 	return `Task cannot be ${action}: it has already ended (${state.replace('TASK_STATE_', '').toLowerCase()})`;
 }
 
+const ENCODER = new TextEncoder();
+
+/**
+ * The UTF-8 size of `value`'s JSON. Every byte bound in this package (run log, events, artifacts, transcripts) is
+ * measured with it, because `JSON.stringify(...).length` counts UTF-16 code units and lets non-ASCII text pass a
+ * byte bound up to three times over.
+ */
+export function jsonBytes(value: unknown): number {
+	return ENCODER.encode(JSON.stringify(value ?? null)).length;
+}
+
+/**
+ * Truncates to at most `limit` UTF-8 bytes, keeping as many as fit. The cut backs off past continuation bytes
+ * (`10xxxxxx`) to the start of a sequence, so no character, astral ones included, is split.
+ */
+export function clip(text: string, limit: number): string {
+	const bytes = ENCODER.encode(text);
+	if (bytes.length <= limit) return text;
+	let end = limit;
+	while (end > 0 && (bytes[end]! & 0xc0) === 0x80) end -= 1;
+	return new TextDecoder().decode(bytes.subarray(0, end));
+}
+
+/** Whether `value` is a plain JSON object: not null, not an array. The one such guard in this package. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
 /** Reject non-object protocol envelopes rather than coercing untrusted values. */
 export function object(value: unknown): Record<string, unknown> {
-	if (!value || typeof value !== 'object' || Array.isArray(value)) throw new AgentError(-32602, 'Expected an object');
-	return value as Record<string, unknown>;
+	if (!isRecord(value)) throw new AgentError(-32602, 'Expected an object');
+	return value;
 }
 
 /** A bounded string identifier, never an executable or filesystem selector. */
@@ -118,7 +146,7 @@ export class EventQueue {
 	constructor(private readonly limit = 256, private readonly byteLimit = 2 * 1024 * 1024) {}
 	push(value: Record<string, unknown>): void {
 		if (this.#closed) return;
-		const size = new TextEncoder().encode(JSON.stringify(value)).length;
+		const size = jsonBytes(value);
 		if (this.#items.length >= this.limit || this.#bytes + size > this.byteLimit) {
 			this.close();
 			this.#items = [];
@@ -137,7 +165,7 @@ export class EventQueue {
 		while (!this.#items.length && !this.#closed) await new Promise<void>((resolve) => this.#waiter = resolve);
 		this.#waiter = undefined;
 		const value = this.#items.shift();
-		if (value) this.#bytes -= new TextEncoder().encode(JSON.stringify(value)).length;
+		if (value) this.#bytes -= jsonBytes(value);
 		return value;
 	}
 }

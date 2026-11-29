@@ -7,7 +7,7 @@
  * `a2ui_*` tools to its allowlist, still intersected with the caller's rights. Settings are read at every use, so a
  * change applies to the next task.
  */
-import { AgentError } from './util.ts';
+import { AgentError, isRecord } from './util.ts';
 
 /** The ids a request may name. Wire-frozen (`task.metadata.agent`, the endpoint path). */
 export type AgentProfileId = 'sloplord';
@@ -145,10 +145,6 @@ export function settingAllows(setting: AgentSetting, name: string): boolean {
 	return (setting.memory || !MEMORY_TOOLS.has(name)) && (setting.a2ui || !isA2uiTool(name));
 }
 
-function plainObject(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
 function flag(value: unknown, fallback: boolean, field: string): boolean {
 	if (value === undefined) return fallback;
 	if (typeof value !== 'boolean') throw new AgentError(-32602, `must be true or false, field ${field}`);
@@ -159,7 +155,7 @@ function modelChoice(value: unknown, field: string): AgentModelChoice | null {
 	if (value === null) return null;
 	const text = (raw: unknown): raw is string => typeof raw === 'string' && raw.length > 0 && raw.length <= 256;
 	if (
-		!plainObject(value) || Object.keys(value).some((key) => key !== 'provider' && key !== 'model') ||
+		!isRecord(value) || Object.keys(value).some((key) => key !== 'provider' && key !== 'model') ||
 		!text(value.provider) || !text(value.model)
 	) throw new AgentError(-32602, `must be null or {provider, model}, field ${field}`);
 	return { provider: value.provider, model: value.model };
@@ -170,11 +166,11 @@ function modelChoice(value: unknown, field: string): AgentModelChoice | null {
  * fields are refused (`-32602`, the field named, never the value), so a typo never silently does nothing.
  */
 export function parseAgentSettings(value: unknown, base: AgentSettings = DEFAULT_AGENT_SETTINGS): AgentSettings {
-	if (!plainObject(value)) throw new AgentError(-32602, 'must be an object, field agents');
+	if (!isRecord(value)) throw new AgentError(-32602, 'must be an object, field agents');
 	const out: Record<string, AgentSetting> = { ...base };
 	for (const [id, entry] of Object.entries(value)) {
 		if (!(AGENT_IDS as readonly string[]).includes(id)) throw new AgentError(-32602, `unknown agent, field ${id}`);
-		if (!plainObject(entry)) throw new AgentError(-32602, `must be an object, field ${id}`);
+		if (!isRecord(entry)) throw new AgentError(-32602, `must be an object, field ${id}`);
 		const extra = Object.keys(entry).find((key) => !['model', 'a2a', 'a2ui', 'memory'].includes(key));
 		if (extra !== undefined) throw new AgentError(-32602, `unknown setting, field ${id}.${extra}`);
 		const prior = base[id as AgentId];
@@ -193,11 +189,11 @@ export function parseAgentSettings(value: unknown, base: AgentSettings = DEFAULT
  * switch), so a document saved before its removal still parses. Storage only: a request naming either is refused.
  */
 export function withoutRetiredSettings(value: unknown): unknown {
-	if (!plainObject(value)) return value;
+	if (!isRecord(value)) return value;
 	const out: Record<string, unknown> = {};
 	for (const [id, raw] of Object.entries(value)) {
 		if (id === 'acp') continue;
-		if (!plainObject(raw)) out[id] = raw;
+		if (!isRecord(raw)) out[id] = raw;
 		else {
 			const { acp: _retired, ...rest } = raw;
 			out[id] = rest;

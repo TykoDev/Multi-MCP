@@ -199,8 +199,9 @@ secret, and there is no rotation command. A backup of `/data` holds cookies, fil
 ## How it is checked
 
 - CI (`.github/workflows/ci.yml`, read-only token, actions pinned by commit): fmt, lint, types, `gate:tasks` and the
-  unit tier on Linux, Windows and macOS; the browser and stdio tiers; the coverage gate over the unit and browser tiers;
-  the image verifier; `deno audit`. The sandbox and Compose tiers run by hand.
+  unit tier on Linux, Windows and macOS; the stdio tier; the coverage gate over the unit and browser tiers (the browser
+  tier's run); the image verifier; the sandbox tier's cages under their AppArmor profile; `deno audit`. The Docker
+  backend and Compose tiers run by hand.
 - `packages/cli/setup_test.ts`: every file a compose file mounts is written `0644` in a `0700` folder, kept and repaired
   on a second run, and replaced by unit; the scopes; the AppArmor unit; `.env` equals `.env.example`.
 - `tests/unit/images_test.ts`: digest-pinned bases, the image `CMD`s (no compose file restates the gateway's), the

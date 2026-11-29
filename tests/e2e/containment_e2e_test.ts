@@ -160,8 +160,15 @@ async function clickById(h: Harness, id: string): Promise<void> {
 }
 
 /**
+ * Refused legs since the test began. The closing quiet window holds the ring to exactly one record per leg, so no leg
+ * waits out a window of its own for a second record that another enforcement layer might add late.
+ */
+let refusedLegs = 0;
+
+/**
  * One containment leg: run `act`, then require exactly one new `request-blocked` record and nothing else blocked, zero
- * requests at the off-list listener, and the tab still on the allowlist.
+ * requests at the off-list listener (none since the test began: it is never cleared), and the tab still on the
+ * allowlist.
  */
 async function expectRefused(
 	h: Harness,
@@ -171,11 +178,9 @@ async function expectRefused(
 	expectTab: (url: string) => boolean = (url) => url.startsWith(s.a),
 ): Promise<EventRecord> {
 	const before = blocked(h).length;
-	s.offHits.length = 0;
 	await act();
 	const record = await poll(`the ${label} block`, () => blocked(h)[before]);
-	// A second record would arrive within this window if another enforcement layer also fired for the same block.
-	await new Promise((resolve) => setTimeout(resolve, 1_000));
+	refusedLegs++;
 	const added = blocked(h).slice(before);
 	assertEquals(added.length, 1, `${label}: one block, one record`);
 	assertEquals(record.payload.containment, 'request-blocked', label);
@@ -203,6 +208,8 @@ Deno.test({
 			const offUrl = (path: string) => `${s.off}${path}?code=${CODE}`;
 			await h.callText('browser_navigate', { url: `${s.a}/home` });
 			const commits = commitRecorder(h);
+			const ringFrom = blocked(h).length;
+			refusedLegs = 0;
 
 			await t.step(
 				'browser_navigate through a 302 hop answers navigation-blocked, origin only',
@@ -246,25 +253,22 @@ Deno.test({
 			// nobody's navigation, adds no ring record. The navigation that would use either is refused like any other.
 			const speculative = async (label: string, page: string, path: string): Promise<void> => {
 				const initial = blocked(h).length;
-				s.offHits.length = 0;
 				await h.callText('browser_navigate', { url: `${s.a}${page}?to=${encodeURIComponent(offUrl(path))}` });
-				// Long enough for a speculation candidate to be fetched (measured: well under a second when it is).
+				// Long enough for a speculation candidate to be fetched (measured: well under a second when it is). Each page
+				// waits its own: a candidate dies with its page, so the closing quiet window cannot stand in for this one.
 				await new Promise((resolve) => setTimeout(resolve, 2_000));
-				const hints = [...s.offHits];
+				assertEquals(s.offHits, [], `${label}: the speculative request must not be sent`);
 				assertEquals(blocked(h).length, initial, `${label}: a refused hint is a log line, not a ring record`);
-				commits.length = 0;
 				const before = blocked(h).length;
-				s.offHits.length = 0;
 				await clickById(h, 'go');
 				const record = await poll(`the ${label} block`, () => blocked(h)[before]);
-				await new Promise((resolve) => setTimeout(resolve, 1_500));
+				refusedLegs++;
 				const added = blocked(h).slice(before);
 				assertEquals(commits.filter((url) => url.startsWith(s.off)), [], `${label}: an off-list document committed`);
 				assertEquals(added.length, 1, `${label}: one block, one record`);
 				assertEquals(record.payload.origin, s.off, label);
 				assertEquals(record.payload.containment, 'request-blocked', label);
 				assertEquals(s.offHits, [], `${label}: the navigation itself must not reach the off-list host`);
-				assertEquals(hints, [], `${label}: the speculative request must not be sent`);
 				assert(!JSON.stringify(added).includes(CODE), `${label}: a query reached the ring`);
 				const state = await h.callStructured<State>('browser_get_state', {});
 				assert(state.url?.startsWith(`${s.a}${page}`), `${label}: the tab left the page: ${state.url}`);
@@ -327,6 +331,19 @@ Deno.test({
 					return listed.some((tab) => tab.url.startsWith(`${s.a}/popped`)) ? listed : undefined;
 				});
 			});
+
+			await t.step(
+				'after one quiet window: one record per refused leg, and nothing off-list ever sent or committed',
+				async () => {
+					// Shared by every leg above: a record from a second enforcement layer, a late request or a late commit lands
+					// within it (measured: well under a second when one does).
+					await new Promise((resolve) => setTimeout(resolve, 1_500));
+					const records = blocked(h).slice(ringFrom);
+					assertEquals(records.length, refusedLegs, JSON.stringify(records.map((record) => record.payload.path)));
+					assertEquals(s.offHits, []);
+					assertEquals(commits.filter((url) => url.startsWith(s.off)), []);
+				},
+			);
 
 			await t.step('the live view’s navigate answers navigation-blocked naming the origin only', async () => {
 				const tabs =

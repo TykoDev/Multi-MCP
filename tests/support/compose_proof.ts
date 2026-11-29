@@ -3,7 +3,8 @@
  * required `--tag` that is not a deployed one, a synthetic admin record in the scratch folder (never
  * `./secrets/ttk_admin_user.json`), and a check of the resolved configuration before anything starts.
  */
-import { DELIMITER, isAbsolute, join, relative, resolve } from '@std/path';
+import { isAbsolute, join, relative, resolve } from '@std/path';
+import { grantedDocker } from '../../scripts/resolve_docker.ts';
 
 /** A Docker tag, short enough that `<tag>-fixture` is one too (Docker allows 128 characters). */
 const TAG = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/;
@@ -143,14 +144,13 @@ export function assertIsolated(
 	}
 }
 
-/** The Docker CLI this process may run: the first on PATH that the run grant names. */
+/** The Docker CLI this process may run: the first on PATH that the run grant names (`scripts/resolve_docker.ts`). */
 export async function dockerExecutable(): Promise<string> {
-	for (const path of (Deno.env.get('PATH') ?? '').split(DELIMITER)) {
-		if (!path) continue;
-		const candidate = resolve(join(path.replace(/^"|"$/g, ''), Deno.build.os === 'windows' ? 'docker.exe' : 'docker'));
-		if ((await Deno.permissions.query({ name: 'run', command: candidate })).state === 'granted') return candidate;
+	const granted = await grantedDocker();
+	if (granted === undefined) {
+		throw new ProofRefused('no Docker CLI on PATH is granted; run the proof through its deno task');
 	}
-	throw new ProofRefused('no Docker CLI on PATH is granted; run the proof through its deno task');
+	return granted;
 }
 
 /** Runs the Docker CLI with `args`; its stdout, or an error carrying both streams. */

@@ -3,7 +3,8 @@
  * render a JSON value as something a person reads at a glance instead of a pretty-printed blob.
  *
  * - An object's scalar members are rows of a {@linkcode factGroup}; an array of scalars is a row of glyph-less chips.
- * - A nested object is its own group inside a `wa-details`, open through `depth` levels (default 2), closed below.
+ * - A nested object is its own group inside a `wa-details`, open through two levels and closed below; the summary
+ *   names it, so a group's own title there is for assistive technology only.
  * - An array of objects is a `<table class="facts-table">` whose columns are the union of the objects' keys.
  * - At the root, members that belong to no nested group gather in a trailing "Other" group — so a key the caller
  *   did not foresee is shown, never dropped; a root with no nested groups is one group titled "Facts".
@@ -12,14 +13,13 @@
  *
  * Everything is built with `el` and text nodes: a value that looks like markup stays the text it is.
  */
+import { isRecord } from './api.ts';
 import { el } from './dom.ts';
 import { factGroup, type FactRow, tag } from './ui.ts';
 
 export interface JsonFactsOptions {
 	/** Dotted key paths from the root to leave out. */
 	readonly omit?: string[];
-	/** Nested groups are open through this depth (the root's members are depth 1). Default 2. */
-	readonly depth?: number;
 	/** Words for a path or a bare key, in place of the key itself. */
 	readonly labels?: Record<string, string>;
 }
@@ -27,10 +27,6 @@ export interface JsonFactsOptions {
 type Rec = Record<string, unknown>;
 
 let serial = 0;
-
-function isRecord(value: unknown): value is Rec {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** A scalar (or anything that is not a row of its own) as text. */
 function textOf(value: unknown): string {
@@ -64,9 +60,11 @@ function table(title: string, items: readonly Rec[]): HTMLElement {
 	]);
 }
 
+/** Nested groups are open through this depth (the root's members are depth 1) and closed below it. */
+const OPEN_DEPTH = 2;
+
 interface Walk {
 	readonly omit: ReadonlySet<string>;
-	readonly open: number;
 	readonly labels: Readonly<Record<string, string>>;
 }
 
@@ -91,7 +89,16 @@ function members(value: Rec, path: string, depth: number, walk: Walk): { rows: F
 	return { rows, groups };
 }
 
-/** A nested object: a collapsible group, open through the configured depth, its own rows first and its children after. */
+/**
+ * A group shown inside a `wa-details`: the summary already shows its title, so the title (the group's first child, in
+ * {@linkcode factGroup} and {@linkcode table} alike) stays its accessible name and is hidden from sight (`.sr-only`).
+ */
+function underSummary(node: HTMLElement): HTMLElement {
+	if (node.classList.contains('fact-group')) node.children[0]?.classList.add('sr-only');
+	return node;
+}
+
+/** A nested object: a collapsible group, open through {@linkcode OPEN_DEPTH}, its own rows first and its children after. */
 function nested(title: string, value: Rec, path: string, depth: number, walk: Walk): HTMLElement {
 	const { rows, groups } = members(value, path, depth, walk);
 	const body = rows.length === 0 && groups.length === 0
@@ -101,15 +108,14 @@ function nested(title: string, value: Rec, path: string, depth: number, walk: Wa
 		class: 'facts-details',
 		appearance: 'plain',
 		summary: title,
-		open: depth <= walk.open,
-	}, body);
+		open: depth <= OPEN_DEPTH,
+	}, body.map(underSummary));
 }
 
 /** A JSON value as fact groups, chips and tables; see the module notes for the shape. */
 export function jsonFacts(value: unknown, opts: JsonFactsOptions = {}): HTMLElement {
 	const walk: Walk = {
 		omit: new Set(opts.omit ?? []),
-		open: opts.depth ?? 2,
 		labels: opts.labels ?? {},
 	};
 	const root = isRecord(value) ? value : { value };

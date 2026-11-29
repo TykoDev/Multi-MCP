@@ -242,11 +242,7 @@ Deno.test('exemptions name real tasks outside the shipped closure, and each is s
 		assertFalse(closure.has(task), `${task} is on the shipped surface and cannot be excused`);
 		assert(why.length > 20, `${task}: say why`);
 		for (const rule of rules) {
-			const fires = rule === 'T3'
-				? unscoped(command).length > 0
-				: rule === 'T4'
-				? !deniesFfiFirst(command)
-				: rule === 'T7' && runGrantViolations(command).length > 0;
+			const fires = rule === 'T3' ? unscoped(command).length > 0 : rule === 'T4' && !deniesFfiFirst(command);
 			assert(fires, `${task}: the ${rule} excuse is not needed; remove it`);
 		}
 	}

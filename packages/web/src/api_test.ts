@@ -9,6 +9,25 @@ import { assert, assertEquals, assertInstanceOf } from '@std/assert';
 
 type Call = { path: string; init: RequestInit };
 
+Deno.test('the SSE reader: LF, CRLF and lone CR end lines; a CR split across chunks ends one line, not two', async () => {
+	const { parseEventStream } = await import('./api.ts');
+	const lf = parseEventStream('event: snapshot\nid: 7\ndata: {"a":1}\n\ndata: x\ndata:  y\n\ndata: tail');
+	assertEquals(lf.events, [
+		{ kind: 'snapshot', data: '{"a":1}', id: '7' },
+		// One space after the colon is the separator; a second one is the value's.
+		{ kind: 'message', data: 'x\n y', id: null },
+	]);
+	assertEquals(lf.rest, 'data: tail', 'an unfinished block waits for the next chunk');
+	const crlf = parseEventStream('event: message\r\ndata: {"id":1}\r\n\r\n: keep-alive\r\n\r\n');
+	assertEquals(crlf.events, [{ kind: 'message', data: '{"id":1}', id: null }], 'a comment dispatches nothing');
+	// A chunk ending inside CRLF: the CR waits, so the LF that follows does not make a blank line of its own.
+	const first = parseEventStream('data: a\r');
+	assertEquals([first.events, first.rest], [[], 'data: a\r']);
+	const second = parseEventStream(`${first.rest}\ndata: b\r\n\r\n`);
+	assertEquals(second.events, [{ kind: 'message', data: 'a\nb', id: null }]);
+	assertEquals(parseEventStream('data: whole', true).events, [{ kind: 'message', data: 'whole', id: null }]);
+});
+
 Deno.test('a download keeps its real name: the UTF-8 form first, the plain name verbatim, never a throw', async () => {
 	const { dispositionName } = await import('./api.ts');
 	// The share's header (gateway share.ts): an ASCII stand-in, then the real name percent-encoded.

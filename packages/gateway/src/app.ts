@@ -60,7 +60,7 @@ import { attachSandboxSessionRoutes } from './sandbox_sessions.ts';
 import { LoginGuard } from './login_guard.ts';
 import type { ServiceHealth } from './service_health.ts';
 import type { LibraryStore, ToolResult } from '@tykotech/mcp';
-import { capRequestBody, LOGIN_BODY_BYTES, readCappedBody } from './body_cap.ts';
+import { capRequestBody, jsonObject, LOGIN_BODY_BYTES, readCappedBody } from './body_cap.ts';
 import {
 	GatewayMetrics,
 	mayReadMetrics,
@@ -1781,7 +1781,7 @@ export async function cappedJson(request: Request, max: number): Promise<Record<
 	if (bytes === 'too-large' || bytes === null) return bytes;
 	try {
 		const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
-		return body !== null && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null;
+		return jsonObject(body);
 	} catch {
 		return null;
 	}
@@ -1791,7 +1791,7 @@ export async function cappedJson(request: Request, max: number): Promise<Record<
 async function jsonBody(c: Context): Promise<Record<string, unknown> | null> {
 	try {
 		const body: unknown = await c.req.json();
-		return body !== null && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null;
+		return jsonObject(body);
 	} catch {
 		return null;
 	}
@@ -1833,7 +1833,7 @@ async function optionalJsonBody(c: Context): Promise<Record<string, unknown> | n
 	if (text.trim() === '') return {};
 	try {
 		const body: unknown = JSON.parse(text);
-		return body !== null && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : null;
+		return jsonObject(body);
 	} catch {
 		return null;
 	}

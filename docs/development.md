@@ -56,7 +56,7 @@ Each package exposes only `mod.ts`; dependencies point downward: `bus`/`cdp`/`wi
 | `agents`  | Task runtime, A2A server and peer client (`a2a.ts`), the built-in model agent (`model/`), agent settings.           |
 | `gateway` | Hono app: auth, `/mcp`, REST, live view, recorder, event streams, users, `ttk.db`, vault, memory.                   |
 | `web`     | The control-plane single-page app and the three MCP Apps embeds (live view, surface, terminal).                     |
-| `cli`     | Composition root: `serve`, `stdio`, `setup`, `seed`, `doctor`, `healthcheck`, `version`.                            |
+| `cli`     | Composition root: `serve`, `stdio`, `setup`, `seed`, `doctor`, `version`.                                           |
 
 `bus`, `cdp` and `browser` are vendored (each package's `VENDOR.md` says from where): change them only when necessary,
 and say why at the changed site.
@@ -112,9 +112,8 @@ deno task dev                # http://127.0.0.1:8787, with file watching
 1. Handler in `packages/mcp/src/tools/`, output schema in `OUTPUT` in `packages/mcp/src/schemas.ts`.
 2. Catalog entry (`def({…})`) in `packages/mcp/src/catalog/*.ts`: name, title, description, Zod input schema, `mutates`,
    `outputSchema`, `handler`; optional `hints`, `scope` and `available`.
-3. Pin it where the unit tier lists every tool: the names and the annotation `TABLE` in
-   `packages/mcp/src/catalog_test.ts`, the output-schema proof in `schemas_test.ts`; and the browser counts in
-   `tests/stdio/stdio_e2e_test.ts`. Add a browser-tier test in `tests/e2e/`.
+3. Pin it where the unit tier lists every tool: the annotation `TABLE` in `packages/mcp/src/catalog_test.ts` and the
+   output-schema proof in `schemas_test.ts`. Add a browser-tier test in `tests/e2e/`.
 4. Add it to [MCP reference](reference/mcp.md#tools) and update the stated counts there, in `README.md` and in
    `AGENTS.md` (`tests/unit/docs_claims_test.ts` checks the docs).
 
@@ -122,16 +121,17 @@ deno task dev                # http://127.0.0.1:8787, with file watching
 
 Pick the lowest tier that proves the change. Every tier denies FFI first; Grants is what it allows.
 
-| Tier      | Command                            | Runs and proves                                                                                                                                                               | Grants                                                                                                             | Needs                                            |
-| --------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
-| Gate      | `deno task ok`                     | `fmt:check`, `lint`, `check`, `gate:tasks`, `gate:lock`, then the unit tier                                                                                                   | The unit tier's                                                                                                    | —                                                |
-| Unit      | `deno task test:unit`              | Every package (not `packages/cdp/tests/`), `tests/unit/` and `tests/agents/` (A2A, peers, the task runtime, the model loop and provider clients, SlopLord, on loopback fakes) | Net `127.0.0.1,localhost`; bare read and write; env `TTK_*` and the test names                                     | —                                                |
-| Browser   | `deno task test:browser`           | `tests/e2e/` and `packages/cdp/tests/`: every catalog tool, live view, events, files, the web app, the CDP launcher on a real browser                                         | Computed by `resolve:chromium` and `tier:paths`: that browser and ffmpeg, temp directories, loopback, a model host | Chromium, `build:web` (ffmpeg for recording)     |
-| stdio     | `deno task test:stdio`             | `tests/stdio/`: the CLI over pipes, grouped and flat tool lists, confirmations                                                                                                | Bare run and env (the children it spawns), read `.`, net `127.0.0.1`                                               | —                                                |
-| Container | `deno task test:container [<tag>]` | `tests/container/verify_container.ts`: the image from outside (tool set, Chromium sandbox flags, allowlist, signed links)                                                     | `docker` by name, unscoped net and env, read `.`                                                                   | Docker, the image (default `tykotech-mcp:0.2.0`) |
-| Sandbox   | `deno task test:sandbox`           | `tests/sandbox/verify_sandbox.ts`: builds the sandbox image, runs `cages_test.ts` and `runner_test.ts` in it, probes the service under production settings                    | The resolved `docker`, read `.`, write `tests/.scratch`, loopback, env `TTK_*,PATH`                                | Docker on Linux                                  |
-| Compose   | `deno task test:compose --tag <t>` | `tests/sandbox/verify_compose.ts`: the default stack (gateway, sandbox) on scratch secrets, the built-in agent on a scripted model                                            | As sandbox                                                                                                         | `tykotech-mcp:<t>`, `tykotech-sandbox:<t>`       |
-| Coverage  | `deno task cov`                    | `cov:unit` and `cov:browser`, merged by `scripts/coverage.ts`: line coverage ≥60% of `packages/mcp/src` and `packages/gateway/src`                                            | Each tier's; `-A` for the merge                                                                                    | As browser                                       |
+| Tier           | Command                                     | Runs and proves                                                                                                                                                                                                                                                                              | Grants                                                                                                                                                                                                      | Needs                                            |
+| -------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Gate           | `deno task ok`                              | `fmt:check`, `lint`, `check`, `gate:tasks`, `gate:lock`, then the unit tier                                                                                                                                                                                                                  | The unit tier's                                                                                                                                                                                             | —                                                |
+| Unit           | `deno task test:unit`                       | Every package (not `packages/cdp/tests/`), `tests/unit/` and `tests/agents/` (A2A, peers, the task runtime, the model loop and provider clients, SlopLord, on loopback fakes)                                                                                                                | Net `127.0.0.1,localhost`; bare read and write; env `TTK_*` and the test names                                                                                                                              | —                                                |
+| Browser        | `deno task test:browser`                    | `tests/e2e/` and `packages/cdp/tests/`: every catalog tool, live view, events, files, the web app, the CDP launcher on a real browser                                                                                                                                                        | Computed by `resolve:chromium` and `tier:paths`: that browser and ffmpeg, temp directories, loopback, a model host; env as unit, the OS names and `HTTP_PROXY,HTTPS_PROXY` (the CDP handshake's proxy test) | Chromium, `build:web` (ffmpeg for recording)     |
+| stdio          | `deno task test:stdio`                      | `tests/stdio/`: the CLI over pipes, grouped and flat tool lists, confirmations                                                                                                                                                                                                               | Bare run and env (the children it spawns), read `.`, net `127.0.0.1`                                                                                                                                        | —                                                |
+| Container      | `deno task test:container [<tag>]`          | `tests/container/verify_container.ts`: the image from outside (tool set, Chromium sandbox flags, allowlist, signed links)                                                                                                                                                                    | The resolved `docker`, unscoped net and env, read `.`                                                                                                                                                       | Docker, the image (default `tykotech-mcp:0.2.0`) |
+| Sandbox        | `deno task test:sandbox`                    | `tests/sandbox/verify_sandbox.ts`: builds the sandbox image, runs `cages_test.ts` and `runner_test.ts` in it, probes the service under production settings                                                                                                                                   | The resolved `docker`, read `.`, write `tests/.scratch`, loopback, env `TTK_*,PATH`                                                                                                                         | Docker on Linux                                  |
+| Docker backend | `deno task test:sandbox:docker [--tag <t>]` | `tests/sandbox/verify_docker_backend.ts`: builds both sandbox images under `<t>` (default `verify`; `--no-build` reuses them) and runs the opt-in overlay's sandbox command with the socket: workspace hardening, exec, sessions, disk use, registries mode, reconciliation across a restart | The resolved `docker`, read `.` and the Docker socket, write `tests/.scratch`, loopback, env `PATH`                                                                                                         | Docker                                           |
+| Compose        | `deno task test:compose --tag <t>`          | `tests/sandbox/verify_compose.ts`: the default stack (gateway, sandbox) on scratch secrets, the built-in agent on a scripted model                                                                                                                                                           | As sandbox                                                                                                                                                                                                  | `tykotech-mcp:<t>`, `tykotech-sandbox:<t>`       |
+| Coverage       | `deno task cov`                             | `cov:unit` and `cov:browser`, merged by `scripts/coverage.ts`: line coverage ≥60% of `packages/mcp/src` and `packages/gateway/src`                                                                                                                                                           | Each tier's; `-A` for the merge                                                                                                                                                                             | As browser                                       |
 
 Anything touching a Dockerfile, `docker/ttk`, the compose files, the start scripts or a tool's availability must pass
 the container tier:
@@ -146,10 +146,10 @@ The Compose tier refuses deployed tags, never pulls, and uses scratch secrets on
 browser unless `BUA_REQUIRE_BROWSER=1` (`BUA_TEST_CHROMIUM` pins one); its sampling tests also run against a real model
 when `TTK_MODEL_BASE_URL`, an `openai_compatible_api` file or `ANTHROPIC_API_KEY` names one
 (`scripts/model_endpoint.ts`). Two tests pin the docs to the code: `tests/unit/docs_claims_test.ts` (every tool named
-under `docs/`, every stated tool count) and `packages/web/src/config_catalog_test.ts`
-([environment variables](reference/environment-variables.md) against the settings catalogue).
-`tests/unit/fixture_manifest_test.ts` holds every page in `tests/fixtures/manifest.json` to its pinned `html_sha256`, so
-a fixture page cannot change without a new capture.
+under `docs/`, every stated tool count, and the per-credential counts derived from the scopes and availability) and
+`packages/web/src/config_catalog_test.ts` ([environment variables](reference/environment-variables.md) against the
+settings catalogue). `tests/unit/fixture_manifest_test.ts` holds every page in `tests/fixtures/manifest.json` to its
+pinned `html_sha256`, so a fixture page cannot change without a new capture.
 
 **Windows.** Deno's kill (SIGTERM is TerminateProcess) stops only the process it started, so `LaunchedBrowser.close`
 first asks the browser to shut down its whole process tree over CDP `Browser.close` (`closeOverCdp` in
@@ -168,8 +168,10 @@ Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe' OR Name = 'chrome.exe
 	ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 ```
 
-CI (`.github/workflows/ci.yml`) runs the gate on Linux, Windows and macOS, the browser and stdio tiers, coverage, the
-container tier and `deno audit`.
+CI (`.github/workflows/ci.yml`) runs the gate on Linux, Windows and macOS; one job for the coverage gate, whose
+`cov:browser` is the browser tier's only run, and the stdio tier; the container and sandbox tiers; and `deno audit`. The
+sandbox job loads `docker/apparmor-sandbox` first, as `setup` does on an AppArmor host. The Docker backend and Compose
+tiers run by hand.
 
 ## Commands
 
@@ -189,35 +191,34 @@ exit 1.
 | `doctor --new-admin <u> [--password] [--scopes] [--force]`                  | Write a new admin account record (every scope; with `--scopes` those plus `admin`); a generated password is shown once. Written while the stack is down, it replaces that account's credentials at the next start.   |
 | `doctor --new-db-key [--force]`                                             | Write a new database key (`--force` orphans every stored secret).                                                                                                                                                    |
 | `doctor --grant <u> --scopes <l> [--data-dir]`                              | Set an account's scopes offline (gateway stopped) in `users.json`, to recover administration.                                                                                                                        |
-| `healthcheck`                                                               | Probe `127.0.0.1:<TTK_PORT>/healthz`; exit 0 when healthy.                                                                                                                                                           |
 | `version`                                                                   | Print the version.                                                                                                                                                                                                   |
 
 ### Tasks
 
 `deno task` lists every task with its description, grouped run → build → quality → tests → grant helpers.
 
-| Task                                | Does                                                                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `setup`, `seed`, `doctor`           | The CLI commands above; `seed` and `doctor` pass `--local-defaults`, and `seed` writes `data/ttk.db`.                     |
-| `dev`                               | `serve` with file watching, loopback network only, the host's Chromium.                                                   |
-| `stdio`                             | `stdio` with `dev`'s grants.                                                                                              |
-| `build:web`                         | Bundle the web app and the three MCP Apps embeds into `packages/web/dist`.                                                |
-| `build:image`                       | Build the gateway image `tykotech-mcp:0.2.0` (`docker compose build` builds both images).                                 |
-| `ok`                                | Pre-commit gate: `fmt:check`, `lint`, `check`, `gate:tasks`, `gate:lock`, `test:unit`.                                    |
-| `fmt`, `fmt:check`, `lint`, `check` | Formatting, lint, type-check.                                                                                             |
-| `gate:tasks`, `gate:lock`, `audit`  | Task-table lint, frozen lockfile (`deno install --frozen`), dependency advisories (`deno audit`).                         |
-| `test:<tier>`                       | The test tiers (above).                                                                                                   |
-| `cov`, `cov:unit`, `cov:browser`    | Each `cov:<tier>` is `test:<tier>` with `--coverage`, so a tier and its coverage run share one matrix; `cov` merges them. |
-| `resolve:chromium`, `chromium:read` | Helpers: the Chromium the tasks and tiers grant and launch; the read grant its discovery needs.                           |
-| `tier:paths`, `paths:serve`         | Helpers: temp, ffmpeg and model-endpoint grants for the tiers; the temp and ffmpeg grants of `dev` and `stdio`.           |
-| `resolve:docker`                    | Helper: the absolute `docker` path the sandbox and Compose tiers grant.                                                   |
+| Task                                | Does                                                                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `setup`, `seed`, `doctor`           | The CLI commands above; `seed` and `doctor` pass `--local-defaults`, and `seed` writes `data/ttk.db`.                           |
+| `dev`                               | `serve` with file watching, loopback network only, the host's Chromium.                                                         |
+| `stdio`                             | `stdio` with `dev`'s grants.                                                                                                    |
+| `build:web`                         | Bundle the web app and the three MCP Apps embeds into `packages/web/dist`.                                                      |
+| `build:image`                       | Build the gateway image `tykotech-mcp:0.2.0` (`docker compose build` builds both images).                                       |
+| `ok`                                | Pre-commit gate: `fmt:check`, `lint`, `check`, `gate:tasks`, `gate:lock`, `test:unit`.                                          |
+| `fmt`, `fmt:check`, `lint`, `check` | Formatting, lint, type-check.                                                                                                   |
+| `gate:tasks`, `gate:lock`, `audit`  | Task-table lint, frozen lockfile (`deno install --frozen`), dependency advisories (`deno audit`).                               |
+| `test:<tier>`                       | The test tiers (above).                                                                                                         |
+| `cov`, `cov:unit`, `cov:browser`    | Each `cov:<tier>` is `test:<tier>` with `--coverage`, so a tier and its coverage run share one matrix; `cov` merges them.       |
+| `resolve:chromium`, `chromium:read` | Helpers: the Chromium the tasks and tiers grant and launch; the read grant its discovery needs.                                 |
+| `tier:paths`, `paths:serve`         | Helpers: temp, ffmpeg and model-endpoint grants for the tiers; the temp and ffmpeg grants of `dev` and `stdio`.                 |
+| `resolve:docker`                    | Helper: the absolute `docker` path every Docker tier grants (`scripts/resolve_docker.ts`, which those tiers import to find it). |
 
 `gate:tasks` (`scripts/check_tasks.ts`) enforces, for every task: no bare parentheses (T1), no interpolated grant lists
 (T2), no unscoped grants (T3), `--deny-ffi` first (T4), absolute `--allow-run` paths (T7). For the shipped tasks (`dev`,
 `stdio`, `doctor`, `setup`, `seed`) T6 requires an env grant that covers `TTK_MODEL_PROVIDERS_FILE`, and neither they
 nor a helper they reach may grant or set a provider-key variable. `MATRIX_EXEMPTIONS` excuses a few tooling tasks from
-T3 or T7, each with its reason, never a shipped task or a helper one reaches; `tests/unit/check_tasks_test.ts` fails on
-an excuse that is not needed.
+T3, each with its reason, never a shipped task or a helper one reaches; `tests/unit/check_tasks_test.ts` fails on an
+excuse that is not needed.
 
 - `test:unit` keeps bare `--allow-read --allow-write`: Deno 2.9's `Deno.symlink` refuses path-scoped grants, and unit
   tests in the gateway, mcp and sandbox packages make links.
@@ -229,7 +230,7 @@ an excuse that is not needed.
 | `scripts/check_tasks.ts`                                            | The `gate:tasks` lint.                                                                                                                                                       |
 | `scripts/coverage.ts`                                               | Merge coverage; gate line coverage ≥60% over `packages/mcp/src` and `packages/gateway/src` (fails on a threshold that is not a number, or when no source line was measured). |
 | `scripts/build_icons.ts`, `scripts/build_embed.ts`                  | Icon sprite; self-contained MCP Apps embed documents.                                                                                                                        |
-| `scripts/healthcheck.ts`, `sandbox_healthcheck.ts`                  | Container health probes.                                                                                                                                                     |
+| `scripts/healthcheck.ts`, `sandbox_healthcheck.ts`                  | The images' `HEALTHCHECK` probes (the gateway's and the sandbox's).                                                                                                          |
 | `scripts/sandbox_seccomp.ts`                                        | Regenerate `docker/seccomp-sandbox.json`.                                                                                                                                    |
 | `scripts/resolve_chromium.ts`, `tier_paths.ts`, `resolve_docker.ts` | Permission grants for tasks and tests.                                                                                                                                       |
 | `scripts/model_endpoint.ts`                                         | Optional real model for the sampling test leg.                                                                                                                               |

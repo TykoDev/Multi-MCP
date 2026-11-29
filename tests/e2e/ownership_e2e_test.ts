@@ -30,7 +30,12 @@ const VIEW_STATE = `(() => {
 		buttons: overlay === null ? [] : Array.from(overlay.querySelectorAll('button')).map((button) =>
 			(button.getAttribute('aria-label') ?? button.textContent).trim()
 		),
-		record: document.querySelector('.lv-toolbar [aria-label="Record"]')?.disabled ?? null,
+		// The inspector's tool tiles (Record among them) stay disabled until the session's meta arrives: null when
+		// none is rendered, so a missing grid cannot pass as "idle".
+		toolsIdle: (() => {
+			const tiles = Array.from(document.querySelectorAll('.lv-inspector .insp-act'));
+			return tiles.length === 0 ? null : tiles.every((tile) => tile.disabled);
+		})(),
 		mints: performance.getEntriesByType('resource').filter((entry) => entry.name.includes('/api/v1/live/ticket')).length,
 		csp: globalThis.__cspReports ?? null,
 	};
@@ -270,20 +275,20 @@ Deno.test({
 							location.hash = ${JSON.stringify(`#/view/${aliceDefault}`)};
 							true`);
 						await wait(`!!document.querySelector('.overlay .overlay-title')`);
-						// Longer than the first three backoff steps (0.75 + 1.5 + 3 s): a retry loop would have minted again.
-						await sleep(5_500);
+						// Twice the first backoff step (0.75 s): a retry loop would have minted again by now.
+						await sleep(1_500);
 						const state = await evaluate<{
 							title: string | null;
 							detail: string | null;
 							buttons: string[];
-							record: boolean | null;
+							toolsIdle: boolean | null;
 							mints: number;
 							csp: string[] | null;
 						}>(VIEW_STATE);
 						assertEquals(state.title, 'This session does not exist for this credential', JSON.stringify(state));
 						assertEquals(state.buttons, ['Back to sessions'], 'one way back, no Reconnect');
 						assertEquals(state.mints, 1, 'unknown-session on the mint is final: no retry loop');
-						assertEquals(state.record, true, 'the tool buttons wait for meta');
+						assertEquals(state.toolsIdle, true, 'the tool buttons wait for meta');
 						assert(!(state.detail ?? '').includes('alice'), 'nothing names the owner');
 						assertEquals(state.csp, [], 'no CSP report on the first Live View');
 						await evaluate(

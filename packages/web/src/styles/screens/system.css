@@ -939,16 +939,6 @@ wa-drawer.sys-composer::part(footer) {
 	outline: 2px solid var(--wa-color-focus);
 	outline-offset: 2px;
 }
-.sys-preset-box {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	margin: 0;
-	padding: 0;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-}
 .sys-preset-name {
 	font-size: 14px;
 	font-weight: 650;

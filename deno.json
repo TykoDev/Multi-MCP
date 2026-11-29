@@ -146,7 +146,7 @@
 		},
 		"test:browser": {
 			"description": "Real-browser tier (tests/e2e, packages/cdp/tests); resolves Chromium, ffmpeg and a model endpoint",
-			"command": "BUA_TEST_CHROMIUM=\"$(deno task -q resolve:chromium --pin || echo)\" TTK_FFMPEG=\"$(deno task -q tier:paths --ffmpeg-pin || echo)\" TTK_MODEL_CONFIG=\"$(deno task -q tier:paths --model-pin || echo)\" deno test --deny-ffi \"--allow-net=$(deno task -q tier:paths --net || echo 127.0.0.1,localhost)\" \"--allow-run=$(deno task -q resolve:chromium --grant || echo ttk-tier/no-chromium-resolved),$(deno task -q tier:paths --ffmpeg)\" \"--allow-read=$(deno task -q tier:paths --read)\" \"--allow-write=$(deno task -q tier:paths --write)\" --allow-env=TTK_*,BUA_*,BROWSER_USE_*,TIMEOUT_*,ANTHROPIC_API_KEY,HOME,USERPROFILE,LOCALAPPDATA,PROGRAMFILES,PATH,TMPDIR,TEMP,TMP tests/e2e/ packages/cdp/tests/"
+			"command": "BUA_TEST_CHROMIUM=\"$(deno task -q resolve:chromium --pin || echo)\" TTK_FFMPEG=\"$(deno task -q tier:paths --ffmpeg-pin || echo)\" TTK_MODEL_CONFIG=\"$(deno task -q tier:paths --model-pin || echo)\" deno test --deny-ffi \"--allow-net=$(deno task -q tier:paths --net || echo 127.0.0.1,localhost)\" \"--allow-run=$(deno task -q resolve:chromium --grant || echo ttk-tier/no-chromium-resolved),$(deno task -q tier:paths --ffmpeg)\" \"--allow-read=$(deno task -q tier:paths --read)\" \"--allow-write=$(deno task -q tier:paths --write)\" --allow-env=TTK_*,BUA_*,BROWSER_USE_*,TIMEOUT_*,ANTHROPIC_API_KEY,HOME,USERPROFILE,LOCALAPPDATA,PROGRAMFILES,PATH,TMPDIR,TEMP,TMP,HTTP_PROXY,HTTPS_PROXY tests/e2e/ packages/cdp/tests/"
 		},
 		"test:stdio": {
 			"description": "stdio tier: the CLI over pipes",
@@ -154,11 +154,15 @@
 		},
 		"test:container": {
 			"description": "Verify the image (default tykotech-mcp:0.2.0; another: deno task test:container <tag>)",
-			"command": "deno run --deny-ffi --allow-run=docker --allow-net --allow-read=. --allow-env tests/container/verify_container.ts"
+			"command": "deno run --deny-ffi \"--allow-run=$(deno task -q resolve:docker || echo ttk-tier/no-docker-resolved)\" --allow-net --allow-read=. --allow-env tests/container/verify_container.ts"
 		},
 		"test:sandbox": {
 			"description": "Sandbox tier: real bubblewrap cages in the sandbox image",
 			"command": "deno run --deny-ffi \"--allow-run=$(deno task -q resolve:docker || echo ttk-tier/no-docker-resolved)\" --allow-read=. --allow-write=tests/.scratch --allow-net=127.0.0.1,localhost --allow-env=TTK_*,PATH tests/sandbox/verify_sandbox.ts"
+		},
+		"test:sandbox:docker": {
+			"description": "Sandbox tier, Docker backend: the opt-in overlay's sandbox on a real Engine, from images built under --tag <t> (default verify; --no-build reuses them)",
+			"command": "deno run --deny-ffi \"--allow-run=$(deno task -q resolve:docker || echo ttk-tier/no-docker-resolved)\" --allow-read=.,/var/run/docker.sock --allow-write=tests/.scratch --allow-net=127.0.0.1,localhost --allow-env=PATH tests/sandbox/verify_docker_backend.ts"
 		},
 		"test:compose": {
 			"description": "Compose proof of the default stack, from images built under --tag <t>",

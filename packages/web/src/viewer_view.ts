@@ -423,7 +423,8 @@ export function viewerView(sessionId: string, navigate: Navigate): void {
 						stage.setAttribute('data-control', 'none');
 						setMode('offline', 'unplug', 'Disconnected', 'Disconnected');
 						if (FINAL_REASONS.has(reason)) {
-							manualRetry(`Disconnected: ${reason}`);
+							// The bare reason: `manualRetry`'s title adds the "Disconnected: " itself.
+							manualRetry(reason);
 							return;
 						}
 						scheduleReconnect(reason);

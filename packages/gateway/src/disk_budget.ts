@@ -11,30 +11,28 @@ const DISK_BUDGET_WALK_CAP = 100_000;
 const MAX_DEPTH = 32;
 
 /**
- * Walks `root` without following a link, summing file bytes and counting files and directories (`counted`), and stops
- * at `cap` entries (`capped`) or {@linkcode MAX_DEPTH}. A missing or unreadable directory counts as empty.
+ * Walks `root` without following a link, summing file bytes, and stops at `cap` entries (`capped`) or
+ * {@linkcode MAX_DEPTH}. `seen` is every entry visited, links and other non-files included: what the walk spent of
+ * `cap`. A missing or unreadable directory counts as empty.
  */
-async function walkTree(root: string, cap: number): Promise<{ bytes: number; counted: number; capped: boolean }> {
+async function walkTree(root: string, cap: number): Promise<{ bytes: number; seen: number; capped: boolean }> {
 	let bytes = 0;
-	let counted = 0;
 	let seen = 0;
 	const pending: Array<{ readonly path: string; readonly depth: number }> = [{ path: root, depth: 0 }];
 	while (pending.length > 0) {
 		const { path, depth } = pending.pop()!;
 		try {
 			for await (const entry of Deno.readDir(path)) {
-				if (seen >= cap) return { bytes, counted, capped: true };
+				if (seen >= cap) return { bytes, seen, capped: true };
 				seen += 1;
 				// `readDir` reports a link as a link: neither followed nor counted.
 				if (entry.isSymlink) continue;
 				const child = `${path}/${entry.name}`;
 				if (entry.isDirectory) {
-					counted += 1;
 					if (depth + 1 < MAX_DEPTH) pending.push({ path: child, depth: depth + 1 });
 				} else if (entry.isFile) {
 					const info = await Deno.lstat(child).catch(() => null);
 					if (info === null || !info.isFile) continue;
-					counted += 1;
 					bytes += info.size;
 				}
 			}
@@ -42,7 +40,7 @@ async function walkTree(root: string, cap: number): Promise<{ bytes: number; cou
 			// Gone between listing and reading, or not readable: nothing to count there.
 		}
 	}
-	return { bytes, counted, capped: false };
+	return { bytes, seen, capped: false };
 }
 
 /** What builds a {@linkcode DiskBudget}. */
@@ -137,13 +135,13 @@ export class DiskBudget {
 
 	async #walk(at: number): Promise<Measured> {
 		let bytes = 0;
-		// One cap across the roots: what the first tree spends, the second cannot.
+		// One cap across the roots: every entry the first tree visited (links included) is spent, so the second cannot.
 		let left = this.#walkCap;
 		for (const root of this.#roots) {
 			const usage = await walkTree(root, left);
 			bytes += usage.bytes;
 			if (usage.capped) return { at, bytes, capped: true };
-			left -= usage.counted;
+			left -= usage.seen;
 		}
 		return { at, bytes, capped: false };
 	}

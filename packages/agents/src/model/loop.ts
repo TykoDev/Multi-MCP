@@ -6,7 +6,7 @@
  * Tool results are untrusted: they enter the transcript only as `role: 'tool'` messages, and a tool outside the
  * caller's list is answered as unknown without being invoked. Every bound fails with a fixed text naming it.
  */
-import { AgentError, MCP_INVOKE_SCOPE_REQUIRED, MODEL_INVOKE_SCOPE_REQUIRED } from '../util.ts';
+import { AgentError, clip, jsonBytes, MCP_INVOKE_SCOPE_REQUIRED, MODEL_INVOKE_SCOPE_REQUIRED } from '../util.ts';
 import type { ToolInvocation } from '../runtime.ts';
 import {
 	DEFAULT_MODEL_BOUNDS,
@@ -114,19 +114,6 @@ export interface ModelTaskContext {
 /** How a loop ended without failing: the model finished, or it refused (`TASK_STATE_REJECTED`). */
 export type ModelOutcome = 'end' | 'refusal';
 
-const encoder = new TextEncoder();
-function bytesOf(value: unknown): number {
-	return encoder.encode(JSON.stringify(value)).length;
-}
-
-/** Truncates to at most `limit` UTF-8 bytes, on a character boundary. */
-function clip(text: string, limit: number): string {
-	if (encoder.encode(text).length <= limit) return text;
-	let end = Math.min(text.length, limit);
-	while (end > 0 && encoder.encode(text.slice(0, end)).length > limit) end = Math.floor(end * 0.9);
-	return text.slice(0, end);
-}
-
 /** A tool result's text content joined, else its JSON. */
 function toolText(result: Record<string, unknown>): string {
 	const texts = Array.isArray(result.content)
@@ -141,7 +128,7 @@ function toolText(result: Record<string, unknown>): string {
 
 /** Elides the oldest tool results until the transcript fits {@linkcode MODEL_TRANSCRIPT_LIMIT}, or fails. */
 export function trimTranscript(messages: ModelMessage[]): void {
-	while (bytesOf(messages) > MODEL_TRANSCRIPT_LIMIT) {
+	while (jsonBytes(messages) > MODEL_TRANSCRIPT_LIMIT) {
 		const i = messages.findIndex((message) =>
 			message.role === 'tool' && message.results.some((result) => result.text !== ELIDED)
 		);
@@ -235,7 +222,7 @@ export async function runModelTask(ctx: ModelTaskContext): Promise<ModelOutcome>
 				step: steps,
 				kind: 'tool_call',
 				name: call.name,
-				arguments: bytesOf(call.arguments) <= MODEL_EVENT_LIMIT
+				arguments: jsonBytes(call.arguments) <= MODEL_EVENT_LIMIT
 					? redactJson(call.arguments, redact)
 					: { truncated: true },
 				isError: false,

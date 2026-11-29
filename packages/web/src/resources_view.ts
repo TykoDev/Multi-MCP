@@ -55,13 +55,13 @@ import {
 	busy,
 	button,
 	copyButton,
+	downloadData,
 	empty,
 	formatBytes,
 	iconButton,
-	imageOf,
 	jsonView,
+	media,
 	messageOf,
-	openModal,
 	segmented,
 	skeleton,
 	tag,
@@ -73,9 +73,6 @@ import { type Navigate, renderShell } from './shell.ts';
 
 const CAPABILITIES_URI = 'ttk://capabilities';
 
-/** A node of the tree that counts and registers palette entries: a first-level group, or a named branch in one. */
-export type TreeGroup = ResourceGroup;
-
 /** What the screen gives each group: the write gate, the viewer, the tree marks and counts, the palette. */
 export interface GroupContext {
 	readonly writable: boolean;
@@ -86,9 +83,9 @@ export interface GroupContext {
 	/** Marks the tree and writes the route for `key` without touching the viewer (a drawer closed). */
 	settle(key: string): void;
 	/** The count beside the group's name; null hides it. */
-	count(group: TreeGroup, text: string | null): void;
+	count(group: ResourceGroup, text: string | null): void;
 	/** Replaces the palette entries one group contributes. */
-	commands(group: TreeGroup, list: Command[]): void;
+	commands(group: ResourceGroup, list: Command[]): void;
 	/** Still mounted: a listing that resolves after the screen was left must not paint or register. */
 	alive(): boolean;
 	/** Moves to another screen (a "Manage" or "Open in" link). */
@@ -342,13 +339,7 @@ function renderContents(contents: ResourceContents[]): Node[] {
 			return value === undefined ? textView(item.text) : jsonSwitch(value);
 		}
 		if (item.blob !== undefined && item.mimeType?.startsWith('image/')) {
-			const blob = item.blob;
-			const mimeType = item.mimeType;
-			const frame = el('button', { type: 'button', class: 'rx-image', 'aria-label': 'Enlarge image' }, [
-				imageOf(blob, mimeType, item.uri),
-			]);
-			on(frame, 'click', () => openModal(item.uri, [imageOf(blob, mimeType, item.uri)], true));
-			return frame;
+			return media(item.blob, item.mimeType, 'rx-image', item.uri, item.uri);
 		}
 		if (item.blob !== undefined) {
 			const blob = item.blob;
@@ -356,13 +347,7 @@ function renderContents(contents: ResourceContents[]): Node[] {
 			const save = button({ label: 'Download', icon: 'download', small: true, variant: 'primary' });
 			tip(save, `Download (${mimeType})`, 'top');
 			on(save, 'click', () => {
-				const link = el('a', {
-					href: `data:${item.mimeType ?? 'application/octet-stream'};base64,${blob}`,
-					download: item.uri.split('/').pop() ?? 'resource',
-				});
-				document.body.append(link);
-				link.click();
-				link.remove();
+				downloadData(blob, item.mimeType ?? 'application/octet-stream', item.uri.split('/').pop() ?? 'resource');
 			});
 			return el('div', { class: 'rx-binary' }, [
 				el('span', { class: 'rx-binary-glyph' }, [icon(glyphFor({ uri: item.uri, mimeType: item.mimeType }))]),
@@ -428,9 +413,9 @@ export function resourcesView(navigate: Navigate, initial?: string): void {
 	let currentKey: string | null = null;
 	/** D-155: the overview route's counts — what has been added to each group; `null` until read, or when it fails. */
 	let stored: Overview | null = null;
-	const commandSets = new Map<TreeGroup, Command[]>();
+	const commandSets = new Map<ResourceGroup, Command[]>();
 	const groupNodes = new Map<ToolDomain, WaTreeItem>();
-	const subNodes = new Map<TreeGroup, WaTreeItem>();
+	const subNodes = new Map<ResourceGroup, WaTreeItem>();
 	// `single`: a click on a name selects it, branch or leaf, and only the chevron folds a branch; this handler opens
 	// what the name names and unfolds it, so a folder or a group never collapses under the click that chose it.
 	const tree = el('wa-tree', { class: 'rx-tree', id: 'rx-tree', selection: 'single', 'aria-label': 'Resources' });

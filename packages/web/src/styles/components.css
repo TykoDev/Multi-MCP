@@ -819,15 +819,6 @@ img.shot {
 	padding: 0 0 6px 12px;
 	border-left: 1px solid var(--ttk-hairline);
 }
-.facts-details > .fact-group > .fact-title {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	margin: -1px;
-	overflow: hidden;
-	clip: rect(0, 0, 0, 0);
-	white-space: nowrap;
-}
 .facts-scroll {
 	max-width: 100%;
 	overflow-x: auto;

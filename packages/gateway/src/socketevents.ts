@@ -3,7 +3,7 @@
  * closed. Backpressure: frames drop, events gap. Disconnect is the socket's own close path, never `request.signal`.
  */
 import type { SessionEventRing } from '@tykotech/mcp';
-import { formatCursor, parseCursor, type ParsedCursor } from '@tykotech/mcp';
+import { parseCursor, type ParsedCursor } from '@tykotech/mcp';
 import type { EventKind, EventRecord, ServerMsg } from '@tykotech/wire';
 import { WS_EVENT_KINDS } from '@tykotech/wire';
 import { MAX_KIND_ECHO_CHARS, MAX_KIND_ENTRIES, MAX_UNAVAILABLE_REPORTED } from './eventstream.ts';
@@ -119,11 +119,6 @@ export class SocketEventPump {
 		}
 		void pump.#run();
 		return pump;
-	}
-
-	/** The cursor this subscription would resume from. Exposed for tests. */
-	get cursor(): string {
-		return this.#cursor.kind === 'cursor' ? formatCursor(this.#cursor.epoch, this.#cursor.seq) : '';
 	}
 
 	/** True once {@linkcode SocketEventPump.stop} has run. */

@@ -1,6 +1,7 @@
 /**
- * Container liveness probe. Dials `127.0.0.1`, never `TTK_HOST`: a server bound to `0.0.0.0` answers on loopback,
- * but connecting to `0.0.0.0` fails and presents as a restart loop.
+ * Container liveness probe, the gateway image's `HEALTHCHECK` and the only one: a file of its own, so a probe that
+ * runs every 30 s loads one module rather than the CLI's graph. Dials `127.0.0.1`, never `TTK_HOST`: a server bound to
+ * `0.0.0.0` answers on loopback, but connecting to `0.0.0.0` fails and presents as a restart loop.
  */
 const port = Deno.env.get('TTK_PORT') ?? '8787';
 

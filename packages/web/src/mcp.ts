@@ -10,7 +10,7 @@
  * The reply is either a JSON body or a `text/event-stream` carrying the
  * response as one `message` event; both are accepted.
  */
-import { send } from './api.ts';
+import { parseEventStream, send } from './api.ts';
 import { onSignOut } from './lifecycle.ts';
 
 /** The subset of JSON Schema `tools/list` produces from the server's Zod schemas. */
@@ -107,10 +107,7 @@ interface RpcReply {
 /** Picks the reply to `id` out of an SSE body, or the first reply when the server omits ids. */
 function fromEventStream(body: string, id: number): RpcReply {
 	const replies: RpcReply[] = [];
-	for (const block of body.split(/\r?\n\r?\n/)) {
-		const data = block.split(/\r?\n/).filter((line) => line.startsWith('data:')).map((line) => line.slice(5)).join(
-			'\n',
-		);
+	for (const { data } of parseEventStream(body, true).events) {
 		if (data.trim() === '') continue;
 		const parsed = JSON.parse(data) as RpcReply;
 		if ('result' in parsed || 'error' in parsed) replies.push(parsed);

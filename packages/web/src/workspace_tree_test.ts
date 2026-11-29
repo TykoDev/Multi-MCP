@@ -76,7 +76,11 @@ Deno.test('workspace tree: entries sort folders first, then names naturally', ()
 	assertEquals(parentOf('a'), '');
 	assertEquals(entryIcon({ name: 'x', type: 'directory' }, true), 'folder-open');
 	assertEquals(entryIcon({ name: 'main.py', type: 'file' }, false), 'file-code');
-	assertEquals(entryIcon({ name: 'notes.txt', type: 'file' }, false), 'file');
+	// A file is drawn by its kind, as the Resources share draws it (file_kinds.ts): text, JSON, or none known.
+	assertEquals(entryIcon({ name: 'notes.txt', type: 'file' }, false), 'file-text');
+	assertEquals(entryIcon({ name: 'package.json', type: 'file' }, false), 'file-json');
+	assertEquals(entryIcon({ name: 'main.mts', type: 'file' }, false), 'file-code');
+	assertEquals(entryIcon({ name: 'Makefile', type: 'file' }, false), 'file');
 	assertEquals(entryIcon({ name: 'l', type: 'symlink' }, false), 'link');
 });
 

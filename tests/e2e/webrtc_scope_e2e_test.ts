@@ -108,7 +108,13 @@ async function probe() {
       pc.onicecandidate = (e) => { if (e.candidate) r.candidates.push(e.candidate.candidate); };
       pc.createDataChannel('exfil');
       await pc.setLocalDescription(await pc.createOffer());
-      await new Promise((resolve) => setTimeout(resolve, 5000));
+      // Until gathering completes (no candidate can follow), at most 5 s.
+      await new Promise((resolve) => {
+        const cap = setTimeout(resolve, 5000);
+        const done = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(cap); resolve(); } };
+        pc.addEventListener('icegatheringstatechange', done);
+        done();
+      });
       r.gathering = pc.iceGatheringState;
       pc.close();
     } else {

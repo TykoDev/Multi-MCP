@@ -1318,11 +1318,6 @@ class SessionCast {
 		return this.#lastSize;
 	}
 
-	/** The effective settings after clamping. */
-	get quality(): CastQuality {
-		return this.#quality;
-	}
-
 	/** The screencast bound at the current `scale`. */
 	get bound(): { maxWidth: number; maxHeight: number } {
 		return {

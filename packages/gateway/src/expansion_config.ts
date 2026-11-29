@@ -97,6 +97,11 @@ export const PeerFileSchema = z.array(
 	}).strict(),
 ).max(32);
 
+/** The peer list as `resolveSecrets` hands it over: each `token_file` already read into `token`. */
+const ResolvedPeersSchema = z.array(
+	z.object({ id: z.string(), url: z.string(), token: z.string().optional() }).strict(),
+).max(32);
+
 /** Validates an operator-fixed service URL; no request can supply one. */
 export function serviceUrl(raw: string): string {
 	if (raw.includes('?') || raw.includes('#')) throw new Error('expected an HTTP(S) URL without query or fragment');
@@ -139,11 +144,9 @@ export function expansionConfig(
 	}
 	if (rawPeers !== undefined) {
 		try {
-			const schema = z.array(z.object({ id: z.string(), url: z.string(), token: z.string().optional() }).strict()).max(
-				32,
-			);
-			peers = schema.parse(JSON.parse(rawPeers)).map((peer) => ({ ...peer, url: serviceUrl(peer.url) }));
-			if (new Set(peers.map((peer) => peer.id)).size !== peers.length) throw new Error('duplicate peer');
+			// `resolveSecrets` is this value's only producer and has already validated the operator's file: ids, no
+			// duplicates, `serviceUrl` on every URL, token references. Only the shape of the JSON it wrote is checked here.
+			peers = ResolvedPeersSchema.parse(JSON.parse(rawPeers));
 		} catch {
 			return fail('TTK_AGENT_PEERS_FILE', 'invalid peer list or URL');
 		}

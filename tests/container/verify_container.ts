@@ -5,8 +5,7 @@
  * derived from the code (`CATALOG`, library tools, `DEFAULT_SCOPES`, availability) and compared by name. The host port
  * is ephemeral, so runs never collide with each other or a live stack on 8787.
  *
- *   deno run --allow-run=docker --allow-net --allow-read --allow-env \
- *     tests/container/verify_container.ts [<image-tag>] [--providers-fixture[=<path>]]
+ *   deno task test:container [<image-tag>] [--providers-fixture[=<path>]]
  */
 import { Client } from '@modelcontextprotocol/client';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
@@ -22,6 +21,7 @@ import {
 	libraryTools,
 	type ToolAvailability,
 } from '@tykotech/mcp';
+import { grantedDocker } from '../../scripts/resolve_docker.ts';
 
 const args = parseArgs(Deno.args, { string: ['providers-fixture'] });
 const tagArg = args._[0] === undefined ? undefined : String(args._[0]);
@@ -148,8 +148,15 @@ async function procEnvirons(
 	return out;
 }
 
+/** The Docker CLI `resolve:docker` granted this run, by its absolute path. */
+const docker = await grantedDocker();
+if (docker === undefined) {
+	console.error('no Docker CLI on PATH is granted; run this through deno task test:container');
+	Deno.exit(1);
+}
+
 async function run(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
-	const command = new Deno.Command('docker', { args, stdout: 'piped', stderr: 'piped' });
+	const command = new Deno.Command(docker!, { args, stdout: 'piped', stderr: 'piped' });
 	const { code, stdout, stderr } = await command.output();
 	return { code, stdout: new TextDecoder().decode(stdout), stderr: new TextDecoder().decode(stderr) };
 }

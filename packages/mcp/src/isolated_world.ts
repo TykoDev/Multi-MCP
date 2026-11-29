@@ -1,4 +1,5 @@
 /** Per-frame isolated JavaScript worlds, for the reads page script must not be able to answer. */
+import { encodeHex } from '@std/encoding/hex';
 import type { BrowserSession } from '@tykotech/browser';
 import type { SessionId, TargetId } from '@tykotech/cdp';
 import type { SessionRecord } from './registry.ts';
@@ -63,9 +64,7 @@ export class StaleWorldError extends Error {
 
 /** 128 bits from the platform CSPRNG, as hex. */
 function randomHex(): string {
-	return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join(
-		'',
-	);
+	return encodeHex(crypto.getRandomValues(new Uint8Array(16)));
 }
 
 async function createWorld(client: Client, sessionId: SessionId, frameId: string): Promise<number> {

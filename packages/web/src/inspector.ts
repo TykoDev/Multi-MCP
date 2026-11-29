@@ -25,6 +25,7 @@ import {
 	confirmButton,
 	copyButton,
 	dot,
+	downloadData,
 	empty,
 	formatBytes,
 	iconButton,
@@ -234,12 +235,7 @@ export function createInspector(send: (message: ClientMsg) => void, onClose?: ()
 		const data = block.data;
 		const mime = block.mimeType ?? 'image/png';
 		const save = button({ label: 'Save PNG', icon: 'download', small: true });
-		on(save, 'click', () => {
-			const link = el('a', { href: `data:${mime};base64,${data}`, download: `${session}-${Date.now()}.png` });
-			document.body.append(link);
-			link.click();
-			link.remove();
-		});
+		on(save, 'click', () => downloadData(data, mime, `${session}-${Date.now()}.png`));
 		openModal(fullPage ? 'Full-page screenshot' : 'Screenshot', [
 			imageOf(data, mime, `Screenshot of session ${session}`),
 			el('div', { class: 'row end' }, [save]),

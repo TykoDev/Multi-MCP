@@ -1,7 +1,7 @@
 /**
- * Real Chromium: the shipped SPA renders A2UI surfaces safely (Agents › Surfaces, over an in-memory sandbox), binds
- * inputs, runs only registered actions on an owned task, and fits narrow screens; the Agents chat lists your tasks and
- * shows one task per conversation.
+ * Real Chromium: the shipped SPA renders A2UI surfaces safely (a workspace's Surfaces, over an in-memory sandbox), binds
+ * inputs, runs only registered actions on an owned task, and fits narrow screens; Agents › Tasks lists your tasks and
+ * the chat shows one task per conversation.
  */
 import { assert, assertEquals, assertStringIncludes } from '@std/assert';
 import { A2UI_CATALOG_ID } from '@tykotech/wire';
@@ -85,8 +85,9 @@ Deno.test({
 			}; document.querySelector('button').click(); true`,
 		);
 		await wait(h, driver, 'location.hash === "#/sessions"');
-		// Surfaces render on Agents › Surfaces: the suite watches them there.
-		await evaluate(h, driver, `location.hash = '#/agents/surfaces'; true`);
+		// Surfaces render with their workspace, in Sessions › Workspaces › <workspace> › Surfaces: the suite watches them
+		// there.
+		await evaluate(h, driver, `location.hash = '#/workspaces/${encodeURIComponent(WORKSPACE_ID)}/surfaces'; true`);
 		await wait(h, driver, '!!document.querySelector(".ws-surfaces")');
 		await publish(h, { version: 'v0.9', createSurface: { surfaceId: 'ui-fixture', catalogId: A2UI_CATALOG_ID } });
 		await publish(h, {
@@ -430,48 +431,77 @@ Deno.test({
 		await t.step(
 			'the composer settles on a fresh render: without a provider nothing can be sent, and it says why',
 			async () => {
+				// The rail item's name carries its running-task count (`Agents (1)`) when there is one.
 				await evaluate(
 					h,
 					driver,
-					`Array.from(document.querySelectorAll('button')).find(b=>b.getAttribute('aria-label')==='Agents').click(); true`,
+					`Array.from(document.querySelectorAll('.dock .dock-item')).find(b=>/^Agents( \\(\\d+\\))?$/.test(b.getAttribute('aria-label'))).click(); true`,
 				);
 				await wait(h, driver, '!!document.getElementById("agent-prompt")');
 				assertEquals(await evaluate<string>(h, driver, 'location.hash'), '#/agents', 'a new task starts empty');
-				// This gateway has no providers file, so the settled state is "nothing to send to", named.
-				await wait(h, driver, `document.querySelector('.ag-reason').textContent !== ''`);
-				const state = await evaluate<{ disabled: boolean; reason: string; options: Array<[string, boolean]> }>(
+				// This gateway has no providers file, so the settled state is "nothing to send to", named: the submit's
+				// accessible name and tooltip say why it is disabled, once the targets have loaded.
+				await wait(
 					h,
 					driver,
-					`({disabled:document.querySelector('.ag-composer button[type=submit]').disabled,reason:document.querySelector('.ag-reason').textContent,options:Array.from(document.querySelectorAll('#agent-target option')).map((o)=>[o.textContent,o.disabled])})`,
+					`document.querySelectorAll('#agent-target wa-option').length > 0 && !document.querySelector('.ag-composer button[type=submit]').getAttribute('aria-label').startsWith('Loading')`,
+				);
+				const state = await evaluate<
+					{ disabled: boolean; reason: string; tip: string; options: Array<[string, boolean]> }
+				>(
+					h,
+					driver,
+					`(() => { const submit = document.querySelector('.ag-composer button[type=submit]');
+					return {disabled:submit.disabled,reason:submit.getAttribute('aria-label'),tip:submit.getAttribute('data-tip'),options:Array.from(document.querySelectorAll('#agent-target wa-option')).map((o)=>[o.textContent,o.disabled])}; })()`,
 				);
 				assertEquals(state, {
 					disabled: true,
-					reason: 'No agent or model provider is available',
+					reason: 'No coding agent or model provider is available',
+					tip: 'No coding agent or model provider is available',
 					// The suite's in-memory sandbox makes SlopLord a target; without a provider it cannot run.
 					options: [['SlopLord (coding) — Needs the coding sandbox and a reachable model provider', true]],
 				});
 			},
 		);
-		await t.step('the chat lists your tasks, and a task opens as its conversation', async () => {
+		await t.step('the Tasks tab lists your tasks, and a task opens as its conversation', async () => {
 			const tasks = (await (await h.fetch('/api/v1/agent/tasks')).json()).tasks as Array<{ id: string }>;
 			assert(tasks.length >= 1, 'the cancelled wait task is listed');
 			const taskId = tasks[0]!.id;
-			await wait(h, driver, `document.querySelectorAll('.ag-tasks .ag-task').length === ${tasks.length}`);
+			// Every task is listed on Agents › Tasks (one tree item each); the Chat tab shows one task at a time.
+			await evaluate(h, driver, `document.querySelector('.page-tabs .page-tab[data-tab="tasks"]').click(); true`);
+			await wait(
+				h,
+				driver,
+				`document.querySelectorAll('.rx-tree wa-tree-item[data-key^="task:"]').length === ${tasks.length}`,
+			);
 			await evaluate(
 				h,
 				driver,
-				`document.querySelector('.ag-task[href$="${encodeURIComponent(taskId)}"]').click(); true`,
+				`document.querySelector('.rx-tree wa-tree-item[data-key="task:${taskId}"]').click(); true`,
 			);
-			await wait(h, driver, `!!document.querySelector('.ag-turn[data-task="${taskId}"]')`);
-			assertEquals(await evaluate<number>(h, driver, `document.querySelectorAll('.ag-turn').length`), 1);
+			await wait(h, driver, `location.hash === ${JSON.stringify(`#/agents/tasks/${encodeURIComponent(taskId)}`)}`);
 			assert(
 				await evaluate<boolean>(
 					h,
 					driver,
-					`document.querySelector('.ag-task.active')?.getAttribute('aria-current') === 'page'`,
+					`document.querySelector('.rx-tree wa-tree-item[data-key="task:${taskId}"]').selected === true && document.querySelectorAll('.rx-tree wa-tree-item[selected]').length === 1`,
 				),
 				'the open task is marked in the list',
 			);
+			// Its run history offers the conversation: Open in chat shows that task, and only it.
+			await wait(
+				h,
+				driver,
+				`Array.from(document.querySelectorAll('.rx-viewer button')).some(b=>b.textContent.trim()==='Open in chat')`,
+			);
+			await evaluate(
+				h,
+				driver,
+				`Array.from(document.querySelectorAll('.rx-viewer button')).find(b=>b.textContent.trim()==='Open in chat').click(); true`,
+			);
+			await wait(h, driver, `!!document.querySelector('.ag-turn[data-task="${taskId}"]')`);
+			assertEquals(await evaluate<string>(h, driver, 'location.hash'), `#/agents/chat/${encodeURIComponent(taskId)}`);
+			assertEquals(await evaluate<number>(h, driver, `document.querySelectorAll('.ag-turn').length`), 1);
 			for (const width of [1280, 390]) {
 				await h.callText('browser_set_viewport', { session_id: driver, width, height: 900 });
 				const overflow = await evaluate<boolean>(h, driver, 'document.documentElement.scrollWidth > innerWidth');

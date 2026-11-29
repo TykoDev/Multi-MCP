@@ -39,6 +39,11 @@ export function bodyCapOf(
 	return null;
 }
 
+/** A parsed JSON value as an object, or `null` when it is not one (null, an array, a scalar). */
+export function jsonObject(value: unknown): Record<string, unknown> | null {
+	return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
 /**
  * The whole body of a request — or of an upstream response (a memory or secret provider's answer) — counted as it
  * arrives: `'too-large'` past `max` (the stream is cancelled, never drained), `null` when there is no body. The one

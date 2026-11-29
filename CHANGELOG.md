@@ -320,6 +320,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- **The web app shows durations and times one way.** Uptime, session idle time and run-log durations read alike
+  (`2 h 5 min`, `3 d 4 h`); relative times (files, skills, prompts, accounts, keys, workspaces) update live; the
+  workspace tree marks each file with its kind's glyph, as Resources does.
+- **Test tiers and CI.** `deno task test:sandbox:docker` runs the Docker-backend proof; `test:container` grants the
+  resolved `docker` path (`resolve:docker`) and no longer needs a `gate:tasks` exemption; CI runs the browser tier once
+  (inside the coverage job, followed by `test:stdio`) and adds a sandbox-tier job; the proxy-environment handshake test
+  now runs.
 - **Dependencies updated.** The MCP TypeScript SDK (`@modelcontextprotocol/server` and `client`) 2.0.0 → 2.4.0,
   `@modelcontextprotocol/hono` 2.0.2, `hono` 4.13.19, `zod` 4.6.7, and the `@std/*` packages to their latest 1.x. SDK
   2.4.0 enforces SEP-2243 on the 2026-07-28 HTTP era: every request carries `MCP-Protocol-Version` and `Mcp-Method` (and
@@ -360,6 +367,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Removed
 
+- **The `healthcheck` CLI subcommand.** The image's `HEALTHCHECK` runs `scripts/healthcheck.ts`, which is unchanged;
+  nothing ran the subcommand.
 - **Cluster mode.** `TTK_CLUSTER_KV`, `TTK_ROLE`, `TTK_NODE_ID`, `TTK_NODE_URL`, the `serve:cluster` task and the
   `--unstable-kv` flag are gone; the server is one node. **Upgrading:** a deployment that set these variables starts as
   a single node.
@@ -381,6 +390,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **The agent run log's bounds count UTF-8 bytes.** Its 128 KiB per task and 4 KiB per value were measured in UTF-16
+  code units, so non-ASCII text could pass them up to three times over. Clipped text, there and in the model loop, no
+  longer splits a character.
+- **The disk budget's entry cap is shared honestly across the share and the recordings:** every entry the first walk
+  visits, links included, is spent before the second starts.
 - **A2A errors say the same thing on every binding, as A2A 1.0 specifies.** Cancelling a finished task answered `409`
   over HTTP+JSON but a bare `400` with no detail on `/api/v1/agent/tasks/{id}/cancel`. Now every binding takes its
   status from the spec's table (`400` here) and gives the runtime's message:

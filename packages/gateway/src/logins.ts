@@ -52,10 +52,6 @@ export class LoginStore {
 		this.#load();
 	}
 
-	get writable(): boolean {
-		return this.#path !== null;
-	}
-
 	get status(): LoginStoreStatus {
 		return this.#status;
 	}

@@ -4,7 +4,12 @@
  * fetched. The values are the control plane's tokens (`tokens.css`) resolved to the kit palette they name, because the
  * kit is not loaded here: dark by default like the SPA, light when the host says so (`data-theme`) or when the host
  * is silent and the user's system is light. A host's style variables override these through `applyHostContext`
- * (`embed_bridge.ts`), by CSSOM. */
+ * (`embed_bridge.ts`), by CSSOM.
+ *
+ * The A2UI rules that read the same as the control plane's come from `a2ui.css`, which the build inlines here: the
+ * embed's output stays one self-contained style block. An @import must come first; `a2ui.css` says why its rules may. */
+
+@import './a2ui.css';
 
 :root {
 	--ttk-brand: #3e96ff; /* brand 60 */
@@ -338,36 +343,12 @@ body {
 	display: none;
 }
 
-/* --- the A2UI surface, read-only (a2ui.ts with { interactive: false, kit: false }) --- */
+/* --- the A2UI surface, read-only (a2ui.ts with { interactive: false, kit: false }), beside a2ui.css --- */
 .embed.a2ui .e-message-text {
 	color: var(--text-dim);
 }
 .embed.a2ui .e-message-text:empty {
 	display: none;
-}
-.a2ui-surface {
-	display: flex;
-	flex-direction: column;
-	gap: var(--a2ui-gap, 10px);
-	min-width: 0;
-	padding: var(--a2ui-pad, 14px);
-	border: 1px solid var(--ttk-hairline);
-	border-radius: var(--a2ui-radius, var(--ttk-radius-s));
-	background: var(--ttk-sunken);
-	font-family: var(--a2ui-font, inherit);
-}
-.a2ui-column {
-	display: flex;
-	flex-direction: column;
-	gap: var(--a2ui-gap, 10px);
-	min-width: 0;
-}
-.a2ui-row {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
-	gap: var(--a2ui-gap, 10px);
-	min-width: 0;
 }
 .a2ui-column > *,
 .a2ui-row > * {
@@ -384,35 +365,9 @@ body {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
-.a2ui-text.h1 {
-	font-size: 20px;
-	font-weight: 750;
-}
-.a2ui-text.h2 {
-	font-size: 17px;
-	font-weight: 700;
-}
-.a2ui-text.h3,
-.a2ui-text.h4,
-.a2ui-text.h5 {
-	font-size: 14.5px;
-	font-weight: 650;
-}
 .a2ui-text.caption {
 	color: var(--text-dim);
 	font-size: 13px;
-}
-.a2ui-divider {
-	width: 100%;
-	margin: 2px 0;
-	border: 0;
-	border-top: 1px solid var(--ttk-hairline);
-}
-.a2ui-field {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-	min-width: 0;
 }
 .a2ui-field.check {
 	flex-direction: row-reverse;
@@ -457,12 +412,6 @@ body {
 	margin: 0;
 	accent-color: var(--a2ui-primary, var(--ttk-brand));
 }
-.a2ui-range-head {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: 8px;
-}
 .a2ui-range-value {
 	font-size: 13px;
 	font-variant-numeric: tabular-nums;
@@ -489,48 +438,6 @@ body {
 	overflow-wrap: anywhere;
 	cursor: not-allowed;
 }
-.a2ui-image,
-.a2ui-video {
-	display: block;
-	max-width: 100%;
-	height: auto;
-	border-radius: var(--a2ui-radius, var(--ttk-radius-s));
-}
-.a2ui-image.fit-contain {
-	object-fit: contain;
-}
-.a2ui-image.fit-cover {
-	object-fit: cover;
-}
-.a2ui-image.fit-none {
-	object-fit: none;
-}
-.a2ui-image.fit-scaleDown {
-	object-fit: scale-down;
-}
-.a2ui-image.icon {
-	width: 24px;
-	height: 24px;
-}
-.a2ui-image.avatar {
-	width: 40px;
-	height: 40px;
-	border-radius: 50%;
-}
-.a2ui-image.smallFeature {
-	max-height: 96px;
-}
-.a2ui-image.mediumFeature {
-	max-height: 220px;
-}
-.a2ui-image.largeFeature {
-	max-height: 360px;
-}
-.a2ui-image.header {
-	width: 100%;
-	max-height: 180px;
-	object-fit: cover;
-}
 .a2ui-media {
 	display: flex;
 	flex-direction: column;
@@ -541,9 +448,6 @@ body {
 	color: var(--text-dim);
 	font-size: 13px;
 }
-.a2ui-caption:empty {
-	display: none;
-}
 .a2ui-icon {
 	display: inline-block;
 	width: 20px;
@@ -553,22 +457,6 @@ body {
 }
 .a2ui-icon.unknown {
 	opacity: 0.5;
-}
-.a2ui-list {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-}
-.a2ui-list.horizontal {
-	flex-flow: row wrap;
-	gap: var(--a2ui-gap, 10px);
-}
-.a2ui-list.vertical > .a2ui-list-item + .a2ui-list-item {
-	border-top: 1px solid var(--ttk-hairline);
-}
-.a2ui-list-item {
-	min-width: 0;
-	padding: 6px 0;
 }
 /* Tabs and Modal as native disclosures. */
 .a2ui-tabs.native {
@@ -617,9 +505,6 @@ body {
 	margin: 0;
 	color: var(--text-dim);
 	font-size: 13px;
-}
-.a2ui-notice:empty {
-	display: none;
 }
 .a2ui-pending {
 	color: var(--text-dim);

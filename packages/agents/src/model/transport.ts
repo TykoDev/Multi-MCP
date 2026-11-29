@@ -4,7 +4,7 @@
  * per-call timeout, a capped body, a `content-type` check, and one retry for 429/5xx. A failure carries the status
  * class and never the body: a 401 body may quote the key it was sent.
  */
-import { AgentError, delay, readCapped } from '../util.ts';
+import { AgentError, delay, isRecord, readCapped } from '../util.ts';
 
 // --- the loop–client contract ----------------------------------------------------------------------------------
 
@@ -297,7 +297,7 @@ export async function providerRequest(
 
 /** `value` as a plain object, or `undefined`. */
 export function plain(value: unknown): Record<string, unknown> | undefined {
-	return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+	return isRecord(value) ? value : undefined;
 }
 
 /** A usage count as reported, or 0 when nothing usable was. */

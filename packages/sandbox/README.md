@@ -102,4 +102,5 @@ names) plus the calls bubblewrap needs. Regenerate it with
 - `deno task test:sandbox`: builds `docker/Dockerfile.sandbox` and runs the cage, proxy, budget, session, clone and
   cancellation tests inside it under the production posture.
 - `deno task test:compose --tag <t>`: the default stack, with the sandbox driven through the gateway's tools.
-- `tests/sandbox/verify_docker_backend.ts`: the Docker backend on a real Engine (the command is in its header).
+- `deno task test:sandbox:docker [--tag <t>] [--no-build]`: the Docker backend on a real Engine
+  (`tests/sandbox/verify_docker_backend.ts`).

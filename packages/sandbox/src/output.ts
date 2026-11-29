@@ -30,10 +30,6 @@ export class OutputCapture {
 		this.#tail = new Uint8Array(limit - this.#half);
 	}
 
-	get total(): number {
-		return this.#total;
-	}
-
 	push(chunk: Uint8Array): void {
 		this.#total += chunk.length;
 		let rest = chunk;

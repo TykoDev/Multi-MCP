@@ -5,7 +5,7 @@
  * of a folder, the kind a file name reads as, and the listing cache's subtree purge (BUG-1).
  */
 import { assertEquals } from '@std/assert';
-import { kindOfName } from './resources_drawer.ts';
+import { kindOfName } from './file_kinds.ts';
 import { ancestorsOf, crumbsOf, forgetSubtree, keyOf } from './resources_files.ts';
 import { parentOf } from './workspace_tree.ts';
 

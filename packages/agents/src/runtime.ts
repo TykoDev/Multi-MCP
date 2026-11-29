@@ -10,9 +10,11 @@ import {
 } from './push.ts';
 import {
 	AgentError,
+	clip,
 	endedTaskRefusal,
 	EventQueue,
 	identifier,
+	jsonBytes,
 	MCP_INVOKE_SCOPE_REQUIRED,
 	MODEL_INVOKE_SCOPE_REQUIRED,
 	MODEL_REQUIRES_PROVIDER,
@@ -294,15 +296,16 @@ const RUN_LOG_KINDS: ReadonlySet<string> = new Set<RunLogKind>([
 	'truncated',
 ]);
 
-/** A value as the run log keeps it: itself while its JSON fits {@linkcode RUN_LOG_VALUE_LIMIT}, else a marker. */
+/** A value as the run log keeps it: itself while its JSON fits {@linkcode RUN_LOG_VALUE_LIMIT} bytes, else a marker. */
 function logValue(value: unknown): unknown {
-	const json = JSON.stringify(value ?? null);
-	return json.length <= RUN_LOG_VALUE_LIMIT ? value : { truncated: true, bytes: json.length };
+	const bytes = jsonBytes(value);
+	return bytes <= RUN_LOG_VALUE_LIMIT ? value : { truncated: true, bytes };
 }
 
-/** Text as the run log keeps it: at most {@linkcode RUN_LOG_VALUE_LIMIT} characters, marked when cut. */
+/** Text as the run log keeps it: at most {@linkcode RUN_LOG_VALUE_LIMIT} UTF-8 bytes, marked when cut. */
 function logText(text: string): string {
-	return text.length <= RUN_LOG_VALUE_LIMIT ? text : `${text.slice(0, RUN_LOG_VALUE_LIMIT)}… [${text.length} chars]`;
+	const cut = clip(text, RUN_LOG_VALUE_LIMIT);
+	return cut === text ? text : `${cut}… [${text.length} chars]`;
 }
 
 /** A tool result as the run log keeps it: its text content joined, else its JSON. */
@@ -327,7 +330,7 @@ function storedLog(value: unknown): RunLogEntry[] {
 			item === null || typeof item !== 'object' || Array.isArray(item) || typeof item.at !== 'string' ||
 			typeof item.kind !== 'string' || !RUN_LOG_KINDS.has(item.kind)
 		) continue;
-		bytes += JSON.stringify(item).length;
+		bytes += jsonBytes(item);
 		if (bytes > RUN_LOG_MAX_BYTES + 1024) break;
 		entries.push(item as RunLogEntry);
 	}
@@ -464,7 +467,7 @@ export function agentMessage(value: unknown): AgentMessage {
 			}
 		} else throw new AgentError(-32005, 'Only text and structured tool data are supported');
 	}
-	if (textBytes > 64 * 1024 || new TextEncoder().encode(JSON.stringify(message)).length > 512 * 1024) {
+	if (textBytes > 64 * 1024 || jsonBytes(message) > 512 * 1024) {
 		throw new AgentError(-32602, 'Message exceeds limit');
 	}
 	if (message.contextId !== undefined) identifier(message.contextId);
@@ -629,7 +632,7 @@ export class AgentRuntime {
 				run: () => Promise.resolve(),
 				push,
 				log: entry.log ?? [],
-				logBytes: (entry.log ?? []).reduce((sum, item) => sum + JSON.stringify(item).length, 0),
+				logBytes: (entry.log ?? []).reduce((sum, item) => sum + jsonBytes(item), 0),
 			};
 			this.#tasks.set(entry.task.id, record);
 			if (record.finished === undefined && !terminal(record.task.status.state)) interrupted.push(record);
@@ -752,7 +755,7 @@ export class AgentRuntime {
 	#log(record: TaskRecord, kind: RunLogKind, facts: Record<string, unknown> = {}): void {
 		if (record.log.at(-1)?.kind === 'truncated') return;
 		const entry: RunLogEntry = { at: new Date().toISOString(), kind, ...facts };
-		const bytes = JSON.stringify(entry).length;
+		const bytes = jsonBytes(entry);
 		if (record.log.length >= RUN_LOG_MAX_ENTRIES - 1 || record.logBytes + bytes > RUN_LOG_MAX_BYTES) {
 			record.log.push({ at: entry.at, kind: 'truncated' });
 		} else {
@@ -784,10 +787,10 @@ export class AgentRuntime {
 	#artifact(record: TaskRecord, parts: Record<string, unknown>[], name = 'result'): void {
 		if (terminal(record.task.status.state)) return;
 		const artifact = { artifactId: crypto.randomUUID(), name, parts };
-		const bytes = new TextEncoder().encode(JSON.stringify([...record.task.artifacts, artifact])).length;
+		const bytes = jsonBytes([...record.task.artifacts, artifact]);
 		if (bytes > 1024 * 1024) throw new AgentError(-32603, 'Agent output exceeds artifact budget');
 		record.task.artifacts.push(artifact);
-		this.#log(record, 'artifact', { name, parts: parts.length, bytes: JSON.stringify(parts).length });
+		this.#log(record, 'artifact', { name, parts: parts.length, bytes: jsonBytes(parts) });
 		this.#emit(record, {
 			artifactUpdate: { taskId: record.task.id, contextId: record.task.contextId, artifact, lastChunk: true },
 		});

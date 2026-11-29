@@ -64,6 +64,10 @@ const REQUEST_TIMEOUT_MS = 30_000;
 
 type Pending = { resolve(value: unknown): void; reject(cause: Error): void; timer: ReturnType<typeof setTimeout> };
 
+/**
+ * The SPA's `isRecord` (`api.ts`), kept here on purpose: importing it would put the SPA's HTTP client in every embed
+ * bundle, and an embed never fetches (R9).
+ */
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

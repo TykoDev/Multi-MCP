@@ -79,9 +79,14 @@ Deno.test('json facts: nested objects are collapsible groups, open through depth
 		assert(group !== undefined);
 		assertEquals(texts(byClass(group, 'fact-key')), ['max_fps']);
 		assertEquals(byTag(group, 'h3')[0]!.textContent, 'live_view');
-		// `depth: 1` closes the second level.
-		const shallow = fake(jsonFacts({ a: { b: { c: 1 } } }, { depth: 1 }));
-		assertEquals(byTag(shallow, 'wa-details').map((node) => node.hasAttribute('open')), [true, false]);
+		// The summary already shows the title, so under it the group's heading is for assistive technology only.
+		assert(byTag(group, 'h3')[0]!.classList.contains('sr-only'), 'the title under a summary is visually hidden');
+		const mixed = fake(jsonFacts({ name: 'edge', nested: { port: 1 } }));
+		assertEquals(
+			byTag(mixed, 'h3').map((title) => [title.textContent, title.classList.contains('sr-only')]),
+			[['nested', true], ['Other', false]],
+			'a title outside a summary stays visible',
+		);
 	});
 });
 

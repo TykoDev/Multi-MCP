@@ -201,6 +201,16 @@ export class ApiError extends Error {
 	}
 }
 
+/** The server refused the credential's scope (403): a screen says which grant is missing instead of the raw error. */
+export function isForbidden(cause: unknown): boolean {
+	return cause instanceof ApiError && cause.status === 403;
+}
+
+/** A plain JSON object: not `null`, not an array. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /** Parses `Retry-After` delta-seconds into ms, or `null` if absent or not a delta. */
 export function retryAfterMsOf(headers: Headers): number | null {
 	const raw = headers.get('retry-after');
@@ -286,25 +296,61 @@ export async function streamEvents(
 		while (true) {
 			const { value, done } = await reader.read();
 			if (done) return;
-			buffer += value;
-			let end: number;
-			while ((end = buffer.indexOf('\n\n')) !== -1) {
-				const block = buffer.slice(0, end);
-				buffer = buffer.slice(end + 2);
-				let kind = 'message';
-				let id: string | null = null;
-				const data: string[] = [];
-				for (const line of block.split('\n')) {
-					if (line.startsWith('event:')) kind = line.slice(6).trim();
-					else if (line.startsWith('id:')) id = line.slice(3).trim();
-					else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
-				}
-				if (data.length > 0) onEvent(kind, data.join('\n'), id);
-			}
+			const parsed = parseEventStream(buffer + value);
+			buffer = parsed.rest;
+			for (const event of parsed.events) onEvent(event.kind, event.data, event.id);
 		}
 	} catch (cause) {
 		if (!signal.aborted) throw cause;
 	}
+}
+
+/** One server-sent event: its `event` name (`message` when it has none), its `data` lines joined by `\n`, its `id`. */
+export interface EventStreamEvent {
+	readonly kind: string;
+	readonly data: string;
+	readonly id: string | null;
+}
+
+/** One block's fields; `null` for a block with no `data` (a comment, a keep-alive), which dispatches nothing. */
+function eventOf(block: string): EventStreamEvent | null {
+	let kind = 'message';
+	let id: string | null = null;
+	const data: string[] = [];
+	for (const line of block.split('\n')) {
+		if (line === '' || line.startsWith(':')) continue;
+		const colon = line.indexOf(':');
+		const field = colon < 0 ? line : line.slice(0, colon);
+		const raw = colon < 0 ? '' : line.slice(colon + 1);
+		// The spec strips exactly one space after the colon; the rest is the value.
+		const value = raw.startsWith(' ') ? raw.slice(1) : raw;
+		if (field === 'event') kind = value === '' ? 'message' : value;
+		else if (field === 'id') id = value;
+		else if (field === 'data') data.push(value);
+	}
+	return data.length === 0 ? null : { kind, data: data.join('\n'), id };
+}
+
+/**
+ * The complete events in `text/event-stream` text, and the unfinished rest to prepend to the next chunk — the one SSE
+ * reader of the page ({@linkcode streamEvents}, and `mcp.ts` for a `/mcp` reply sent as a stream).
+ *
+ * A line ends at CRLF, LF or a lone CR, as the spec allows: the gateway writes LF, but a proxy in front of it may
+ * rewrite line endings. A CR at the very end of a chunk may be the first half of a CRLF still in flight, so it waits
+ * for the next chunk rather than ending a line twice. With `final`, the text is the whole body and a last block
+ * without its blank line is read too (a `/mcp` reply that ends at its data).
+ */
+export function parseEventStream(text: string, final = false): { events: EventStreamEvent[]; rest: string } {
+	const pending = !final && text.endsWith('\r') ? '\r' : '';
+	const lines = (pending === '' ? text : text.slice(0, -1)).replace(/\r\n?/g, '\n');
+	const blocks = lines.split('\n\n');
+	const rest = final ? '' : (blocks.pop() ?? '') + pending;
+	const events: EventStreamEvent[] = [];
+	for (const block of blocks) {
+		const event = eventOf(block);
+		if (event !== null) events.push(event);
+	}
+	return { events, rest };
 }
 
 /**

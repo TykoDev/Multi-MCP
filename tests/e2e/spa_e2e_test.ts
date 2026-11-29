@@ -156,12 +156,17 @@ Deno.test({
 			await h.callText('browser_navigate', { session_id: driver, url: `${h.url}/?reload=1#/sessions` });
 			await waitForUi(h, driver, viewed.session_id, 'the session list after a reload');
 			await untilInPage("document.querySelectorAll('.dock .dock-item').length === 5", 'the rail');
-			assertEquals(
-				await fromPage<string[]>(
-					"Array.from(document.querySelectorAll('.dock .dock-item')).map((b) => b.getAttribute('aria-label'))",
-				),
-				['Sessions', 'Resources', 'Agents', 'Users', 'System'],
+			// Each item's accessible name is its section, with its live count when it has one (`Sessions (2)`).
+			const rail = await fromPage<string[]>(
+				"Array.from(document.querySelectorAll('.dock .dock-item')).map((b) => b.getAttribute('aria-label'))",
 			);
+			assertEquals(rail.map((label) => label.replace(/ \(\d+\)$/, '')), [
+				'Sessions',
+				'Resources',
+				'Agents',
+				'Users',
+				'System',
+			]);
 			const tabs = await fromPage<Array<[string, string | null]>>(
 				"Array.from(document.querySelectorAll('.page-tabs .page-tab')).map((a) => [a.textContent.trim(), a.getAttribute('href')])",
 			);
@@ -171,17 +176,20 @@ Deno.test({
 
 		await t.step('the share lists a written file in its folder, and the file opens in the editor', async () => {
 			await h.callText('file_write', { path: 'notes/hello.md', content: '# hello' });
-			await inPage("location.hash = '#/resources/notes'; true");
-			await untilInPage(`!!document.querySelector('.rs-row[data-path="notes/hello.md"]')`, 'the hello.md row');
+			// The share is the Files group of the Resources tree: `#/resources/files/<folder>` shows that folder.
+			await inPage("location.hash = '#/resources/files/notes'; true");
+			const helloTile =
+				"Array.from(document.querySelectorAll('.lib-file .lib-file-open')).find((b) => b.querySelector('.lib-file-name')?.textContent === 'hello.md')";
+			await untilInPage(`!!${helloTile}`, 'the hello.md tile');
 			assertEquals(
-				await inPage(`document.querySelector('.rs-crumbs [aria-current="location"]')?.textContent`),
+				await inPage(`document.querySelector('.lib-crumbs [aria-current="location"]')?.textContent`),
 				'notes',
 			);
-			await inPage(`document.querySelector('.rs-row[data-path="notes/hello.md"] .rs-name').click(); true`);
+			await inPage(`${helloTile}.click(); true`);
 			await untilInPage("document.querySelector('#share-editor')?.value === '# hello'", 'the file editor');
 			// Saved from the editor, the share holds the new text.
 			await inPage(
-				"document.querySelector('#share-editor').value = '# edited'; Array.from(document.querySelectorAll('wa-dialog button')).find((b) => b.textContent.trim() === 'Save').click(); true",
+				"document.querySelector('#share-editor').value = '# edited'; Array.from(document.querySelectorAll('.rx-file-foot button')).find((b) => b.textContent.trim() === 'Save').click(); true",
 			);
 			const deadline = Date.now() + 15_000;
 			let content = '';
@@ -261,6 +269,7 @@ Deno.test({
 			// `session-closed` is a deliberate end: the auto-reconnect stands down and offers the button instead.
 			await waitForUi(h, driver, 'session-closed', 'the disconnect notice');
 			const html = await h.callText('browser_get_html', { session_id: driver });
+			assertStringIncludes(html, 'aria-label="Disconnected: session-closed"', 'the notice names the reason once');
 			assert(!html.includes('Reconnecting in'), 'a deliberate close must not start the retry loop');
 			// Every overlay covers the stage, so a second one would swallow the clicks meant for the first's buttons.
 			assertEquals((html.match(/class="overlay"/g) ?? []).length, 1, 'the stage must hold exactly one overlay');
@@ -269,9 +278,10 @@ Deno.test({
 				(element) => element.tag === 'button' && /reconnect/i.test(element.label ?? ''),
 			);
 			assertEquals(reconnects.length, 1, `one Reconnect button, not ${reconnects.length}`);
+			// The overlay's own way back: the rail's Sessions item is a button too, so it is matched by its whole name.
 			assert(
 				afterClose.interactive_elements.some((element) =>
-					element.tag === 'button' && /sessions/i.test(element.label ?? '')
+					element.tag === 'button' && /^back to sessions$/i.test(element.label ?? '')
 				),
 				'a deliberate close must offer a way back to the session list',
 			);

@@ -7,7 +7,7 @@
  * the two methods. The fold is presentation only; `attempt()` decides by the
  * same rule it always has.
  */
-import { api, ApiError, clearSession, setSession } from './api.ts';
+import { api, ApiError, clearSession, isForbidden, setSession } from './api.ts';
 import { el, mount, on } from './dom.ts';
 import { icon } from './icons.ts';
 import { signOut } from './lifecycle.ts';
@@ -107,19 +107,18 @@ export function connectView(navigate: Navigate): void {
 	 * otherwise the Tools console — a credential narrowed to `mcp:invoke` alone is a valid sign-in (D-074).
 	 */
 	async function home(): Promise<void> {
-		const forbidden = (cause: unknown): boolean => cause instanceof ApiError && cause.status === 403;
 		try {
 			await api.mintTicket();
 			navigate('#/sessions');
 			return;
 		} catch (cause) {
-			if (!forbidden(cause)) throw cause;
+			if (!isForbidden(cause)) throw cause;
 		}
 		try {
 			await api.listAgentTasks();
 			navigate('#/agents');
 		} catch (cause) {
-			if (!forbidden(cause)) throw cause;
+			if (!isForbidden(cause)) throw cause;
 			navigate('#/resources/tools');
 		}
 	}

@@ -434,17 +434,35 @@ export function badge(text: string, tone = ''): HTMLElement {
 	return el('wa-badge', { class: `badge ${tone}`, variant: variantOf(tone), appearance: 'filled outlined', text });
 }
 
-/** A labelled chip with an optional glyph (`wa-tag`). */
-export function tag(text: string, glyph?: IconName, tone = ''): HTMLElement {
+/** A labelled chip with an optional glyph (`wa-tag`); the label is text, or a node such as {@linkcode ago}'s time. */
+export function tag(text: string | Node, glyph?: IconName, tone = ''): HTMLElement {
 	return el('wa-tag', { class: 'chip', variant: variantOf(tone), appearance: 'filled outlined', size: 's' }, [
 		...(glyph === undefined ? [] : [icon(glyph)]),
-		el('span', { text }),
+		typeof text === 'string' ? el('span', { text }) : text,
 	]);
 }
 
 /** A status dot whose meaning is its tooltip and accessible name. */
 export function dot(tone: Tone | string, meaning: string): HTMLElement {
 	return el('span', { class: `dot ${tone}`, role: 'img', 'aria-label': meaning, 'data-tip': meaning });
+}
+
+/**
+ * A glyph that means something, optionally with a figure beside it (files in a skill, viewers of a session, tools
+ * served): `meaning` is its accessible name and its tooltip. `role=img` makes the words the one thing read, so the
+ * glyph and the figure inside are not read again on their own. `className` is the caller's style hook; with no
+ * `glyph` the mark is the figure alone.
+ */
+export function glyphMark(
+	glyph: IconName | undefined,
+	meaning: string,
+	className: string,
+	value?: string | number | Node,
+): HTMLElement {
+	return el('span', { class: className, role: 'img', 'aria-label': meaning, 'data-tip': meaning }, [
+		...(glyph === undefined ? [] : [icon(glyph)]),
+		...(value === undefined ? [] : [typeof value === 'object' ? value : el('span', { text: String(value) })]),
+	]);
 }
 
 /** A stable tint (`hue-0` … `hue-5` in the stylesheet) derived from a name or an id. */
@@ -647,14 +665,50 @@ export function poll(alive: Node, ms: number, tick: () => void): void {
 	}, ms);
 }
 
-/** "just now", "4m ago", "2h ago", or a date. */
-export function relativeTime(iso: string | number): string {
-	const ms = Date.now() - new Date(iso).getTime();
-	if (!Number.isFinite(ms)) return '—';
-	if (ms < 45_000) return 'just now';
-	if (ms < 3_600_000) return `${Math.round(ms / 60_000)}m ago`;
-	if (ms < 86_400_000) return `${Math.round(ms / 3_600_000)}h ago`;
-	return new Date(iso).toLocaleDateString();
+/**
+ * A moment as a relative time ("now", "4m ago", "yesterday", "3d ago"): the kit's `<wa-relative-time>`, narrow, which
+ * keeps itself current (`sync`). The one way the screens say how long ago something was — a string formatter would
+ * go stale on a screen that repaints only when its data changes (an idle session, an unchanged workspace list).
+ */
+export function ago(iso: string, className?: string): HTMLElement {
+	return el('wa-relative-time', { class: className, date: iso, format: 'narrow', sync: true });
+}
+
+/**
+ * {@linkcode ago} with what happened then: `verb` and the exact local time are the tooltip ("Updated 29/11/2026,
+ * 14:02:11"), and `glyph` (a clock on cards) leads it. `className` is the caller's style hook.
+ */
+export function when(iso: string, verb: string, className = 'when', glyph?: IconName): HTMLElement {
+	return el('span', { class: className, 'data-tip': `${verb} ${new Date(iso).toLocaleString()}` }, [
+		...(glyph === undefined ? [] : [icon(glyph)]),
+		ago(iso),
+	]);
+}
+
+/** Each unit a span is told in, largest first, in seconds. */
+const DURATION_UNITS: ReadonlyArray<readonly [string, number]> = [['d', 86_400], ['h', 3600], ['min', 60], ['s', 1]];
+
+/**
+ * A span of milliseconds as people read it, in its two largest units: `850 ms`, `1.2 s`, `45 s`, `2 min 5 s`,
+ * `2 h 5 min`, `3 d 4 h`; a zero second unit is left out (`12 min`, `2 h`). Empty for a negative or non-finite span.
+ * The one duration style of every screen (an idle session, a task's run time, the gateway's uptime).
+ */
+export function formatDuration(ms: number): string {
+	if (!Number.isFinite(ms) || ms < 0) return '';
+	if (ms < 1000) return `${Math.round(ms)} ms`;
+	// Below what one decimal would round up to `10.0 s`; from there whole seconds.
+	if (ms < 9_950) return `${(ms / 1000).toFixed(1)} s`;
+	const seconds = Math.round(ms / 1000);
+	const at = Math.max(0, DURATION_UNITS.findIndex(([, size]) => seconds >= size));
+	const [major, size] = DURATION_UNITS[at] ?? ['s', 1];
+	const [minor, step] = DURATION_UNITS[at + 1] ?? [major, size];
+	if (step === size) return `${seconds} ${major}`;
+	// Rounded once, at the smaller unit, so 1 h 59 min 59 s reads `2 h`, never `1 h 60 min`.
+	const total = Math.round(seconds / step);
+	const ratio = size / step;
+	const whole = Math.floor(total / ratio);
+	const rest = total % ratio;
+	return rest === 0 ? `${whole} ${major}` : `${whole} ${major} ${rest} ${minor}`;
 }
 
 /** 1536 → "1.5 KB". */
@@ -673,6 +727,35 @@ export function formatBytes(bytes: number): string {
 /** An `<img>` for base64 image data. `img-src` allows `data:` in the page CSP. */
 export function imageOf(base64: string, mimeType = 'image/png', alt = ''): HTMLImageElement {
 	return el('img', { class: 'shot', src: `data:${mimeType};base64,${base64}`, alt });
+}
+
+/**
+ * Base64 image data framed as a button that enlarges it in a dialog titled `title` (a tool result's image block, an
+ * image resource). `className` is the frame's style hook — the checkerboard behind a transparent image is drawn there.
+ */
+export function media(
+	base64: string,
+	mimeType: string | undefined,
+	className: string,
+	title: string,
+	alt = '',
+): HTMLElement {
+	const frame = el('button', { type: 'button', class: className, 'aria-label': 'Enlarge image' }, [
+		imageOf(base64, mimeType, alt),
+	]);
+	on(frame, 'click', () => openModal(title, [imageOf(base64, mimeType, alt)], true));
+	return frame;
+}
+
+/**
+ * Saves base64 data as the file `name`, through a `data:` link clicked once and removed: the bytes are already in the
+ * page, so nothing is fetched and no object URL is left to revoke.
+ */
+export function downloadData(base64: string, mimeType: string, name: string): void {
+	const link = el('a', { href: `data:${mimeType};base64,${base64}`, download: name });
+	document.body.append(link);
+	link.click();
+	link.remove();
 }
 
 // --- segmented switch, fact groups, meter bars, diffs, menus (run model-providers-ui) ---------------------

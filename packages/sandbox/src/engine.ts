@@ -4,6 +4,7 @@
  * (docker_spec.ts) before a connection opens. Every call has a deadline and a size bound on its own connection, so a
  * stuck daemon costs one call. The API is pinned to 1.45 (Engine 26, the first with volume subpaths).
  */
+import { ConnReader, type ReadFailure } from './conn_reader.ts';
 import { checkCreateBody, checkExecBody, type CreateFor, EXEC_START, LABEL_SANDBOX } from './docker_spec.ts';
 
 export const ENGINE_API = '/v1.45';
@@ -67,7 +68,6 @@ export interface ContainerSummary {
 const HEAD_BYTES = 16 * 1024;
 const LIST_BYTES = 8 * 1024 * 1024;
 const FRAME_BYTES = 16 * 1024 * 1024;
-const READ_CHUNK = 64 * 1024;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 const EXEC_ID = /^[0-9a-f]{64}$/;
 const encoder = new TextEncoder();
@@ -83,83 +83,19 @@ async function writeAll(conn: EngineConn, bytes: Uint8Array): Promise<void> {
 	while (written < bytes.length) written += await conn.write(bytes.subarray(written));
 }
 
-/** Buffered reads over a connection: lines, exact lengths, and the rest. */
-class ConnReader {
-	#buffer = new Uint8Array(0);
-	#start = 0;
-	#eof = false;
-
-	constructor(readonly conn: EngineConn) {}
-
-	get buffered(): number {
-		return this.#buffer.length - this.#start;
-	}
-
-	/** What is buffered and not yet read, handed over (to the exec stream after the head). */
-	take(): Uint8Array {
-		const rest = this.#buffer.slice(this.#start);
-		this.#buffer = new Uint8Array(0);
-		this.#start = 0;
-		return rest;
-	}
-
-	async #fill(): Promise<boolean> {
-		if (this.#eof) return false;
-		const chunk = new Uint8Array(READ_CHUNK);
-		const n = await this.conn.read(chunk);
-		if (n === null) {
-			this.#eof = true;
-			return false;
-		}
-		const next = new Uint8Array(this.buffered + n);
-		next.set(this.#buffer.subarray(this.#start));
-		next.set(chunk.subarray(0, n), this.buffered);
-		this.#buffer = next;
-		this.#start = 0;
-		return true;
-	}
-
-	/** One CRLF-terminated line, without its CRLF. */
-	async line(max: number): Promise<string> {
-		for (;;) {
-			const view = this.#buffer.subarray(this.#start);
-			for (let i = 0; i + 1 < view.length; i++) {
-				if (view[i] === 13 && view[i + 1] === 10) {
-					const text = decoder.decode(view.subarray(0, i));
-					this.#start += i + 2;
-					return text;
-				}
-			}
-			if (view.length > max) throw new EngineError(502, 'a Docker answer line is too long');
-			if (!(await this.#fill())) throw new EngineError(502, 'the Docker answer ended early');
-		}
-	}
-
-	async exact(n: number): Promise<Uint8Array> {
-		while (this.buffered < n) {
-			if (!(await this.#fill())) throw new EngineError(502, 'the Docker answer ended early');
-		}
-		const out = this.#buffer.slice(this.#start, this.#start + n);
-		this.#start += n;
-		return out;
-	}
-
-	/** Exactly `n` bytes, or null when the stream ends cleanly before the first of them. */
-	async exactOrEnd(n: number): Promise<Uint8Array | null> {
-		while (this.buffered < n) {
-			if (!(await this.#fill())) {
-				if (this.buffered === 0) return null;
-				throw new EngineError(502, 'the Docker stream ended inside a frame');
-			}
-		}
-		return await this.exact(n);
-	}
-
-	async rest(max: number): Promise<Uint8Array> {
-		while (await this.#fill()) {
-			if (this.buffered > max) throw new EngineError(502, 'the Docker answer is too large');
-		}
-		return this.take();
+/** The engine's error for each way a Docker answer can be malformed or cut short. */
+function engineFailure(failure: ReadFailure): EngineError {
+	switch (failure) {
+		case 'line-too-long':
+			return new EngineError(502, 'a Docker answer line is too long');
+		case 'ended-early':
+			return new EngineError(502, 'the Docker answer ended early');
+		case 'ended-inside-frame':
+			return new EngineError(502, 'the Docker stream ended inside a frame');
+		case 'too-large':
+			return new EngineError(502, 'the Docker answer is too large');
+		case 'bad-chunk':
+			return new EngineError(502, 'a bad chunk in the Docker answer');
 	}
 }
 
@@ -191,17 +127,15 @@ async function readBody(reader: ConnReader, status: number, headers: Map<string,
 		const parts: Uint8Array[] = [];
 		let size = 0;
 		for (;;) {
-			const sizeLine = (await reader.line(1024)).split(';')[0]!.trim();
-			if (!/^[0-9a-fA-F]{1,8}$/.test(sizeLine)) throw new EngineError(502, 'a bad chunk in the Docker answer');
-			const n = parseInt(sizeLine, 16);
+			const n = await reader.chunkSize();
 			if (n === 0) {
-				while ((await reader.line(HEAD_BYTES)) !== '');
+				await reader.skipTrailers(HEAD_BYTES);
 				break;
 			}
 			size += n;
-			if (size > max) throw new EngineError(502, 'the Docker answer is too large');
+			if (size > max) throw engineFailure('too-large');
 			parts.push(await reader.exact(n));
-			if ((await reader.line(2)) !== '') throw new EngineError(502, 'a bad chunk in the Docker answer');
+			await reader.chunkEnd();
 		}
 		const body = new Uint8Array(size);
 		let at = 0;
@@ -343,7 +277,7 @@ export class Engine {
 				if (timedOut) conn.close();
 				await writeAll(conn, encoder.encode(head));
 				if (payload) await writeAll(conn, payload);
-				const reader = new ConnReader(conn);
+				const reader = new ConnReader(conn, engineFailure, 'utf-8');
 				const { status, headers } = await readHead(reader);
 				if (options.upgrade && (status === 101 || status === 200)) {
 					keep = true;

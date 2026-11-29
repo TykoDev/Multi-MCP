@@ -9,10 +9,12 @@
 export const CHROMIUM_ENV = 'BUA_TEST_CHROMIUM';
 
 /**
- * What `scripts/resolve_chromium.ts --grant` prints when it found no browser: an empty `--allow-run=` aborts the
- * task. No leading slash (MSYS rewrites one into a real Windows path) and a separator (never looked up on `PATH`).
+ * What `scripts/resolve_chromium.ts --grant` prints when it found no browser, spelled as the `deno.json` tasks'
+ * `|| echo` fallbacks spell it: an empty `--allow-run=` aborts the task. No leading slash (MSYS rewrites one into a
+ * real Windows path) and a separator (never looked up on `PATH`). It only ever reaches a grant: the pin a suite
+ * launches is `--pin`'s empty line instead.
  */
-export const NO_BROWSER_SENTINEL = 'bua-tier/no-chromium-resolved';
+export const NO_BROWSER_SENTINEL = 'ttk-tier/no-chromium-resolved';
 
 /** `Deno.env.get` that tolerates a narrower `--allow-env`; empty counts as absent (`VAR="$(… || echo)"`). */
 export function readEnv(name: string): string | undefined {
@@ -28,10 +30,6 @@ export function readEnv(name: string): string | undefined {
 function browserTierReason(executablePath: string | null | undefined): string | null {
 	if (executablePath === null || executablePath === undefined || executablePath === '') {
 		return `no Chromium was resolved — set ${CHROMIUM_ENV}=<absolute path> or install Chrome/Chromium`;
-	}
-	if (executablePath === NO_BROWSER_SENTINEL) {
-		return `no Chromium was resolved — \`scripts/resolve_chromium.ts --grant\` found none on this host; ` +
-			`set ${CHROMIUM_ENV}=<absolute path> or install Chrome/Chromium`;
 	}
 	let granted = false;
 	try {

@@ -19,7 +19,7 @@
  * and the editor survive. A task icon in the header counts the agent tasks that touched the workspace
  * (`GET /api/v1/agent/tasks?workspace_id=`) and opens them on Agents › Tasks.
  */
-import { api, ApiError, getUser, streamEvents } from './api.ts';
+import { api, getUser, isForbidden, streamEvents } from './api.ts';
 import { clear, el, mount, on } from './dom.ts';
 import { icon } from './icons.ts';
 import { onLeave } from './lifecycle.ts';
@@ -27,6 +27,7 @@ import { type WorkspaceSurfaces, workspaceSurfaces } from './workspace_surfaces.
 import { invoke } from './mcp.ts';
 import { clearCommands, registerCommands } from './palette.ts';
 import {
+	ago,
 	busy,
 	button,
 	confirmButton,
@@ -37,11 +38,11 @@ import {
 	messageOf,
 	openModal,
 	poll,
-	relativeTime,
 	skeleton,
 	tag,
 	tip,
 	toast,
+	when,
 } from './ui.ts';
 import { rememberWorkspace, sessionTabs } from './session_tabs.ts';
 import { tasksRoute } from './agent_tabs.ts';
@@ -157,7 +158,7 @@ export function workspacesView(navigate: Navigate, initial?: string): void {
 			el('span', { class: 'ws-card-glyph', 'aria-hidden': 'true' }, [icon('terminal')]),
 			el('span', { class: 'ws-card-text' }, [
 				el('span', { class: 'ws-card-name', text: nameOf(workspace) }),
-				el('wa-relative-time', { class: 'ws-card-time', date: workspace.created_at, format: 'narrow', sync: true }),
+				ago(workspace.created_at, 'ws-card-time'),
 			]),
 			el('span', { class: 'ws-card-state' }, [liveDot, ...(workspace.busy ? [dot('warn', 'Busy')] : [])]),
 		]);
@@ -212,7 +213,7 @@ export function workspacesView(navigate: Navigate, initial?: string): void {
 				empty(
 					'lock',
 					'Sandbox unavailable',
-					cause instanceof ApiError && cause.status === 403
+					isForbidden(cause)
 						? 'This credential lacks sandbox:execute.'
 						: `${messageOf(cause)} Is the sandbox overlay deployed?`,
 				),
@@ -587,10 +588,7 @@ export function workspacesView(navigate: Navigate, initial?: string): void {
 					el('div', { class: 'ws-head-meta' }, [
 						el('code', { class: 'mono ws-id', text: workspace.workspace_id }),
 						copyButton(() => workspace.workspace_id, 'Copy workspace id'),
-						tip(
-							el('span', { class: 'ws-age' }, [icon('clock'), relativeTime(workspace.created_at)]),
-							`Created ${new Date(workspace.created_at).toLocaleString()}`,
-						),
+						when(workspace.created_at, 'Created', 'ws-age', 'clock'),
 					]),
 				]),
 				viewTabs,

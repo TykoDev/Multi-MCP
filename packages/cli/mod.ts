@@ -1,5 +1,6 @@
 /** `@tykotech/cli` — the composition root. */
 import { parseArgs } from '@std/cli/parse-args';
+import { encodeHex } from '@std/encoding/hex';
 import type { AppArmorHost } from './apparmor.ts';
 
 export const VERSION = '0.2.0';
@@ -47,7 +48,6 @@ COMMANDS:
   setup            Create every missing file in secrets/ the compose files mount, and .env; --force replaces
   seed             Copy the providers file and browser secrets into the database; --force replaces
   doctor           Diagnose the environment; generate an API key
-  healthcheck      Probe a running server on loopback; exit 0 when healthy
   version          Print the version
 
 SERVE OPTIONS:
@@ -184,8 +184,6 @@ async function dispatch(command: string, args: CliArgs, show: CredentialStreams)
 			return await runSeed(args);
 		case 'doctor':
 			return await runDoctor(args, show);
-		case 'healthcheck':
-			return await runHealthcheck();
 		default:
 			console.error(`unknown command: ${command}\n`);
 			console.log(USAGE);
@@ -416,28 +414,6 @@ export async function stdioLibrary(
 		}),
 	);
 	return library;
-}
-
-/** Liveness probe, as a subcommand. */
-async function runHealthcheck(): Promise<number> {
-	let port = '8787';
-	try {
-		port = Deno.env.get('TTK_PORT') ?? '8787';
-	} catch {
-		// A narrower --allow-env than expected; the default is still right.
-	}
-	try {
-		const response = await fetch(`http://127.0.0.1:${port}/healthz`, { signal: AbortSignal.timeout(2500) });
-		const body = await response.json() as { status?: string };
-		if (!response.ok || body.status !== 'ok') {
-			console.error(`unhealthy: ${response.status} ${JSON.stringify(body)}`);
-			return 1;
-		}
-		return 0;
-	} catch (cause) {
-		console.error(`unhealthy: ${cause instanceof Error ? cause.message : String(cause)}`);
-		return 1;
-	}
 }
 
 async function runDoctor(
@@ -860,7 +836,7 @@ async function readKeyRecords(path: string): Promise<unknown[] | null> {
 
 /** A bearer for a private service: 32 random bytes as 64 hex characters (the services' floor is 32 characters). */
 function serviceToken(): string {
-	return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+	return encodeHex(crypto.getRandomValues(new Uint8Array(32)));
 }
 
 /** The `--only` list, validated; `null` (all units) when absent, `undefined` when it names an unknown one. */

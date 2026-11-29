@@ -1,0 +1,144 @@
+/* The A2UI renderer's rules that read the same in the control plane and in the MCP Apps embed (a2ui.ts adds classes
+ * only): layout, text sizes, media sizing and lists. `screens/agents.css` and `embed.css` each @import this file and
+ * `deno task build:web` inlines it into both outputs, so the embed stays one self-contained style block. Whatever
+ * differs between the two — colours from the kit or from the embed's own tokens, the forms and buttons, which are
+ * interactive in the app and read-only in the embed — stays in its own sheet.
+ *
+ * An @import comes first in a sheet, so these rules now precede everything else in both. That keeps each sheet's
+ * outcome only because no earlier rule of equal specificity in either sheet sets the same property on these elements,
+ * and every rule that refines one of them (`.a2ui-image[data-unavailable]`, `.a2ui-video`, the surface themes) comes
+ * after it. `.a2ui-image.fit-fill` is here for that reason: the app sheet has it, and `.a2ui-image.header` must stay
+ * after it, since `fill` is a header image's default fit. */
+
+/* D-111: a surface theme sets --a2ui-* (and the kit tokens beside them) on .a2ui-surface only; nothing above it. */
+.a2ui-surface {
+	display: flex;
+	flex-direction: column;
+	gap: var(--a2ui-gap, 10px);
+	min-width: 0;
+	padding: var(--a2ui-pad, 14px);
+	border: 1px solid var(--ttk-hairline);
+	border-radius: var(--a2ui-radius, var(--ttk-radius-s));
+	background: var(--ttk-sunken);
+	font-family: var(--a2ui-font, inherit);
+}
+.a2ui-column {
+	display: flex;
+	flex-direction: column;
+	gap: var(--a2ui-gap, 10px);
+	min-width: 0;
+}
+.a2ui-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--a2ui-gap, 10px);
+	min-width: 0;
+}
+.a2ui-divider {
+	width: 100%;
+	margin: 2px 0;
+	border: 0;
+	border-top: 1px solid var(--ttk-hairline);
+}
+.a2ui-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+.a2ui-notice:empty {
+	display: none;
+}
+
+/* Text variants (v0.9): headings are role=heading paragraphs, sized on the kit scale. */
+.a2ui-text.h1 {
+	font-size: 20px;
+	font-weight: 750;
+}
+.a2ui-text.h2 {
+	font-size: 17px;
+	font-weight: 700;
+}
+.a2ui-text.h3,
+.a2ui-text.h4,
+.a2ui-text.h5 {
+	font-size: 14.5px;
+	font-weight: 650;
+}
+
+/* Media: never wider than the surface. */
+.a2ui-image,
+.a2ui-video {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	border-radius: var(--a2ui-radius, var(--ttk-radius-s));
+}
+.a2ui-image.fit-contain {
+	object-fit: contain;
+}
+.a2ui-image.fit-cover {
+	object-fit: cover;
+}
+.a2ui-image.fit-fill {
+	object-fit: fill;
+}
+.a2ui-image.fit-none {
+	object-fit: none;
+}
+.a2ui-image.fit-scaleDown {
+	object-fit: scale-down;
+}
+.a2ui-image.icon {
+	width: 24px;
+	height: 24px;
+}
+.a2ui-image.avatar {
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+}
+.a2ui-image.smallFeature {
+	max-height: 96px;
+}
+.a2ui-image.mediumFeature {
+	max-height: 220px;
+}
+.a2ui-image.largeFeature {
+	max-height: 360px;
+}
+.a2ui-image.header {
+	width: 100%;
+	max-height: 180px;
+	object-fit: cover;
+}
+.a2ui-caption:empty {
+	display: none;
+}
+
+/* List: a column (or a wrapping row) of items with hairlines between them. */
+.a2ui-list {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+.a2ui-list.horizontal {
+	flex-flow: row wrap;
+	gap: var(--a2ui-gap, 10px);
+}
+.a2ui-list.vertical > .a2ui-list-item + .a2ui-list-item {
+	border-top: 1px solid var(--ttk-hairline);
+}
+.a2ui-list-item {
+	min-width: 0;
+	padding: 6px 0;
+}
+
+/* Slider: the value's label row. */
+.a2ui-range-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+}

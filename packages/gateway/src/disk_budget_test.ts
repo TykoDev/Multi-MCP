@@ -74,6 +74,16 @@ Deno.test({
 			await Deno.writeTextFile(join(dir, 'own.txt'), 'ab');
 			await Deno.symlink(await Deno.realPath(outside), join(dir, 'link'));
 			assertEquals(await new DiskBudget({ limitBytes: MIB, roots: [dir] }).usage(), { bytes: 2, capped: false });
+			// The link is not counted, but visiting it spends the shared entry cap: with a cap of 2 the first tree's two
+			// entries leave nothing for the second, which must not walk on an allowance the first already used.
+			const second = await scratch();
+			try {
+				await Deno.writeTextFile(join(second, 'one.txt'), 'x');
+				const shared = new DiskBudget({ limitBytes: MIB, roots: [dir, second], walkCap: 2 });
+				assertEquals(await shared.usage(), { bytes: 2, capped: true });
+			} finally {
+				await Deno.remove(second, { recursive: true });
+			}
 		} finally {
 			await Deno.remove(dir, { recursive: true });
 			await Deno.remove(outside, { recursive: true });

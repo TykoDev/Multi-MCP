@@ -10,7 +10,7 @@
  * screen like every other group's.
  */
 import type { A2uiSurface } from '@tykotech/wire';
-import { type AgentCard, api, ApiError, getUser, type ProviderInfo, type ProvidersResponse, send } from './api.ts';
+import { type AgentCard, api, getUser, isForbidden, type ProviderInfo, type ProvidersResponse, send } from './api.ts';
 import { el, on } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { mcp } from './mcp.ts';
@@ -31,7 +31,7 @@ const AGENT_SCOPE = 'agent:invoke';
 
 /** Why an agent route refused, in words a person can act on. */
 function refusal(cause: unknown): string {
-	if (cause instanceof ApiError && cause.status === 403) {
+	if (isForbidden(cause)) {
 		return `This credential lacks ${AGENT_SCOPE}. An administrator grants it on the Users screen.`;
 	}
 	return messageOf(cause);

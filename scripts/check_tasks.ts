@@ -28,7 +28,7 @@ export interface Violation {
 }
 
 /**
- * Tooling tasks excused from the named matrix rules (T3, T7), each for its reason. An entry for a task in the
+ * Tooling tasks excused from the named matrix rules (today only T3), each for its reason. An entry for a task in the
  * shipped closure is ignored; `tests/unit/check_tasks_test.ts` fails on an excuse that is not needed.
  */
 export const MATRIX_EXEMPTIONS: Readonly<Record<string, { readonly rules: readonly Rule[]; readonly why: string }>> = {
@@ -46,9 +46,9 @@ export const MATRIX_EXEMPTIONS: Readonly<Record<string, { readonly rules: readon
 			'and hands the child environments it builds',
 	},
 	'test:container': {
-		rules: ['T3', 'T7'],
-		why: 'runs `docker` by name and probes the container over any published port; the verifier is also run as-is ' +
-			'by .github/workflows/ci.yml',
+		rules: ['T3'],
+		why: 'bare --allow-net and --allow-env: the verifier probes the container over whatever port Docker publishes, ' +
+			'and the MCP client SDK it drives reads process.env',
 	},
 	'tier:paths': {
 		rules: ['T3'],

@@ -26,7 +26,7 @@ import {
 	titleOf,
 } from './agent_chat.ts';
 import { agentTabs, chatRoute, rememberChatTask, tasksRoute } from './agent_tabs.ts';
-import { type AgentTaskSummary, api, ApiError, getUser, loadUser, setUser, streamEvents } from './api.ts';
+import { type AgentTaskSummary, api, ApiError, getUser, isForbidden, loadUser, setUser, streamEvents } from './api.ts';
 import { el, mount, on } from './dom.ts';
 import { onLeave } from './lifecycle.ts';
 import { icon, type IconName } from './icons.ts';
@@ -48,6 +48,7 @@ import {
 	skeleton,
 	textView,
 	toast,
+	when,
 } from './ui.ts';
 import { type Navigate, renderShell, setDockBadge } from './shell.ts';
 import { agentsTab } from './system_agents.ts';
@@ -332,7 +333,6 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 		tools.append(copyButton(() => task.id, 'Copy task id'));
 
 		const started = task.created_at ?? task.status.timestamp;
-		const when = new Date(started);
 		const usage = task.metadata?.usage;
 		const steps = task.metadata?.steps;
 		const body: Node[] = [];
@@ -378,9 +378,7 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 					el('div', { class: 'ag-reply-head' }, [
 						el('span', { class: 'ag-speaker', text: speakerOf(task) }),
 						stateGlyph(task.status.state),
-						el('span', { class: 'ag-when', 'data-tip': when.toLocaleString() }, [
-							el('wa-relative-time', { date: started, format: 'narrow', sync: true }),
-						]),
+						when(started, 'Started', 'ag-when'),
 						...(usage === undefined ? [] : [
 							el('span', {
 								class: 'ag-usage',
@@ -478,7 +476,7 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 			const [listed] = settled;
 			if (!active) return;
 			if (listed.status === 'rejected') {
-				const forbidden = listed.reason instanceof ApiError && listed.reason.status === 403;
+				const forbidden = isForbidden(listed.reason);
 				const reason = forbidden ? 'Needs agent:invoke' : messageOf(listed.reason);
 				if (unavailable !== reason) {
 					unavailable = reason;

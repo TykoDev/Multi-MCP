@@ -2,6 +2,7 @@
  * The per-session audit ledger: one module, three producers, one reader. An entry carries a secret's name and an
  * origin, never a full URL, the secret's value or any hash of it (a confirmation oracle), nor an expression's body.
  */
+import { encodeHex } from '@std/encoding/hex';
 import { monotonicUlid } from '@std/ulid';
 
 /** Entries one session's ledger holds before the oldest is evicted. */
@@ -133,5 +134,5 @@ export class AuditLedger {
 /** 16 hex characters of SHA-256 over an expression. */
 export async function expressionDigest(expression: string): Promise<string> {
 	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(expression));
-	return [...new Uint8Array(digest).subarray(0, 8)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+	return encodeHex(new Uint8Array(digest).subarray(0, 8));
 }

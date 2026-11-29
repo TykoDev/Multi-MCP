@@ -11,7 +11,7 @@
  * (R3-4) — when it stops and when a load fails.
  */
 import type { A2uiSurface } from '@tykotech/wire';
-import { api, ApiError, loadUser, send as authorizedFetch } from './api.ts';
+import { api, isForbidden, loadUser, send as authorizedFetch } from './api.ts';
 import { el, on } from './dom.ts';
 import { icon } from './icons.ts';
 import { newSurfaceHome } from './task_composer.ts';
@@ -265,7 +265,7 @@ export function workspaceSurfaces(workspaceId: string, options: WorkspaceSurface
 			}
 		} catch (cause) {
 			if (!alive) return;
-			const reason = cause instanceof ApiError && cause.status === 403
+			const reason = isForbidden(cause)
 				? 'Surfaces need the agent:invoke scope.'
 				: `Surfaces unavailable: ${messageOf(cause)}`;
 			if (failed === reason) return;

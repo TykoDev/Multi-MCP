@@ -168,7 +168,8 @@ const OWNER = /^[0-9a-f]{64}$/;
 const HASH = /^[0-9a-f]{64}$/;
 const DEPLOYMENT = /^[0-9a-f]{16}$/;
 
-async function sha256(text: string): Promise<string> {
+/** SHA-256 of `text`'s UTF-8 bytes, as 64 lower-case hex digits: the package's one hash helper. */
+export async function sha256Hex(text: string): Promise<string> {
 	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
 	return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -178,7 +179,7 @@ async function sha256(text: string): Promise<string> {
  * reconciliation; two deployments sharing a code volume would share every workspace, so they must not.
  */
 export async function deploymentId(volume: string): Promise<string> {
-	return (await sha256(volume)).slice(0, 16);
+	return (await sha256Hex(volume)).slice(0, 16);
 }
 
 /** JSON with every object's keys sorted, so equal bodies hash equally whatever order they were built in. */
@@ -194,7 +195,7 @@ export function canonicalJson(value: unknown): string {
 
 /** The target with the hash of the body it builds (without the hash's own label). */
 export async function createFor(target: WorkspaceTarget): Promise<CreateFor> {
-	return { ...target, bodyHash: await sha256(canonicalJson(unlabelledBody(target))) };
+	return { ...target, bodyHash: await sha256Hex(canonicalJson(unlabelledBody(target))) };
 }
 
 /** `BASE_ENV` as Docker's `NAME=value` list, in its own order. */

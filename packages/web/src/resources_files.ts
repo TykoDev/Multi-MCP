@@ -17,25 +17,16 @@
  * No refresh control: a folder is re-listed every time it is shown and after every write (D-092).
  */
 import type WaTreeItem from '@awesome.me/webawesome/dist/components/tree-item/tree-item.js';
-import { api, ApiError, downloadFile, type ShareEntry } from './api.ts';
+import { api, downloadFile, isForbidden, type ShareEntry } from './api.ts';
 import { el, on } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import type { Command } from './palette.ts';
-import {
-	field,
-	type FileKind,
-	formActions,
-	gate,
-	KIND_GLYPHS,
-	kindOfName,
-	READ_ONLY_REASON,
-	readOnlyMark,
-	textarea,
-	tool,
-} from './resources_drawer.ts';
+import { type FileKind, KIND_GLYPHS, kindOfName } from './file_kinds.ts';
+import { field, formActions, gate, READ_ONLY_REASON, readOnlyMark, textarea, tool } from './resources_drawer.ts';
 import { type Group, type GroupContext, setBranchCount, treeBranch, viewerHead } from './resources_view.ts';
 import { parentOf } from './workspace_tree.ts';
 import {
+	ago,
 	busy,
 	button,
 	confirmButton,
@@ -47,7 +38,6 @@ import {
 	menuButton,
 	messageOf,
 	openModal,
-	relativeTime,
 	segmented,
 	tag,
 	tip,
@@ -271,14 +261,16 @@ export function filesGroup(ctx: GroupContext): Group {
 	function tile(entry: ShareEntry, index: number, cwd: string): HTMLElement {
 		const kind = kindOf(entry);
 		const size = entry.kind === 'directory' ? '' : formatBytes(entry.size);
-		const when = entry.modified_at === null ? '' : relativeTime(entry.modified_at);
+		const modified = entry.modified_at;
 		const open = el('button', { type: 'button', class: 'lib-file-open' }, [
 			el('span', { class: `lib-file-glyph kind-${kind}`, 'aria-hidden': 'true' }, [icon(KIND_GLYPHS[kind])]),
 			el('span', { class: 'lib-file-name', text: entry.name }),
 			el('span', { class: 'lib-file-size', text: size }),
-			el('span', { class: 'lib-file-time', text: when }),
+			modified === null ? el('span', { class: 'lib-file-time' }) : ago(modified, 'lib-file-time'),
 		]);
-		open.setAttribute('data-tip', [entry.name, size, when].filter((part) => part !== '').join(' · '));
+		// The tile shows how long ago; its tooltip says exactly when.
+		const exact = modified === null ? '' : `Modified ${new Date(modified).toLocaleString()}`;
+		open.setAttribute('data-tip', [entry.name, size, exact].filter((part) => part !== '').join(' · '));
 		on(open, 'click', () => entry.kind === 'directory' ? void showFolder(entry.path) : void openFile(entry));
 		const actions = el('div', { class: 'lib-file-actions' });
 		if (entry.kind === 'file') {
@@ -451,7 +443,7 @@ export function filesGroup(ctx: GroupContext): Group {
 					empty(
 						'lock',
 						'Share unavailable',
-						cause instanceof ApiError && cause.status === 403 ? 'This credential lacks files:read.' : messageOf(cause),
+						isForbidden(cause) ? 'This credential lacks files:read.' : messageOf(cause),
 					),
 				]),
 			]);
@@ -480,7 +472,7 @@ export function filesGroup(ctx: GroupContext): Group {
 				tip(tag(formatBytes(entry.size)), 'Size'),
 				...(entry.modified_at === null ? [] : [
 					tip(
-						tag(relativeTime(entry.modified_at), 'clock'),
+						tag(ago(entry.modified_at), 'clock'),
 						`Modified ${new Date(entry.modified_at).toLocaleString()}`,
 					),
 				]),

@@ -1,19 +1,11 @@
 /** Builds and probes disposable Linux sandbox containers under the production security posture. */
 import { assert, assertEquals } from '@std/assert';
-import { DELIMITER, join, resolve } from '@std/path';
+import { resolve } from '@std/path';
 import { SandboxClient } from '@tykotech/sandbox';
+import { grantedDocker } from '../../scripts/resolve_docker.ts';
 
-let docker: string | undefined;
-for (const path of (Deno.env.get('PATH') ?? '').split(DELIMITER)) {
-	const candidate = resolve(join(path.replace(/^"|"$/g, ''), Deno.build.os === 'windows' ? 'docker.exe' : 'docker'));
-	try {
-		if ((await Deno.permissions.query({ name: 'run', command: candidate })).state === 'granted') {
-			docker = candidate;
-			break;
-		}
-	} catch { /* absent PATH entry */ }
-}
-if (!docker) throw new Error('Docker CLI not found.');
+const docker = await grantedDocker();
+if (docker === undefined) throw new Error('no Docker CLI on PATH is granted; run this through deno task test:sandbox');
 
 async function command(args: string[]): Promise<string> {
 	const output = await new Deno.Command(docker!, { args, stdout: 'piped', stderr: 'piped' }).output();

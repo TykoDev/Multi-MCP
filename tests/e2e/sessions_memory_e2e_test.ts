@@ -40,7 +40,14 @@ Deno.test({
 		};
 
 		await t.step('the memory route measures each browser process tree and the gateway heap', async () => {
-			const answer = await (await h.fetch('/api/v1/system/usage')).json();
+			// A request waits a few seconds for a fresh dump and then answers with the last figure, or none; the dump goes
+			// on and its figure is cached, so a slow host measures on a later read.
+			let answer = await (await h.fetch('/api/v1/system/usage')).json();
+			const deadline = Date.now() + 20_000;
+			while (answer.measured !== true && Date.now() < deadline) {
+				await new Promise((resolve) => setTimeout(resolve, 500));
+				answer = await (await h.fetch('/api/v1/system/usage')).json();
+			}
 			assertEquals(answer.measured, true);
 			assertEquals(answer.limits.max_sessions, 4);
 			const mine =
@@ -62,9 +69,12 @@ Deno.test({
 				i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('button').click(); return true; })()`);
 			await until(`location.hash === '#/sessions'`, 'the sessions screen');
 			await until(`document.querySelectorAll('.sc-mem .sc-meter').length === 3`, 'the three meters');
+			// Each card's memory row shows its browser's private memory; the watched browser's is measured in MB.
 			await until(
 				`document.querySelectorAll('.sc-card').length >= 2 &&
-					[...document.querySelectorAll('.sc-facts')].some((n) => /MB memory/.test(n.textContent))`,
+					[...document.querySelectorAll('.sc-card')].every((card) => !card.querySelector('.sc-mem-row').hidden) &&
+					/^\\d+(\\.\\d)? MB$/.test(document.querySelector('[data-session="${watched}"]').closest('.sc-card')
+						.querySelector('.sc-mem-row .sc-mem-figure').textContent)`,
 				'the sessions with their memory',
 			);
 		});

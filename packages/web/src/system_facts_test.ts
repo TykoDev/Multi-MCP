@@ -31,8 +31,6 @@ import {
 	ownershipState,
 	RECOMMENDATION_TILES,
 	recommendationState,
-	REPEATABLE_GLYPHS,
-	SYSTEM_BAR_GLYPHS,
 	SYSTEM_GLYPHS,
 	systemTabOf,
 	WITHHELD_WORDS,
@@ -67,6 +65,19 @@ Deno.test('system facts: the seven design §5 tiles, in order, each with a glyph
 	}
 });
 
+/**
+ * The context bar's own glyphs, painted above every screen's content (`shell.ts`): search, and the theme picker's
+ * (the glyph of the current theme, one of `THEME_GLYPHS`, so any of them can be showing).
+ */
+const SYSTEM_BAR_GLYPHS: readonly IconName[] = ['search', ...Object.values(THEME_GLYPHS)];
+
+/**
+ * The glyphs a row action repeats, once per row it acts on: `copy` on each copyable value, `x` on each origin of the
+ * token's overlay (Remove), and (D-152) a model provider card's Edit, Make default and Remove. Nothing else on the
+ * System screen may appear twice.
+ */
+const REPEATABLE_GLYPHS: readonly IconName[] = ['copy', 'x', 'edit', 'check', 'trash'];
+
 /** Every app icon name a source file spells as a quoted literal, with how often. */
 async function iconLiteralsIn(file: string): Promise<Map<string, number>> {
 	const code = await Deno.readTextFile(new URL(file, import.meta.url));
@@ -90,11 +101,6 @@ Deno.test('system facts (FXD-N1, RV-3, D-092): no glyph is drawn twice in the Sy
 	const owners = new Map<string, string[]>();
 	for (const [role, glyph] of drawn) owners.set(glyph, [...owners.get(glyph) ?? [], role]);
 	assertEquals([...owners].filter(([, roles]) => roles.length > 1).map(([glyph, roles]) => `${glyph}: ${roles}`), []);
-	assertEquals(
-		REPEATABLE_GLYPHS,
-		['copy', 'x', 'edit', 'check', 'trash'],
-		"copy, Remove on an overlay origin, and a provider card's Edit, Make default and Remove are the only repeats",
-	);
 });
 
 Deno.test('system facts (FXD-N1): the System screen chooses its glyphs only through SYSTEM_GLYPHS', async () => {

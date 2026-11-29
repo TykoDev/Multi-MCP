@@ -113,10 +113,6 @@ export class Recorder implements RecordingController {
 		this.#deps = deps;
 	}
 
-	get enabled(): boolean {
-		return this.#deps.dir !== null;
-	}
-
 	/** Where recordings are written, for the disk budget; `null` when recording is off. */
 	get dir(): string | null {
 		return this.#deps.dir;

@@ -21,7 +21,7 @@ import {
 	type AgentsConfig,
 	type AgentSetting,
 	api,
-	ApiError,
+	isForbidden,
 	type ManagedAgent,
 	type ManagedProvider,
 	type MemoryConfig,
@@ -138,6 +138,17 @@ export function keyWords(key: ManagedProvider['key']): string {
 }
 
 // --- form pieces ---------------------------------------------------------------------------------------------------
+
+/**
+ * A panel's empty or failed state: a title and a visible hint under it. Not the shared empty state of `ui.ts`: its
+ * illustration would be a glyph this tab draws once per panel, and the tab repeats no glyph (FXD-N1).
+ */
+function panelNote(title: string, hint: string): HTMLElement {
+	return el('div', { class: 'pv-empty' }, [
+		el('span', { class: 'pv-empty-title', text: title }),
+		el('span', { class: 'pv-empty-hint', text: hint }),
+	]);
+}
 
 /** A labelled field: the label, the control, and an optional hint under it. */
 function field(id: string, label: string, control: HTMLElement, hint?: string, wide = false): HTMLElement {
@@ -712,15 +723,12 @@ export function agentRoster(onSaved?: () => void): { node: HTMLElement; load(): 
 			config = await api.agentsConfig();
 			paint();
 		} catch (cause) {
-			const forbidden = cause instanceof ApiError && cause.status === 403;
+			const forbidden = isForbidden(cause);
 			node.replaceChildren(
-				el('div', { class: 'pv-empty' }, [
-					el('span', { class: 'pv-empty-title', text: forbidden ? 'Needs the admin scope' : 'Agents unavailable' }),
-					el('span', {
-						class: 'pv-empty-hint',
-						text: forbidden ? 'Managing agents is an administrator task.' : messageOf(cause),
-					}),
-				]),
+				panelNote(
+					forbidden ? 'Needs the admin scope' : 'Agents unavailable',
+					forbidden ? 'Managing agents is an administrator task.' : messageOf(cause),
+				),
 			);
 		}
 	}
@@ -940,15 +948,12 @@ export function agentsTab(navigate: Navigate, onChange?: () => void): { node: HT
 		providersBody.replaceChildren(
 			sources,
 			list.length === 0
-				? el('div', { class: 'pv-empty' }, [
-					el('span', { class: 'pv-empty-title', text: 'No model providers yet' }),
-					el('span', {
-						class: 'pv-empty-hint',
-						text: manageable
-							? 'Add one — OpenAI, Anthropic, Ollama, vLLM, OpenRouter or any OpenAI-compatible endpoint.'
-							: 'Set TTK_DATA_DIR to add providers here, or mount a providers file.',
-					}),
-				])
+				? panelNote(
+					'No model providers yet',
+					manageable
+						? 'Add one — OpenAI, Anthropic, Ollama, vLLM, OpenRouter or any OpenAI-compatible endpoint.'
+						: 'Set TTK_DATA_DIR to add providers here, or mount a providers file.',
+				)
 				: el('div', { class: 'pv-list' }, list.map((provider) => providerCard(provider, manageable))),
 		);
 	}
@@ -1072,16 +1077,13 @@ export function agentsTab(navigate: Navigate, onChange?: () => void): { node: HT
 			config = providers.value;
 			paintProviders();
 		} else {
-			const forbidden = providers.reason instanceof ApiError && providers.reason.status === 403;
+			const forbidden = isForbidden(providers.reason);
 			providersActions.replaceChildren();
 			providersBody.replaceChildren(
-				el('div', { class: 'pv-empty' }, [
-					el('span', { class: 'pv-empty-title', text: forbidden ? 'Needs the admin scope' : 'Providers unavailable' }),
-					el('span', {
-						class: 'pv-empty-hint',
-						text: forbidden ? 'Managing model providers is an administrator task.' : messageOf(providers.reason),
-					}),
-				]),
+				panelNote(
+					forbidden ? 'Needs the admin scope' : 'Providers unavailable',
+					forbidden ? 'Managing model providers is an administrator task.' : messageOf(providers.reason),
+				),
 			);
 		}
 		const cardValue = card.status === 'fulfilled' ? card.value : null;

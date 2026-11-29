@@ -9,6 +9,7 @@ import {
 	parseDepth,
 	parseGitRef,
 } from './clone.ts';
+import { sha256Hex } from './docker_spec.ts';
 import { GitForwarder, type GitRemote } from './git_forwarder.ts';
 import { type OpenEgress, RegistryProxy } from './proxy.ts';
 import { type ExecRequest, parseCwd, parseExec, parseRunId, RequestError, RUN_ID } from './request.ts';
@@ -70,8 +71,7 @@ async function ownerHash(principal: string): Promise<string> {
 	if (!principal || principal.length > 1024 || principal.includes('\0')) {
 		throw new RequestError('principal', 'invalid owner');
 	}
-	const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(principal));
-	return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+	return await sha256Hex(principal);
 }
 
 /** The file at `path` without following a link, or null when there is none. */

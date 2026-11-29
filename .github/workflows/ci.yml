@@ -39,7 +39,7 @@ jobs:
       - run: deno task test:unit
 
   browser:
-    name: real browser
+    name: real browser · stdio · coverage gate
     runs-on: ubuntu-latest
     env:
       # An unmet precondition becomes a registered *failing* test rather than a
@@ -58,33 +58,20 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: deno install --frozen
       - run: deno task build:web
+      # The browser tier runs once, here: `cov:browser` is `test:browser` with
+      # --coverage, so a browser failure fails this step as the tier would.
       # No model endpoint is configured here, so the real-model leg skips
       # with a line naming what it wanted. To run it, give this job
       # TTK_MODEL_BASE_URL/TTK_MODEL_NAME (plus TTK_MODEL_API_KEY if the endpoint
       # needs one) — the tier derives its own --allow-net from whichever endpoint
       # resolves, so nothing else here has to change.
-      - run: deno task test:browser
-      - run: deno task test:stdio
-
-  coverage:
-    name: coverage gate
-    runs-on: ubuntu-latest
-    env:
-      BUA_REQUIRE_BROWSER: '1'
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-        with:
-          deno-version: '2.9.7'
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - run: deno install --frozen
-      - run: deno task build:web
-      # Merges the tiers on LCOV. `deno coverage` does not union across runs,
+      # The merge is on LCOV. `deno coverage` does not union across runs,
       # so pointing the tiers at one directory would *understate* the
       # result — the more you test, the worse it would look.
       - run: deno task cov
+      # Needs nothing the steps above built; reported even when coverage failed.
+      - if: ${{ !cancelled() }}
+        run: deno task test:stdio
 
   container:
     name: container
@@ -97,7 +84,25 @@ jobs:
         with:
           deno-version: '2.9.7'
       - run: docker build -t tykotech-mcp:ci .
-      - run: deno run --deny-ffi --allow-run=docker --allow-net --allow-read=. --allow-env tests/container/verify_container.ts tykotech-mcp:ci
+      - run: deno task test:container tykotech-mcp:ci
+
+  sandbox:
+    name: sandbox cages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: '2.9.7'
+      - run: deno install --frozen
+      # The runner enforces AppArmor, and Docker's default profile denies the
+      # mounts bubblewrap builds each cage with, so the tier's containers start
+      # only under the sandbox's own profile: load it as `deno task setup`
+      # does on an AppArmor host (docker/apparmor-sandbox says why).
+      - run: sudo install -m 0644 docker/apparmor-sandbox /etc/apparmor.d/tykotech-sandbox && sudo apparmor_parser -r /etc/apparmor.d/tykotech-sandbox
+      - run: deno task test:sandbox --image tykotech-sandbox:ci
 
   audit:
     name: dependency audit

@@ -99,7 +99,7 @@ export function recommendationState(tile: RecommendationTile, config: unknown, d
  * FXD-N1 (D-092 amended): every glyph the System screen's content area draws, by what it names — the one place a
  * glyph is chosen for this screen, so `system_facts_test.ts` can hold the rule that no glyph appears twice there.
  * The dock is not part of the content area (it names the sections), and the context bar's own tools (search, the
- * theme switch) are listed in {@linkcode SYSTEM_BAR_GLYPHS} so nothing here repeats them either.
+ * theme picker's `THEME_GLYPHS`) are checked beside it in that test, so nothing here repeats them either.
  *
  * D-149: the screen is four page tabs, and the table stays one table across them — a glyph means one thing
  * wherever the operator meets it on this screen, whichever tab is lit. The tabs' own glyphs are its first rows.
@@ -170,16 +170,6 @@ export const SYSTEM_GLYPHS = {
 	agentsPanel: 'sparkles',
 	reloadModels: 'reload',
 } as const satisfies Record<string, IconName>;
-
-/** The context bar's own glyphs, painted above every screen's content (`shell.ts`): search and the theme picker's. */
-export const SYSTEM_BAR_GLYPHS: readonly IconName[] = ['search', 'moon', 'cloud-moon', 'sun', 'sunrise'];
-
-/**
- * The glyphs a row action repeats, once per row it acts on: `copy` on each copyable value, `x` on each origin of the
- * token's overlay (Remove), and (D-152) a model provider card's Edit, Make default and Remove. Nothing else on the
- * screen may appear twice.
- */
-export const REPEATABLE_GLYPHS: readonly IconName[] = ['copy', 'x', 'edit', 'check', 'trash'];
 
 /** Words for a diagnostics fact the gateway did not report (an older gateway). */
 export const FACT_NOT_REPORTED = 'not reported';

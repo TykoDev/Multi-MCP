@@ -22,7 +22,7 @@ import {
 	tool,
 } from './resources_drawer.ts';
 import { type Group, type GroupContext, setBranchCount, treeBranch, treeLeaf, viewerHead } from './resources_view.ts';
-import { button, confirmButton, empty, iconButton, messageOf, relativeTime, tag, tip, toast } from './ui.ts';
+import { ago, button, confirmButton, empty, iconButton, messageOf, tag, tip, toast } from './ui.ts';
 
 export function skillsGroup(ctx: GroupContext): Group {
 	const { writable } = ctx;
@@ -95,7 +95,7 @@ export function skillsGroup(ctx: GroupContext): Group {
 			fact('file', String(count), `${count} file${count === 1 ? '' : 's'}`),
 			...(skill.updated_at === null
 				? []
-				: [fact('clock', relativeTime(skill.updated_at), `Updated ${new Date(skill.updated_at).toLocaleString()}`)]),
+				: [fact('clock', ago(skill.updated_at), `Updated ${new Date(skill.updated_at).toLocaleString()}`)]),
 		]);
 		const edit = iconButton(
 			writable ? 'pen' : 'eye',

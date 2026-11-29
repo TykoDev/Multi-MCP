@@ -512,18 +512,14 @@ function toAuthInfo(principal: Principal, token: string): AuthInfo {
 /**
  * Recovers a principal from an `AuthInfo` produced by this module. The label does **not** survive this round trip:
  * `AuthInfo` is the SDK's shape and carries only the client id and the scopes, so a principal recovered here has none.
+ * Its only producer, {@linkcode VerifierChain.verifyAccessToken}, always sets `extra.principalKind`; an anonymous
+ * loopback caller never gets an `AuthInfo` at all.
  */
 export function principalFromAuthInfo(authInfo: AuthInfo): Principal {
 	const credential = authInfo.extra?.credential;
 	return {
 		...(typeof credential === 'string' ? { credential } : {}),
-		kind: authInfo.extra?.principalKind === 'api-key'
-			? 'api-key'
-			: authInfo.extra?.principalKind === 'anonymous-loopback'
-			? 'anonymous-loopback'
-			: authInfo.clientId.startsWith('anonymous:')
-			? 'anonymous-loopback'
-			: 'api-key',
+		kind: authInfo.extra?.principalKind === 'anonymous-loopback' ? 'anonymous-loopback' : 'api-key',
 		id: authInfo.clientId,
 		scopes: new Set(authInfo.scopes as Scope[]),
 	};

@@ -6,6 +6,7 @@
 import type { RunLogEntry } from './api.ts';
 import type { IconName } from './icons.ts';
 import { lookOf } from './task_states.ts';
+import { formatDuration } from './ui.ts';
 
 /** One run-log entry as the timeline shows it. */
 export interface RunLogLine {
@@ -17,16 +18,6 @@ export interface RunLogLine {
 	readonly facts: readonly string[];
 	/** What the entry carries beyond its line (arguments, a result's text), or `null`. */
 	readonly detail: unknown;
-}
-
-/** A duration in milliseconds as people read it: `850 ms`, `1.2 s`, `2 min 5 s`. */
-export function formatDuration(ms: number): string {
-	if (!Number.isFinite(ms) || ms < 0) return '';
-	if (ms < 1000) return `${Math.round(ms)} ms`;
-	if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
-	const minutes = Math.floor(ms / 60_000);
-	const seconds = Math.round((ms % 60_000) / 1000);
-	return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds} s`;
 }
 
 /** The time of an entry relative to the task's creation: `+0.0 s`, `+12.4 s`; empty when either does not parse. */

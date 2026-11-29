@@ -17,7 +17,7 @@ import { replaceTextFile, replaceTextFileSync } from './atomic_file.ts';
 
 /** What an unknown or disabled name is checked against; no password matches its hash. */
 const DECOY = {
-	salt: Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''),
+	salt: encodeHex(crypto.getRandomValues(new Uint8Array(16))),
 	hash: '0'.repeat(64),
 	iterations: 100_000,
 };

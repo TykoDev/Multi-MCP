@@ -117,7 +117,11 @@ function principalOf(authInfo: AuthInfo | undefined): string {
 	return authInfo?.clientId ?? 'local';
 }
 
-/** The realm-qualified owner of the extension resources this caller creates — tasks, surfaces, workspaces. */
+/**
+ * The realm-qualified owner of the extension resources this caller creates — tasks, surfaces, workspaces. No
+ * `AuthInfo` is the stdio transport's one local caller. An `AuthInfo` without `extra.owner` owns nothing: the gateway's
+ * verifier always sets it, so `undefined` is a fail-closed default for any other producer, never a fallback spelling.
+ */
 function extensionOwnerOf(authInfo: AuthInfo | undefined): string | undefined {
 	if (authInfo === undefined) return 'anonymous-loopback:local';
 	const owner = authInfo.extra?.owner;

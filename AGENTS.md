@@ -123,7 +123,7 @@ packages/
   agents                 task runtime, A2A (a2a.ts), built-in model agent (model/), settings
   gateway                Hono app, auth, REST, live view, ttk.db, vault, memory
   web                    control-plane SPA and MCP Apps embeds
-  cli                    composition root: serve, stdio, setup, seed, doctor, healthcheck, version
+  cli                    composition root: serve, stdio, setup, seed, doctor, version
 ```
 
 - **Configuration:** `TTK_*` variables, parsed fail-fast in `packages/gateway/src/config.ts`; the catalogue in

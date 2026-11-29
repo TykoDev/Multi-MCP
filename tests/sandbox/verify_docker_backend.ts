@@ -6,24 +6,17 @@
  * remotes secret (read once, never logged, an off-list URL refused before any network). Everything is removed at the
  * end.
  *
- *   deno run --deny-ffi --allow-run=<docker> --allow-read=.,/var/run/docker.sock --allow-write=tests/.scratch \
- *     --allow-net=127.0.0.1 --allow-env=PATH tests/sandbox/verify_docker_backend.ts --tag verify-w5 [--no-build]
+ *   deno task test:sandbox:docker [--tag <t>] [--no-build]     # images tykotech-sandbox(-workspace):<t>, default verify
  */
 import { assert, assertEquals, assertStringIncludes } from '@std/assert';
-import { DELIMITER, join, resolve } from '@std/path';
+import { resolve } from '@std/path';
 import { SandboxClient } from '@tykotech/sandbox';
+import { grantedDocker } from '../../scripts/resolve_docker.ts';
 
-let docker: string | undefined;
-for (const path of (Deno.env.get('PATH') ?? '').split(DELIMITER)) {
-	const candidate = resolve(join(path.replace(/^"|"$/g, ''), Deno.build.os === 'windows' ? 'docker.exe' : 'docker'));
-	try {
-		if ((await Deno.permissions.query({ name: 'run', command: candidate })).state === 'granted') {
-			docker = candidate;
-			break;
-		}
-	} catch { /* absent PATH entry */ }
+const docker = await grantedDocker();
+if (docker === undefined) {
+	throw new Error('no Docker CLI on PATH is granted; run this through deno task test:sandbox:docker');
 }
-if (!docker) throw new Error('Docker CLI not found.');
 
 async function command(args: string[], allowFailure = false): Promise<string> {
 	const output = await new Deno.Command(docker!, { args, stdout: 'piped', stderr: 'piped' }).output();
