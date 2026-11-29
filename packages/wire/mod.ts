@@ -34,6 +34,7 @@ export {
 	type A2uiComponent,
 	A2uiComponentSchema,
 	type A2uiMediaKind,
+	type A2uiMessage,
 	A2uiMessageSchema,
 	type A2uiSurface,
 	type A2uiTheme,

@@ -112,6 +112,8 @@ interface SurfaceWatcher {
 /** Surface watchers in the whole store and per owner; the embed stream is also capped per principal upstream. */
 const A2UI_MAX_WATCHERS = 64;
 const A2UI_MAX_WATCHERS_PER_OWNER = 8;
+/** A workspace id as `sandbox_create` issues it: a UUID, checked for shape only (`attach`). */
+const WORKSPACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Owns surfaces, one-shot action registrations and bounded snapshot subscriptions. */
 export class A2uiStore {
@@ -257,6 +259,28 @@ export class A2uiStore {
 		}
 		owned.actions.set(`${componentId}:${name}`, structuredClone(binding));
 		this.#emit(principal);
+	}
+	/**
+	 * Attaches an owned surface to a coding workspace, or detaches it with `null`, as a new revision; components, data
+	 * and theme stay as they are. The id is only a label the control plane groups by — it grants nothing, so it is
+	 * checked for shape (a UUID, as `sandbox_create` issues) and not looked up. Registered actions are dropped like on
+	 * every other revision: they were authorized against the previous one.
+	 */
+	attach(principal: string, surfaceId: string, workspaceId: unknown): Record<string, unknown> {
+		if (this.#closed) throw new HttpProblem('invalid-request', 'A2UI store is closed');
+		if (workspaceId !== null && (typeof workspaceId !== 'string' || !WORKSPACE_ID.test(workspaceId))) {
+			throw new HttpProblem('invalid-request', 'workspaceId must be a workspace id (a UUID) or null');
+		}
+		const owned = this.#owned(principal, surfaceId);
+		const snapshot = structuredClone(owned.snapshot);
+		if (workspaceId === null) delete snapshot.workspaceId;
+		else snapshot.workspaceId = workspaceId;
+		snapshot.revision = ++this.#revision;
+		owned.snapshot = snapshot;
+		owned.actions.clear();
+		this.#emit(principal);
+		this.#changed();
+		return { surface: structuredClone(snapshot) };
 	}
 	/** Deletes surface state and registered actions together. */
 	delete(principal: string, surfaceId: string): Record<string, unknown> {
@@ -555,6 +579,12 @@ export interface A2uiRouteOptions {
 	 * applies and the scope is re-read from the principal as it was at open.
 	 */
 	readonly authorized?: (principal: Principal) => boolean;
+	/**
+	 * What `GET /api/v1/a2ui/actions` lists for the surface builder's button binding: the built-in `cancelTask` plus
+	 * the operator's configured names, sorted. Names only — never the tool behind a name, so a reader holding
+	 * `agent:invoke` without `mcp:invoke` does not learn it. The built-in alone when nothing is passed.
+	 */
+	readonly actionNames?: readonly string[];
 }
 
 /** Attach behind the gateway's host/auth/rate middleware, never as a public mount. */
@@ -639,6 +669,26 @@ export function attachA2uiRoutes(
 					{ headers: A2UI_HTML_HEADERS },
 				)),
 	);
+	// A surface's workspace: `{ workspaceId: <uuid> | null }`, nothing else. Publishing is the scope that changes a surface.
+	app.patch(
+		'/api/v1/a2ui/surfaces/:id',
+		requires('a2ui:publish'),
+		(ctx) =>
+			respond(ctx, async () => {
+				const body = await read(ctx.req.raw);
+				if (
+					body === null || typeof body !== 'object' || Array.isArray(body) ||
+					Object.keys(body).join() !== 'workspaceId'
+				) throw new HttpProblem('invalid-request', 'Expected { "workspaceId": <workspace id> | null }');
+				return ctx.json(
+					store.attach(
+						expansionOwner(ctx.get('principal')),
+						ctx.req.param('id') ?? '',
+						(body as { workspaceId: unknown }).workspaceId,
+					),
+				);
+			}),
+	);
 	app.delete(
 		'/api/v1/a2ui/surfaces/:id',
 		requires('a2ui:publish'),
@@ -652,6 +702,12 @@ export function attachA2uiRoutes(
 			// Re-checked on the gateway's horizon and bounded by a lifetime, like the session event stream.
 			return new Response(streams.wrap(response.body!, () => authorized(principal)), { headers: response.headers });
 		}));
+	const actionNames = options.actionNames ?? ['cancelTask'];
+	app.get(
+		'/api/v1/a2ui/actions',
+		requires('agent:invoke'),
+		(ctx) => respond(ctx, () => ctx.json({ names: actionNames })),
+	);
 	app.post(
 		'/api/v1/a2ui/actions',
 		requires('agent:invoke'),

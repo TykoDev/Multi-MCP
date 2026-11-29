@@ -1,8 +1,15 @@
 /**
  * The user store: every password-authenticated account, persisted as one file. **Schema version 2.** `DEFAULT_SCOPES`
  * excludes `admin`, while a version-1 record that names no scopes is an account whose grant includes `admin`.
+ *
+ * The `TTK_ADMIN_USER` seed creates the store on first start. Afterwards a seed that differs from the last one applied
+ * (`seed` in the file: a SHA-256 fingerprint, never the record) replaces that account's credentials at the next start,
+ * so regenerating the admin record while the server is down is how an operator recovers a lost password. An unchanged
+ * seed never overrides what the control plane changed since.
  */
 import * as z from 'zod';
+import { crypto as stdCrypto } from '@std/crypto';
+import { encodeHex } from '@std/encoding/hex';
 import { dirname, join } from '@std/path';
 import { DEFAULT_SCOPES, type Scope, SCOPELESS_ACCOUNT_SCOPES, SCOPES } from '@tykotech/mcp';
 import { type AdminUserRecord, AdminUserRecordSchema, hashPassword, verifyPassword } from './admin_auth.ts';
@@ -57,7 +64,27 @@ export type StoredUser = z.infer<typeof StoredUserSchema>;
 /** The schema version a store is written at: every account names its scopes. */
 export const USERS_SCHEMA_VERSION = 2;
 
-const UsersFileSchema = z.object({ version: z.union([z.literal(1), z.literal(2)]), users: z.array(StoredUserSchema) });
+const UsersFileSchema = z.object({
+	version: z.union([z.literal(1), z.literal(2)]),
+	users: z.array(StoredUserSchema),
+	/** Optional and additive: the fingerprint of the last `TTK_ADMIN_USER` seed applied (see {@linkcode seedMark}). */
+	seed: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+});
+
+/**
+ * A seed record's fingerprint: SHA-256 over its credential fields. The file keeps this, never a second copy of the
+ * seed's salt and hash, so a password changed in the control plane leaves no stale hash of the old one behind.
+ */
+export function seedMark(seed: AdminUserRecord): string {
+	const canonical = JSON.stringify([
+		seed.username,
+		seed.salt,
+		seed.hash,
+		seed.iterations,
+		seed.scopes === undefined ? null : [...seed.scopes].sort(),
+	]);
+	return encodeHex(stdCrypto.subtle.digestSync('SHA-256', new TextEncoder().encode(canonical)));
+}
 
 /** The one-time upgrade to schema version 2. */
 function upgradeUsers<T extends { scopes?: Scope[] | undefined }>(users: readonly T[]): {
@@ -86,8 +113,10 @@ export function configuredAccounts(dataDir: string | null, seed: AdminUserRecord
 	if (dataDir !== null) {
 		try {
 			const parsed = UsersFileSchema.safeParse(JSON.parse(Deno.readTextFileSync(join(dataDir, USERS_FILE))));
-			// The file is the authority once it exists: the seed is not consulted then.
-			return parsed.success ? parsed.data.users.length : 0;
+			if (!parsed.success) return 0;
+			// A seed naming an account the file lacks creates it at start (see UserStore's seed handling).
+			const extra = seed !== null && !parsed.data.users.some((user) => user.username === seed.username) ? 1 : 0;
+			return parsed.data.users.length + extra;
 		} catch (cause) {
 			if (!(cause instanceof Deno.errors.NotFound)) return 0;
 		}
@@ -313,6 +342,10 @@ export class UserStore {
 	#users = new Map<string, StoredUser>();
 	#status: UserStoreStatus = 'memory';
 	#queue: Promise<void> = Promise.resolve();
+	/** The fingerprint of the last seed applied, written back with every save. */
+	#seedMark: string | undefined;
+	/** The account whose credentials a changed seed replaced at this start, or `null`. */
+	#seedReplaced: string | null = null;
 	/** Key hash → account name, for the verifier's per-request lookup. */
 	#keyIndex: { source: Map<string, StoredUser>; owners: Map<string, string> } | null = null;
 
@@ -332,6 +365,14 @@ export class UserStore {
 
 	get size(): number {
 		return this.#users.size;
+	}
+
+	/**
+	 * The account a changed `TTK_ADMIN_USER` seed replaced at this start, or `null`. The caller ends that account's
+	 * sign-ins: whoever held them signed in with the credentials the operator just replaced.
+	 */
+	get seedReplaced(): string | null {
+		return this.#seedReplaced;
 	}
 
 	list(): PublicUser[] {
@@ -577,7 +618,7 @@ export class UserStore {
 	}
 
 	#serialize(users: Map<string, StoredUser>): string {
-		return serializeUsers([...users.values()]);
+		return serializeUsers([...users.values()], this.#seedMark);
 	}
 
 	async #persist(users: Map<string, StoredUser>): Promise<void> {
@@ -622,6 +663,7 @@ export class UserStore {
 			if (cause instanceof Deno.errors.NotFound) {
 				// First start: the secret becomes the first record, and the file becomes the authority.
 				this.#users = seeded;
+				this.#seedMark = seed === null ? undefined : seedMark(seed);
 				seedUpgraded();
 				try {
 					Deno.mkdirSync(dirname(path), { recursive: true });
@@ -667,7 +709,7 @@ export class UserStore {
 			users = upgraded.users;
 			try {
 				const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-				Deno.writeTextFileSync(temporary, serializeUsers(users));
+				Deno.writeTextFileSync(temporary, serializeUsers(users, result.data.seed));
 				Deno.renameSync(temporary, path);
 				this.#logger?.info?.(migratedMessage(upgraded.migrated));
 			} catch (cause) {
@@ -680,12 +722,73 @@ export class UserStore {
 		}
 		// A new map, never an edit of the current one: the key index is keyed on the map's identity.
 		this.#users = new Map(users.map((user) => [user.username, user]));
+		this.#seedMark = result.data.seed;
 		this.#status = this.#users.size === 0 ? 'empty' : 'ok';
+		if (seed !== null) this.#applySeed(path, seed, seeded.get(seed.username)!);
+	}
+
+	/**
+	 * Applies a seed that differs from the last one applied: the operator regenerated the admin record (`setup --force
+	 * --only admin`, `doctor --new-admin --force`) while the server was down, so its credentials replace the account's
+	 * — password, scopes, enabled — and an account the seed names that does not exist is created. Keys stay: each is a
+	 * separate credential with its own revocation. The same seed at a later start changes nothing, so a password set in
+	 * the control plane afterwards is kept.
+	 */
+	#applySeed(path: string, seed: AdminUserRecord, record: StoredUser): void {
+		const mark = seedMark(seed);
+		if (this.#seedMark === mark) return;
+		const current = this.#users.get(seed.username);
+		const base = current ?? record;
+		const scopes = seed.scopes === undefined ? base.scopes : [...seed.scopes];
+		// A store from before fingerprints whose account already matches the seed only gains the mark.
+		const unchanged = current !== undefined && current.salt === seed.salt && current.hash === seed.hash &&
+			current.iterations === seed.iterations && current.disabled !== true &&
+			JSON.stringify(current.scopes) === JSON.stringify(scopes);
+		const next = new Map(this.#users);
+		if (!unchanged) {
+			const now = new Date().toISOString();
+			const { disabled: _disabled, ...rest } = base;
+			next.set(seed.username, {
+				...rest,
+				salt: seed.salt,
+				hash: seed.hash,
+				iterations: seed.iterations,
+				scopes,
+				created_at: current?.created_at ?? now,
+				updated_at: now,
+			});
+		}
+		try {
+			const temporary = `${path}.${crypto.randomUUID()}.tmp`;
+			Deno.writeTextFileSync(temporary, serializeUsers([...next.values()], mark));
+			Deno.renameSync(temporary, path);
+		} catch (cause) {
+			// Not applied rather than applied in memory only: restarts would otherwise disagree about the password.
+			this.#logger?.warn(
+				`the TTK_ADMIN_USER seed for ${JSON.stringify(seed.username)} changed but ${path} could not be written (${
+					cause instanceof Error ? cause.message : String(cause)
+				}); the stored account is unchanged`,
+			);
+			return;
+		}
+		this.#users = next;
+		this.#seedMark = mark;
+		if (unchanged) return;
+		this.#seedReplaced = seed.username;
+		this.#logger?.warn(
+			`the TTK_ADMIN_USER seed changed: account ${JSON.stringify(seed.username)} ${
+				current === undefined ? 'created from it' : 'now signs in with its credentials; its sign-ins end'
+			}`,
+		);
 	}
 }
 
-function serializeUsers(users: readonly StoredUser[]): string {
-	const file: z.infer<typeof UsersFileSchema> = { version: USERS_SCHEMA_VERSION, users: [...users] };
+function serializeUsers(users: readonly StoredUser[], seed?: string): string {
+	const file: z.infer<typeof UsersFileSchema> = {
+		version: USERS_SCHEMA_VERSION,
+		users: [...users],
+		...(seed === undefined ? {} : { seed }),
+	};
 	return `${JSON.stringify(file, null, '\t')}\n`;
 }
 

@@ -3,7 +3,13 @@
  * as `/a2a`, `agent` on `POST /api/v1/agent/tasks`, and the providers route's `agents` list.
  */
 import { assert, assertEquals, assertStringIncludes } from '@std/assert';
-import { SANDBOX_EXECUTE_SCOPE_REQUIRED, SLOPLORD, SLOPLORD_SYSTEM_PROMPT, SLOPLORD_TOOLS } from '@tykotech/agents';
+import {
+	SANDBOX_EXECUTE_SCOPE_REQUIRED,
+	SLOPLORD,
+	SLOPLORD_APPROVAL_TOOLS,
+	SLOPLORD_SYSTEM_PROMPT,
+	SLOPLORD_TOOLS,
+} from '@tykotech/agents';
 import { SessionRegistry } from '@tykotech/mcp';
 import { SandboxClient } from '@tykotech/sandbox';
 import { startFakeProvider } from '../../../tests/support/fake_provider.ts';
@@ -217,11 +223,26 @@ Deno.test('sloplord: with a provider and the sandbox, a message to SlopLord runs
 		const first = fake.requests[0]!.body;
 		assertEquals((first.messages as Record<string, unknown>[])[0]!.content, SLOPLORD_SYSTEM_PROMPT);
 		const offered = (first.tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name);
-		assert(offered.includes('sandbox_exec') && offered.every((name) => SLOPLORD_TOOLS.has(name)), offered.join());
+		const allowed = (name: string): boolean => SLOPLORD_TOOLS.has(name) || SLOPLORD_APPROVAL_TOOLS.has(name);
+		assert(offered.includes('sandbox_exec') && offered.every(allowed), offered.join());
+		// sandbox_delete is offered, behind a person's approval (runtime_test covers the approve and deny paths).
+		assert(offered.includes('sandbox_delete'), offered.join());
 		const results = (fake.requests[3]!.body.messages as Record<string, unknown>[])
 			.filter((entry) => entry.role === 'tool').map((entry) => String(entry.content));
 		assertEquals(results[1], 'Unknown tool: browser_navigate');
 		assertStringIncludes(results[2]!, '42');
+		// The run log: every provider request and tool call, owner-only.
+		const log = await (await h.request(`/api/v1/agent/tasks/${task.id}/log`, h.keys.coder)).json();
+		const logged = (log.entries as Array<{ kind: string; name?: string }>).filter((entry) =>
+			entry.kind === 'tool_call'
+		);
+		assertEquals(logged.map((entry) => entry.name), ['sandbox_create', 'browser_navigate', 'sandbox_exec']);
+		assertEquals(
+			(log.entries as Array<{ kind: string }>).filter((entry) => entry.kind === 'model_request').length,
+			4,
+		);
+		assert(!JSON.stringify(log).includes('sk-test-'), 'no provider key in the log');
+		assertEquals((await h.request(`/api/v1/agent/tasks/${task.id}/log`, h.keys.nosandbox)).status, 404);
 		// REST sees the profile in the task's metadata; the profile endpoint lists only its own tasks.
 		fake.script = [{ text: 'plain answer' }];
 		const plain = await h.request('/api/v1/agent/tasks', h.keys.coder, { message: 'hello' });
@@ -230,6 +251,15 @@ Deno.test('sloplord: with a provider and the sandbox, a message to SlopLord runs
 			{ metadata?: { agent?: string } }
 		>;
 		assertEquals(listed.map((entry) => entry.metadata?.agent ?? null).sort(), ['sloplord', null].sort());
+		// `?workspace_id=`: a UUID, matched against what each task names; anything else is refused.
+		assertEquals((await h.request('/api/v1/agent/tasks?workspace_id=nope', h.keys.coder)).status, 400);
+		fake.script = [{ text: 'seen' }];
+		const mentioned = await h.request('/api/v1/agent/tasks', h.keys.coder, { message: `look at ${WORKSPACE}` });
+		assertEquals(mentioned.status, 202);
+		const filtered = (await (await h.request(`/api/v1/agent/tasks?workspace_id=${WORKSPACE}`, h.keys.coder)).json())
+			.tasks as Array<{ history?: Array<{ parts?: Array<{ text?: string }> }> }>;
+		assertEquals(filtered.length, 1);
+		assertStringIncludes(JSON.stringify(filtered[0]), WORKSPACE);
 		const own = await (await h.request(`${BASE}/v1/tasks`, h.keys.coder, undefined, { 'a2a-version': '1.0' }))
 			.json();
 		assertEquals(own.totalSize, 1);

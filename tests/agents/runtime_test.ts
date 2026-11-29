@@ -16,7 +16,8 @@ import {
 	TOOL_CALL_BOUND_MS,
 	toolTaskBoundMs,
 } from '../../packages/agents/mod.ts';
-import type { ModelProviderClient, ModelTurn } from '../../packages/agents/mod.ts';
+import type { ModelProviderClient, ModelTool, ModelTurn, RunLogEntry } from '../../packages/agents/mod.ts';
+import { APPROVE_OPTION, declinedText } from '../../packages/agents/mod.ts';
 
 const scopes = new Set(['agent:invoke', 'mcp:invoke', 'sandbox:execute']);
 function message(extra: Record<string, unknown> = {}): Record<string, unknown> {
@@ -1009,6 +1010,179 @@ Deno.test('a model without a provider is -32602 "model requires provider", with 
 		}
 		assertEquals(only.calls.length, 0, 'the default provider was never dialled');
 		assertEquals(runtime.list('alice'), []);
+	} finally {
+		await runtime.close();
+	}
+});
+
+// --- approval-gated tools: SlopLord's sandbox_delete waits for its owner ------------------------------------------
+
+/**
+ * A provider that asks for one `sandbox_delete` call, then ends with a text: `offered` keeps the tool names each turn
+ * was shown, `results` the tool results the second turn received.
+ */
+function deletingProvider(): ModelProviderClient & { offered: string[][]; results: string[] } {
+	const offered: string[][] = [];
+	const results: string[] = [];
+	return {
+		id: 'p',
+		kind: 'openai',
+		models: ['m'],
+		defaultModel: 'm',
+		offered,
+		results,
+		complete: (input): Promise<ModelTurn> => {
+			offered.push(input.tools.map((tool) => tool.name));
+			const tool = input.messages.find((entry) => entry.role === 'tool');
+			if (tool?.role === 'tool') {
+				results.push(...tool.results.map((result) => result.text));
+				return Promise.resolve({ text: 'done', toolCalls: [], stop: 'end', usage: { input: 1, output: 1 } });
+			}
+			return Promise.resolve({
+				text: '',
+				toolCalls: [{ id: 'c1', name: 'sandbox_delete', arguments: { workspace_id: 'w1' } }],
+				stop: 'tool_use',
+				usage: { input: 1, output: 1 },
+			});
+		},
+	};
+}
+
+const DELETE_TOOL: ModelTool = { name: 'sandbox_delete', description: 'Delete a workspace', inputSchema: {} };
+
+/** A runtime whose approval door records every call it runs. */
+function approvalRuntime(provider: ModelProviderClient): { runtime: AgentRuntime; deleted: string[] } {
+	const deleted: string[] = [];
+	const runtime = new AgentRuntime({
+		invoke: (): Promise<Record<string, unknown>> => Promise.resolve({}),
+		codingSandbox: true,
+		model: {
+			providers: new Map([[provider.id, provider]]),
+			default: provider.id,
+			reachable: () => true,
+			tools: () => [],
+			approval: {
+				tools: () => [DELETE_TOOL],
+				message: (_tool, args) => `Delete the coding workspace ${String(args.workspace_id)}?`,
+				invoke: (_name, args): Promise<Record<string, unknown>> => {
+					deleted.push(String(args.workspace_id));
+					return Promise.resolve({ content: [{ type: 'text', text: 'removed' }] });
+				},
+			},
+		},
+	});
+	return { runtime, deleted };
+}
+
+/** Reads the task's events until it waits for input, and answers that snapshot. */
+async function waitingForInput(runtime: AgentRuntime, owner: string, id: string): Promise<AgentTask> {
+	const reader = runtime.subscribe(owner, id).getReader();
+	try {
+		while (true) {
+			const next = await reader.read();
+			if (next.done) break;
+			const update = next.value.statusUpdate as { status?: { state?: string } } | undefined;
+			if (update?.status?.state === 'TASK_STATE_INPUT_REQUIRED') break;
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	return runtime.get(owner, id);
+}
+
+const coding = new Set([...scopes, 'model:invoke']);
+
+Deno.test('SlopLord’s sandbox_delete runs only after its owner approves that call', async () => {
+	const provider = deletingProvider();
+	const { runtime, deleted } = approvalRuntime(provider);
+	try {
+		const task = runtime.submit('alice', coding, text(), undefined, { agent: 'sloplord' });
+		const waiting = await waitingForInput(runtime, 'alice', task.id);
+		assertEquals(waiting.status.state, 'TASK_STATE_INPUT_REQUIRED');
+		assertStringIncludes(statusText(waiting), 'Delete the coding workspace w1?');
+		assertEquals(deleted, [], 'nothing runs before the decision');
+		const pending = runtime.permission('alice', task.id)!;
+		assertEquals(pending.params.toolCall.title, 'Delete the coding workspace w1?');
+		// Another owner cannot see or answer it, and a stale id or an unknown option is refused.
+		assertThrows(() => runtime.permission('bob', task.id), AgentError, 'Task not found');
+		assertThrows(() => runtime.decidePermission('alice', task.id, 'stale', APPROVE_OPTION), AgentError, 'no longer');
+		assertThrows(() => runtime.decidePermission('alice', task.id, pending.id, 'allow_always'), AgentError, 'option');
+		runtime.decidePermission('alice', task.id, pending.id, APPROVE_OPTION);
+		const ended = await finished(runtime, 'alice', task.id);
+		assertEquals(ended.status.state, 'TASK_STATE_COMPLETED');
+		assertEquals(deleted, ['w1']);
+		assertEquals(provider.results, ['removed']);
+		assertEquals(runtime.permission('alice', task.id), undefined);
+		assertEquals(provider.offered[0], ['sandbox_delete'], 'SlopLord is offered the gated tool');
+		// The run log keeps the whole story, oldest first, and only its owner reads it.
+		const log = runtime.runLog('alice', task.id);
+		const kinds = log.entries.map((entry) => entry.kind);
+		assertEquals(kinds[0], 'received');
+		for (const kind of ['model_request', 'tool_call', 'approval', 'tool_result', 'artifact']) {
+			assert(kinds.includes(kind as RunLogEntry['kind']), `${kind} in ${kinds.join()}`);
+		}
+		const approvals = log.entries.filter((entry) => entry.kind === 'approval');
+		assertEquals(approvals.map((entry) => entry.decision ?? 'asked'), ['asked', 'approved']);
+		assertEquals(approvals[0]?.tool, 'sandbox_delete');
+		assertEquals(log.entries.at(-1)?.state, 'TASK_STATE_COMPLETED');
+		assert(log.finished_at !== undefined && !log.truncated);
+		const request = log.entries.find((entry) => entry.kind === 'model_request')!;
+		assertEquals([request.step, request.tool_calls, request.tools], [1, 1, 1]);
+		assert(!JSON.stringify(log).includes('sk-'), 'no key in the log');
+		assertThrows(() => runtime.runLog('bob', task.id), AgentError, 'Task not found');
+	} finally {
+		await runtime.close();
+	}
+});
+
+Deno.test('a denied approval leaves the workspace and tells the model; the built-in agent is never offered it', async () => {
+	const provider = deletingProvider();
+	const { runtime, deleted } = approvalRuntime(provider);
+	try {
+		const task = runtime.submit('alice', coding, text(), undefined, { agent: 'sloplord' });
+		await waitingForInput(runtime, 'alice', task.id);
+		runtime.decidePermission('alice', task.id, runtime.permission('alice', task.id)!.id);
+		const ended = await finished(runtime, 'alice', task.id);
+		assertEquals(ended.status.state, 'TASK_STATE_COMPLETED');
+		assertEquals(deleted, []);
+		assertEquals(provider.results, [declinedText('sandbox_delete')]);
+		// The model is told it was a denial, not a possible timeout: it acts on the difference.
+		assertEquals(declinedText('sandbox_delete'), 'The person denied this sandbox_delete call; it did not run.');
+		assert(!declinedText('sandbox_delete', 'timed out').includes('denied'));
+		const decisions = runtime.runLog('alice', task.id).entries.filter((entry) => entry.kind === 'approval');
+		assertEquals(decisions.at(-1)?.decision, 'denied');
+
+		// No profile, no approval-gated tools: the call is answered as unknown and never reaches the door.
+		const plain = deletingProvider();
+		const other = approvalRuntime(plain);
+		try {
+			const builtin = other.runtime.submit('alice', coding, text());
+			const done = await finished(other.runtime, 'alice', builtin.id);
+			assertEquals(done.status.state, 'TASK_STATE_COMPLETED');
+			assertEquals(plain.offered[0], []);
+			assertEquals(other.deleted, []);
+			assertStringIncludes(plain.results[0] ?? '', 'Unknown tool');
+		} finally {
+			await other.runtime.close();
+		}
+	} finally {
+		await runtime.close();
+	}
+});
+
+Deno.test('cancelling a task that waits for approval ends it without running the call', async () => {
+	const provider = deletingProvider();
+	const { runtime, deleted } = approvalRuntime(provider);
+	try {
+		const task = runtime.submit('alice', coding, text(), undefined, { agent: 'sloplord' });
+		await waitingForInput(runtime, 'alice', task.id);
+		runtime.cancel('alice', task.id);
+		const ended = await finished(runtime, 'alice', task.id);
+		assertEquals(ended.status.state, 'TASK_STATE_CANCELED');
+		assertEquals(deleted, []);
+		assertEquals(runtime.permission('alice', task.id), undefined);
+		const decisions = runtime.runLog('alice', task.id).entries.filter((entry) => entry.kind === 'approval');
+		assertEquals(decisions.at(-1)?.decision, 'cancelled');
 	} finally {
 		await runtime.close();
 	}

@@ -14,20 +14,26 @@ import { scratch } from './support_test.ts';
 const ORIGIN = 'http://127.0.0.1:8787';
 const quiet = () => createLogger({ level: 'error' });
 
-Deno.test('users: the secret seeds the store once, then the file is the authority', async () => {
+Deno.test('users: the secret seeds the store; an unchanged secret never overrides the control plane', async () => {
 	const dir = await scratch();
 	const { record } = await generateAdminUser('root');
 	const first = new UserStore({ dataDir: dir, seed: record });
 	assertEquals(first.status, 'seeded');
+	assertEquals(first.seedReplaced, null);
 	assertEquals(first.list().map((u) => u.username), ['root']);
 	await first.create({ username: 'ops', password: 'correct horse', scopes: ['mcp:invoke'] });
+	await first.setPassword('root', 'set in the control plane');
 
-	// A second start with a *different* secret keeps the file's accounts and ignores the secret.
-	const { record: other } = await generateAdminUser('intruder');
-	const second = new UserStore({ dataDir: dir, seed: other });
+	// The same secret at the next start: the password set since is kept, and nothing is replaced.
+	const second = new UserStore({ dataDir: dir, seed: record });
 	assertEquals(second.status, 'ok');
+	assertEquals(second.seedReplaced, null);
 	assertEquals(second.list().map((u) => u.username).sort(), ['ops', 'root']);
-	assertEquals(second.get('intruder'), null);
+	assert(await second.verify('root', 'set in the control plane'));
+	// The file keeps a fingerprint of the seed, never its salt or hash.
+	const file = await Deno.readTextFile(join(dir, 'users.json'));
+	assert(/"seed": "[0-9a-f]{64}"/.test(file));
+	assert(!file.includes(record.hash));
 
 	// No data dir: the seed is served from memory and nothing can be changed.
 	const memory = new UserStore({ dataDir: null, seed: record });
@@ -38,6 +44,55 @@ Deno.test('users: the secret seeds the store once, then the file is the authorit
 		UserStoreError,
 		'TTK_DATA_DIR',
 	);
+	await Deno.remove(dir, { recursive: true });
+});
+
+Deno.test('users: a regenerated secret replaces the account credentials once, at the next start', async () => {
+	const dir = await scratch();
+	const { record } = await generateAdminUser('root', 'the first password', ['mcp:invoke', 'admin']);
+	const first = new UserStore({ dataDir: dir, seed: record });
+	await first.create({ username: 'ops', password: 'correct horse', scopes: ['mcp:invoke', 'admin'] });
+	await first.update('root', { disabled: true });
+
+	// The operator lost the password and regenerated the record while the server was down.
+	const { record: fresh } = await generateAdminUser('root', 'the new password', ['mcp:invoke', 'admin', 'task']);
+	const logs: string[] = [];
+	const logger = { warn: (line: string) => logs.push(line) };
+	const second = new UserStore({ dataDir: dir, seed: fresh, logger });
+	assertEquals(second.seedReplaced, 'root');
+	assert(await second.verify('root', 'the new password'), 'the new credentials sign in, and the account is enabled');
+	assertEquals(await second.verify('root', 'the first password'), null);
+	assertEquals(second.get('root')?.scopes, ['mcp:invoke', 'admin', 'task']);
+	assert(second.get('ops') !== null, 'other accounts are untouched');
+	assert(logs.some((line) => line.includes('seed changed') && !line.includes(fresh.hash)), logs.join('\n'));
+
+	// Applied once: the next start with the same record replaces nothing.
+	await second.setPassword('root', 'changed again later');
+	const third = new UserStore({ dataDir: dir, seed: fresh });
+	assertEquals(third.seedReplaced, null);
+	assert(await third.verify('root', 'changed again later'));
+
+	// A record naming an account the store lacks creates it.
+	const { record: named } = await generateAdminUser('operator', 'another password');
+	const fourth = new UserStore({ dataDir: dir, seed: named });
+	assertEquals(fourth.seedReplaced, 'operator');
+	assert(await fourth.verify('operator', 'another password'));
+	assertEquals(fourth.list().map((u) => u.username).sort(), ['operator', 'ops', 'root']);
+	await Deno.remove(dir, { recursive: true });
+});
+
+Deno.test('users: a store from before seed fingerprints adopts a matching secret without replacing anything', async () => {
+	const dir = await scratch();
+	const { record } = await generateAdminUser('root', 'the password');
+	new UserStore({ dataDir: dir, seed: record });
+	// Drop the fingerprint, as a store written by an earlier version has none.
+	const path = join(dir, 'users.json');
+	const parsed = JSON.parse(await Deno.readTextFile(path));
+	delete parsed.seed;
+	await Deno.writeTextFile(path, JSON.stringify(parsed));
+	const store = new UserStore({ dataDir: dir, seed: record });
+	assertEquals(store.seedReplaced, null);
+	assert(/"seed": "[0-9a-f]{64}"/.test(await Deno.readTextFile(path)));
 	await Deno.remove(dir, { recursive: true });
 });
 

@@ -201,7 +201,7 @@ Results arrive inside `{ result }`. Behaviour and limits:
 | `sandbox_list`, `sandbox_read`, `sandbox_write`, `sandbox_diff`                                  | `sandbox:execute` | List workspaces and files, read and write files, diff against the start.   |
 | `sandbox_exec`                                                                                   | `sandbox:execute` | Run a command in a fresh cage (no network unless `network: "registries"`). |
 | `sandbox_session_open`, `sandbox_session_input`, `sandbox_session_read`, `sandbox_session_close` | `sandbox:execute` | A live line-mode shell.                                                    |
-| `sandbox_delete`                                                                                 | `sandbox:execute` | Delete a workspace. Asks.                                                  |
+| `sandbox_delete`                                                                                 | `sandbox:execute` | Delete a workspace. Asks; SlopLord calls it only with your approval.       |
 | `agent_run_tool`                                                                                 | `agent:invoke`    | Run one tool call as a background task you own.                            |
 | `agent_get_task`, `agent_list_tasks`, `agent_cancel_task`                                        | `agent:invoke`    | Follow, list and cancel your tasks.                                        |
 | `agent_peers`, `agent_delegate`                                                                  | `agent:invoke`    | List A2A peers; delegate a message to one.                                 |
@@ -264,8 +264,9 @@ Read state again after the page changes, and wait with `browser_wait_for` rather
 reported; secrets are typed by name (`<secret>name</secret>` or `browser_fill_secret`).
 
 **Dialogs.** JavaScript dialogs are answered automatically (prompts dismissed) unless something subscribes to `dialog`
-events. Then the dialog is held for up to 20 s, mutating tools answer `dialog-open`, and `browser_handle_dialog` answers
-it.
+events: an event stream, or a `browser_wait_for {until: {dialog: true}}` in flight when the dialog opens. Then the
+dialog is held for up to 20 s, mutating tools answer `dialog-open`, and `browser_handle_dialog` answers it with the
+event's `dialog_id`. A wait that reported a held dialog keeps it held until it is answered or expires.
 
 **Human handoff.** `browser_request_human` hands out `<TTK_PUBLIC_URL>/#/view/<session>`; the person signs in and takes
 control. While they hold the lock, mutating tools answer `human-has-control` and read-only tools keep working.

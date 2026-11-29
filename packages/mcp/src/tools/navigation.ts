@@ -87,6 +87,9 @@ const WAIT_SEARCH_POLL_MS = 250;
 /** Tick for `state_token_changes`. */
 const WAIT_TOKEN_POLL_MS = 1000;
 
+/** How often a dialog wait that reported a held dialog checks whether that dialog has been answered. */
+const DIALOG_RELEASE_POLL_MS = 250;
+
 /** What a caller may wait for. Exactly one key, enforced by the schema and re-checked here. */
 export interface WaitUntil {
 	navigation?: true;
@@ -150,6 +153,56 @@ export async function browserWaitFor(
 	}
 
 	const kinds = ringKindsFor(until);
+	// A dialog wait is a `dialog` subscriber, as `browser_handle_dialog`'s description promises: without the claim the
+	// watchdog answers the dialog by policy before the wait can report it, and the event carries `dialog_id: ''`. It
+	// is claimed before the cursor is taken, so the first dialog after the call is already held.
+	if (until.dialog === true) ring.armDialog();
+	let heldDialog = '';
+	try {
+		return await waitOnRing(record, until, kinds, ctx, deadline, answer, (event) => {
+			const id = (event.payload as { dialog_id?: unknown } | undefined)?.dialog_id;
+			if (event.kind === 'dialog' && typeof id === 'string') heldDialog = id;
+		});
+	} finally {
+		if (until.dialog === true) {
+			if (heldDialog === '') ring.disarmDialog();
+			else releaseDialogClaim(record, heldDialog);
+		}
+	}
+}
+
+/**
+ * Releases a dialog wait's claim once the dialog it reported has left the hold — answered by `browser_handle_dialog`
+ * or expired to the policy. Releasing it as the wait returns would disarm manual handling, which hands every held
+ * dialog straight to the policy, so the id the wait just returned would be unanswerable. The poll is bounded by the
+ * watchdog's own hold expiry (20 s), and ends early when the session goes.
+ */
+function releaseDialogClaim(record: SessionRecord, dialogId: string): void {
+	const ring = record.events;
+	const check = (): void => {
+		const pending = record.popups?.pendingDialogs.find((held) => held.dialogId === dialogId);
+		if (pending === undefined || ring.closed) {
+			ring.disarmDialog();
+			return;
+		}
+		const timer = setTimeout(check, Math.min(DIALOG_RELEASE_POLL_MS, Math.max(0, pending.expiresAt - Date.now()) + 50));
+		// Never keeps the process alive: shutdown closes the ring, and a closed ring needs no claim released.
+		Deno.unrefTimer(timer);
+	};
+	check();
+}
+
+/** The ring and polled predicates of {@linkcode browserWaitFor}; `seen` is told of the event that met the wait. */
+async function waitOnRing(
+	record: SessionRecord,
+	until: WaitUntil,
+	kinds: ReadonlySet<EventKind> | null,
+	ctx: ToolContext,
+	deadline: number,
+	answer: (met: boolean, event: EventRecord | null) => ToolResult,
+	seen: (event: EventRecord) => void,
+): Promise<ToolResult> {
+	const ring = record.events;
 	let cursor: ParsedCursor = { kind: 'cursor', epoch: ring.epoch, seq: ring.highWaterMark };
 	let nextTokenCheck = 0;
 	let nextSearchAt = 0;
@@ -165,7 +218,10 @@ export async function browserWaitFor(
 			const lost = page.find((entry) => entry.kind === 'gap');
 			if (lost !== undefined) return answer(false, lost);
 			const hit = page.find((entry) => kinds.has(entry.kind as EventKind));
-			if (hit !== undefined) return answer(true, hit);
+			if (hit !== undefined) {
+				seen(hit);
+				return answer(true, hit);
+			}
 		}
 		if ((until.selector !== undefined || until.text !== undefined) && Date.now() >= nextSearchAt) {
 			nextSearchAt = Date.now() + WAIT_SEARCH_POLL_MS;

@@ -16,13 +16,13 @@ Read once at startup. An invalid value stops startup with `<VARIABLE>: <problem>
 Behind a reverse proxy or on a LAN, set `TTK_PUBLIC_URL` to the address clients use; it opens both allowlists to that
 host.
 
-| Variable              | Default                                                              | Meaning                                                                                                                   |
-| --------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `TTK_HOST`            | 127.0.0.1                                                            | Bind address; a non-loopback bind needs API keys or a user account.                                                       |
-| `TTK_PORT`            | 8787 (0–65535)                                                       | Bind port; 0 picks a free port.                                                                                           |
-| `TTK_PUBLIC_URL`      | http://127.0.0.1:<port> on loopback, else http://<host>:<port>       | The URL clients use; it seeds the Host and Origin allowlists, and `https:` makes the sign-in cookie `__Host-` and Secure. |
-| `TTK_ALLOWED_HOSTS`   | derived from the public URL and the bind                             | Host header allowlist (DNS-rebinding guard); setting it replaces the derived list.                                        |
-| `TTK_ALLOWED_ORIGINS` | derived from the public URL (plus loopback names on a loopback bind) | Browser Origin allowlist as bare hostnames (a scheme or port refuses startup); setting it replaces the derived list.      |
+| Variable              | Default                                                                          | Meaning                                                                                                                   |
+| --------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `TTK_HOST`            | 127.0.0.1                                                                        | Bind address; a non-loopback bind needs API keys or a user account.                                                       |
+| `TTK_PORT`            | 8787 (0–65535)                                                                   | Bind port; 0 picks a free port.                                                                                           |
+| `TTK_PUBLIC_URL`      | http://127.0.0.1:<port> on loopback, else http://<host>:<port>                   | The URL clients use; it seeds the Host and Origin allowlists, and `https:` makes the sign-in cookie `__Host-` and Secure. |
+| `TTK_ALLOWED_HOSTS`   | derived from the public URL and the bind                                         | Host header allowlist (DNS-rebinding guard); setting it replaces the derived list.                                        |
+| `TTK_ALLOWED_ORIGINS` | derived from the public URL (plus loopback names on a loopback or wildcard bind) | Browser Origin allowlist as bare hostnames (a scheme or port refuses startup); setting it replaces the derived list.      |
 
 ## Authentication
 
@@ -37,7 +37,7 @@ grant.
 | `TTK_API_KEYS`        | none                                       | Inline JSON array of hashed key records; prefer the file form.                                                                   |
 | `TTK_API_KEYS_FILE`   | none                                       | File holding the hashed key records; watched and reloaded on change.                                                             |
 | `TTK_ADMIN_USER`      | none                                       | Inline PBKDF2 account record that seeds the user store; prefer the file form.                                                    |
-| `TTK_ADMIN_USER_FILE` | none; secrets/ttk_admin_user.json is tried | File holding the account record that seeds the user store on first start.                                                        |
+| `TTK_ADMIN_USER_FILE` | none; secrets/ttk_admin_user.json is tried | File holding the account record that seeds the user store; a changed record replaces that account once.                          |
 | `TTK_LOGIN_TTL_S`     | 604800 (60–31536000)                       | Lifetime of sign-in sessions, in seconds.                                                                                        |
 | `TTK_ANON_SCOPES`     | the default grant                          | Scopes for credential-less principals (loopback development, stdio); set but empty means none; an unknown scope refuses startup. |
 | `TTK_API_KEYS_REF`    | none                                       | Read the key records once at startup from a secret provider (vault: or op: reference).                                           |

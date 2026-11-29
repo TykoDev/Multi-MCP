@@ -56,7 +56,8 @@ Deno.test('config: safe defaults; the Host and Origin lists follow the bind and 
 	assertEquals([...undeclared.allowedHosts].sort(), LOOPBACK);
 	const declared = loadConfig({ TTK_HOST: '0.0.0.0', TTK_PUBLIC_URL: 'http://192.168.1.14:8787' });
 	assert(declared.allowedHosts.includes('192.168.1.14') && declared.allowedHosts.includes('127.0.0.1'));
-	assertEquals(declared.allowedOrigins, ['192.168.1.14']);
+	// The wildcard bind answers on loopback, so a browser on the server's machine may use those names too.
+	assertEquals([...declared.allowedOrigins].sort(), ['192.168.1.14', ...LOOPBACK].sort());
 	assertEquals(loadConfig({ TTK_HOST: '10.0.0.5', TTK_API_KEYS: '[]' }).allowedHosts, ['10.0.0.5']);
 	const bound = loadConfig({ TTK_HOST: '10.0.0.5', TTK_API_KEYS: '[]', TTK_PUBLIC_URL: 'https://browser.example/' });
 	assertEquals(bound.allowedOrigins, ['browser.example']);
@@ -170,7 +171,8 @@ Deno.test('auth: scope-less credentials get DEFAULT_SCOPES, never an explicit sc
 	assertEquals([...anon({ TTK_ANON_SCOPES: '' })!], []);
 	// 3. A scope-less admin seed holds SCOPELESS_ACCOUNT_SCOPES; an explicit list is honoured whole.
 	const { record: admin, password } = await generateAdminUser('admin', 'correct horse battery staple');
-	assertEquals([...(admin.scopes ?? [])].sort(), [...DEFAULT_SCOPES, 'admin'].sort());
+	// A generated admin record names every scope (ADMIN_SCOPES): the administrator has full access by default.
+	assertEquals([...(admin.scopes ?? [])].sort(), [...SCOPES].sort());
 	const { scopes: _omitted, ...bare } = admin;
 	const verify = async (seed: unknown) =>
 		(await new VerifierChain({ config: loadConfig({ TTK_ADMIN_USER: JSON.stringify(seed) }), allowAnonymous: false })

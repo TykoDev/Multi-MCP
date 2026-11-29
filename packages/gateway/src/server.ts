@@ -83,7 +83,8 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
 	});
 
 	// Accounts and sign-ins live in the data directory, so a redeploy keeps both. The admin secret seeds the account
-	// store on first start and is not consulted once the store exists.
+	// store on first start; afterwards only a changed secret (a regenerated admin record) replaces that account's
+	// credentials, once.
 	const users = new UserStore({ dataDir: config.dataDir, seed: config.adminUser, logger });
 	if (users.status === 'seeded') logger.info(`user store created at ${config.dataDir}/users.json from TTK_ADMIN_USER`);
 	const logins = new LoginStore({ dataDir: config.dataDir, logger });
@@ -101,6 +102,8 @@ export async function startGateway(options: StartGatewayOptions): Promise<Runnin
 		users,
 		logins,
 	});
+	// The replaced credentials' sign-ins end with them: whoever held one signed in with the old password.
+	if (users.seedReplaced !== null) verifier.closeLoginsOf(`user:${users.seedReplaced}`);
 
 	// The key file is watched so a revocation takes effect without a restart — which is what makes the 300 s stream
 	// re-check able to deny an API-key principal at all.

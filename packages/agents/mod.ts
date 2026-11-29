@@ -9,7 +9,11 @@ export {
 export {
 	agentMessage,
 	AgentRuntime,
+	APPROVAL_TIMEOUT_MS,
+	APPROVE_OPTION,
 	INTERRUPTED_BY_RESTART,
+	RUN_LOG_MAX_BYTES,
+	RUN_LOG_MAX_ENTRIES,
 	SANDBOX_SLOT_WAIT_MS,
 	TASK_SLOTS,
 	TASK_SLOTS_PER_OWNER,
@@ -17,7 +21,16 @@ export {
 	TOOL_CALL_BOUND_MS,
 	toolTaskBoundMs,
 } from './src/runtime.ts';
-export type { AgentMessage, AgentRuntimeOptions, AgentTask, AgentTaskMetadata, SecretSealer } from './src/runtime.ts';
+export type {
+	AgentMessage,
+	AgentRuntimeOptions,
+	AgentTask,
+	AgentTaskMetadata,
+	PermissionView,
+	RunLog,
+	RunLogEntry,
+	SecretSealer,
+} from './src/runtime.ts';
 // The built-in model agent: the loop–client contract, the two clients, the loop and the redaction.
 export type {
 	ModelClientSettings,
@@ -38,7 +51,7 @@ export {
 	redactor,
 } from './src/model/transport.ts';
 export { ANTHROPIC_VERSION, anthropicClient, ARGUMENTS_NOT_OBJECT, openAiClient } from './src/model/providers.ts';
-export { ELIDED, MODEL_FAILURES, MODEL_SYSTEM_PROMPT, trimTranscript } from './src/model/loop.ts';
+export { declinedText, ELIDED, MODEL_FAILURES, MODEL_SYSTEM_PROMPT, trimTranscript } from './src/model/loop.ts';
 export {
 	AGENT_APPLIES,
 	AGENT_IDS,
@@ -48,6 +61,7 @@ export {
 	parseAgentSettings,
 	profileA2aPath,
 	SLOPLORD,
+	SLOPLORD_APPROVAL_TOOLS,
 	SLOPLORD_SYSTEM_PROMPT,
 	SLOPLORD_TOOLS,
 	withoutRetiredSettings,

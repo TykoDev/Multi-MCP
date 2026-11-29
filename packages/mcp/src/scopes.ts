@@ -54,8 +54,12 @@ export const SCOPELESS_ACCOUNT_SCOPES: readonly Scope[] = [
 	'files:read',
 ];
 
-/** What `doctor --new-admin` writes when `--scopes` names nothing: the default grant plus `admin`, explicitly. */
-export const ADMIN_SCOPES: readonly Scope[] = [...DEFAULT_SCOPES, 'admin'];
+/**
+ * What an administrator account holds unless `--scopes` says otherwise — `setup`'s admin record, `doctor --new-admin`
+ * and the Users screen's Administrator role: every scope, written out. An administrator can grant any scope to an
+ * account anyway, so holding fewer only made the operator grant them to themselves first.
+ */
+export const ADMIN_SCOPES: readonly Scope[] = [...SCOPES];
 
 /**
  * What `deno task setup`'s API key holds unless `--scopes` says otherwise (docs/security.md, Secrets):

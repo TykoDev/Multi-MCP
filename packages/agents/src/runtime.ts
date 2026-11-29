@@ -21,7 +21,7 @@ import {
 	terminal,
 } from './util.ts';
 import type { ModelProviderClient, ModelTool } from './model/transport.ts';
-import { type ModelEvent, runModelTask } from './model/loop.ts';
+import { type ApprovalDecision, type ModelEvent, runModelTask } from './model/loop.ts';
 import {
 	AGENT_PROFILES,
 	type AgentId,
@@ -83,6 +83,16 @@ export interface AgentRuntimeOptions {
 		readonly default: string | null;
 		readonly reachable: (id: string) => boolean;
 		readonly tools: (scopes: ReadonlySet<string>) => ModelTool[];
+		/**
+		 * The confirmation-set tools a profile may call behind its owner's approval (`AgentProfile.approvalTools`):
+		 * their definitions for these scopes, the question the person is asked, and the door an approved call runs
+		 * through. Absent: approval-gated tools are never offered.
+		 */
+		readonly approval?: {
+			readonly tools: (scopes: ReadonlySet<string>) => ModelTool[];
+			readonly message: (tool: string, args: Record<string, unknown>) => string;
+			readonly invoke: ToolInvocation;
+		};
 	};
 	/** Whether the coding sandbox is composed; a profile that needs it is accepted only then. */
 	codingSandbox?: boolean;
@@ -200,6 +210,128 @@ interface TaskRecord {
 	timeoutMs: number;
 	run: () => Promise<void>;
 	push: PushConfig[];
+	/** The approval the task waits on (`TASK_STATE_INPUT_REQUIRED`); in memory only, so a restart ends it denied. */
+	approval?: PendingApproval;
+	/** What happened inside the run, bounded by {@linkcode RUN_LOG_MAX_ENTRIES} and {@linkcode RUN_LOG_MAX_BYTES}. */
+	log: RunLogEntry[];
+	logBytes: number;
+}
+
+/** One approval-gated call waiting for its task owner's decision. */
+interface PendingApproval {
+	id: string;
+	tool: string;
+	message: string;
+	expires: number;
+	decide: (allow: boolean, why?: 'answered' | 'timed out' | 'cancelled') => void;
+}
+
+/**
+ * How long an approval-gated call waits for its person before it counts as declined. Inside the 600 s text-task
+ * bound, so a forgotten question ends the call, not the task.
+ */
+export const APPROVAL_TIMEOUT_MS = 300_000;
+
+/** The one option a pending approval offers besides denying it (the id `decidePermission` takes). */
+export const APPROVE_OPTION = 'allow';
+
+/**
+ * A pending approval as the task's owner reads it (`GET /api/v1/agent/tasks/{id}`, the Agents chat): the question,
+ * the one approving option, and when it lapses. Never the call's arguments beyond what the question quotes.
+ */
+export interface PermissionView {
+	id: string;
+	params: { toolCall: { title: string }; options: { optionId: string; name: string; kind: 'allow_once' }[] };
+	expires: number;
+}
+
+/** What a run-log entry records. */
+export type RunLogKind =
+	| 'received'
+	| 'state'
+	| 'model_request'
+	| 'tool_call'
+	| 'tool_result'
+	| 'approval'
+	| 'peer_request'
+	| 'artifact'
+	| 'truncated';
+
+/**
+ * One entry of a task's run log: when (`at`, ISO 8601), what (`kind`), and the facts of it — a provider request's
+ * timing and usage, a tool call's name and (redacted, clipped) arguments, an approval asked and answered, a state
+ * change. The log is what happened inside a run, kept after it: the live event stream shows the same events but only
+ * to whoever was listening. Never a message sent to a provider, a key or a credential.
+ */
+export interface RunLogEntry extends Record<string, unknown> {
+	readonly at: string;
+	readonly kind: RunLogKind;
+}
+
+/** A task's run log as `runLog` answers it: the task's times, its entries oldest first, and whether it was cut. */
+export interface RunLog {
+	readonly created_at: string;
+	readonly finished_at?: string;
+	readonly entries: RunLogEntry[];
+	readonly truncated: boolean;
+}
+
+/** The run log's bounds per task: entries, and serialized bytes. Past either, one `truncated` entry ends it. */
+export const RUN_LOG_MAX_ENTRIES = 300;
+export const RUN_LOG_MAX_BYTES = 128 * 1024;
+/** What one logged argument object or result text may take before it is clipped. */
+export const RUN_LOG_VALUE_LIMIT = 4 * 1024;
+
+const RUN_LOG_KINDS: ReadonlySet<string> = new Set<RunLogKind>([
+	'received',
+	'state',
+	'model_request',
+	'tool_call',
+	'tool_result',
+	'approval',
+	'peer_request',
+	'artifact',
+	'truncated',
+]);
+
+/** A value as the run log keeps it: itself while its JSON fits {@linkcode RUN_LOG_VALUE_LIMIT}, else a marker. */
+function logValue(value: unknown): unknown {
+	const json = JSON.stringify(value ?? null);
+	return json.length <= RUN_LOG_VALUE_LIMIT ? value : { truncated: true, bytes: json.length };
+}
+
+/** Text as the run log keeps it: at most {@linkcode RUN_LOG_VALUE_LIMIT} characters, marked when cut. */
+function logText(text: string): string {
+	return text.length <= RUN_LOG_VALUE_LIMIT ? text : `${text.slice(0, RUN_LOG_VALUE_LIMIT)}… [${text.length} chars]`;
+}
+
+/** A tool result as the run log keeps it: its text content joined, else its JSON. */
+function resultText(result: Record<string, unknown>): string {
+	const texts = Array.isArray(result.content)
+		? result.content.flatMap((item) =>
+			item !== null && typeof item === 'object' && item.type === 'text' && typeof item.text === 'string'
+				? [item.text as string]
+				: []
+		)
+		: [];
+	return texts.length > 0 ? texts.join('\n') : JSON.stringify(result) ?? '';
+}
+
+/** A stored run log re-read: well-formed entries only, within today's bounds. */
+function storedLog(value: unknown): RunLogEntry[] {
+	if (!Array.isArray(value)) return [];
+	const entries: RunLogEntry[] = [];
+	let bytes = 0;
+	for (const item of value.slice(0, RUN_LOG_MAX_ENTRIES + 1)) {
+		if (
+			item === null || typeof item !== 'object' || Array.isArray(item) || typeof item.at !== 'string' ||
+			typeof item.kind !== 'string' || !RUN_LOG_KINDS.has(item.kind)
+		) continue;
+		bytes += JSON.stringify(item).length;
+		if (bytes > RUN_LOG_MAX_BYTES + 1024) break;
+		entries.push(item as RunLogEntry);
+	}
+	return entries;
 }
 
 /** A synchronous AES-GCM sealer; `context` is authenticated, so a token copied to another config does not open. */
@@ -218,6 +350,7 @@ interface StoredTask {
 	push?: PushConfig[];
 	/** Configs whose token could not be restored; dropped. */
 	unrestorable?: number;
+	log?: RunLogEntry[];
 }
 
 /** One push config as `tasks.json` holds it: the token sealed, or withheld — never plain text. */
@@ -296,6 +429,7 @@ function storedTask(value: unknown, sealer: SecretSealer | undefined): StoredTas
 			task: task as AgentTask,
 			push,
 			...(unrestorable === 0 ? {} : { unrestorable }),
+			...(entry.log === undefined ? {} : { log: storedLog(entry.log) }),
 		};
 	} catch {
 		return null;
@@ -430,6 +564,7 @@ export class AgentRuntime {
 			...(record.finished === undefined ? {} : { finished: record.finished }),
 			task: record.task,
 			...(record.push.length ? { push: record.push.map((config) => this.#storedPush(record.task.id, config)) } : {}),
+			...(record.log.length ? { log: record.log } : {}),
 		}));
 		const idempotency: [string, string][] = [...this.#byMessage].filter(([, id]) => this.#tasks.has(id));
 		return { version: 1, tasks, idempotency };
@@ -493,6 +628,8 @@ export class AgentRuntime {
 				timeoutMs: 0,
 				run: () => Promise.resolve(),
 				push,
+				log: entry.log ?? [],
+				logBytes: (entry.log ?? []).reduce((sum, item) => sum + JSON.stringify(item).length, 0),
 			};
 			this.#tasks.set(entry.task.id, record);
 			if (record.finished === undefined && !terminal(record.task.status.state)) interrupted.push(record);
@@ -611,12 +748,27 @@ export class AgentRuntime {
 		};
 		this.#emit(record, this.#statusUpdate(record, status));
 	}
-	#state(record: TaskRecord, state: string, text?: string): void {
+	/** Appends to the task's run log within its bounds; the entry that would cross one becomes `truncated`, once. */
+	#log(record: TaskRecord, kind: RunLogKind, facts: Record<string, unknown> = {}): void {
+		if (record.log.at(-1)?.kind === 'truncated') return;
+		const entry: RunLogEntry = { at: new Date().toISOString(), kind, ...facts };
+		const bytes = JSON.stringify(entry).length;
+		if (record.log.length >= RUN_LOG_MAX_ENTRIES - 1 || record.logBytes + bytes > RUN_LOG_MAX_BYTES) {
+			record.log.push({ at: entry.at, kind: 'truncated' });
+		} else {
+			record.log.push(entry);
+			record.logBytes += bytes;
+		}
+		this.#changed();
+	}
+	#state(record: TaskRecord, state: string, text?: string, data?: Record<string, unknown>): void {
 		if (terminal(record.task.status.state)) return;
+		this.#log(record, 'state', { state, ...(text ? { text: logText(text) } : {}) });
+		const parts = [...(text ? [{ text }] : []), ...(data === undefined ? [] : [{ data }])];
 		record.task.status = {
 			state,
 			timestamp: new Date().toISOString(),
-			...(text ? { message: this.#agentMessage(record, [{ text }]) } : {}),
+			...(parts.length > 0 ? { message: this.#agentMessage(record, parts) } : {}),
 		};
 		const update = this.#statusUpdate(record, record.task.status);
 		this.#emit(record, update);
@@ -635,6 +787,7 @@ export class AgentRuntime {
 		const bytes = new TextEncoder().encode(JSON.stringify([...record.task.artifacts, artifact])).length;
 		if (bytes > 1024 * 1024) throw new AgentError(-32603, 'Agent output exceeds artifact budget');
 		record.task.artifacts.push(artifact);
+		this.#log(record, 'artifact', { name, parts: parts.length, bytes: JSON.stringify(parts).length });
 		this.#emit(record, {
 			artifactUpdate: { taskId: record.task.id, contextId: record.task.contextId, artifact, lastChunk: true },
 		});
@@ -752,7 +905,15 @@ export class AgentRuntime {
 			timeoutMs,
 			run: () => execute(record),
 			push: webhook === undefined ? [] : [webhook],
+			log: [],
+			logBytes: 0,
 		};
+		this.#log(record, 'received', {
+			task_kind: metadata.kind,
+			...(metadata.agent === undefined ? {} : { agent: metadata.agent }),
+			...(metadata.provider === undefined ? {} : { provider: metadata.provider }),
+			...(metadata.model === undefined ? {} : { model: metadata.model }),
+		});
 		this.#tasks.set(id, record);
 		this.#byMessage.set(key, id);
 		this.#queue.push(record);
@@ -882,13 +1043,15 @@ export class AgentRuntime {
 					const rights = this.#authorized(record);
 					if (!rights.has('mcp:invoke')) throw new AgentError(-32600, MCP_INVOKE_SCOPE_REQUIRED);
 					const data = object(part.data);
-					const result = await this.options.invoke(
-						identifier(data.tool),
-						object(data.arguments ?? {}),
-						owner,
-						rights,
-						record.controller.signal,
-					);
+					const tool = identifier(data.tool);
+					const args = object(data.arguments ?? {});
+					this.#log(record, 'tool_call', { name: tool, arguments: logValue(args) });
+					const result = await this.options.invoke(tool, args, owner, rights, record.controller.signal);
+					this.#log(record, 'tool_result', {
+						name: tool,
+						isError: result.isError === true,
+						text: logText(resultText(result)),
+					});
 					this.#artifact(record, [{ data: result }]);
 					if (result.isError === true) throw new AgentError(-32603, 'Tool execution returned an error');
 				}
@@ -934,6 +1097,14 @@ export class AgentRuntime {
 			tools: (rights) => model.tools(rights).filter((tool) => settingAllows(setting, tool.name)),
 			...(effective === undefined ? {} : { profile: effective }),
 			invoke: this.options.invoke,
+			...(model.approval === undefined ? {} : {
+				approval: {
+					// The administrator's per-agent tool setting narrows these like every other tool.
+					tools: (rights) => model.approval!.tools(rights).filter((tool) => settingAllows(setting, tool.name)),
+					approve: (tool, args) => this.#awaitApproval(record, tool, model.approval!.message(tool, args)),
+					invoke: model.approval.invoke,
+				},
+			}),
 			emitText: (text): void => {
 				bytes += new TextEncoder().encode(text).length;
 				if (bytes > 1024 * 1024 || parts.length >= 4096) throw new AgentError(-32603, 'Agent output exceeds limit');
@@ -942,12 +1113,20 @@ export class AgentRuntime {
 			},
 			emitData: (event: ModelEvent): void => {
 				if (terminal(record.task.status.state)) return;
+				this.#log(record, event.kind, {
+					step: event.step,
+					name: event.name,
+					isError: event.isError,
+					...(event.arguments === undefined ? {} : { arguments: logValue(event.arguments) }),
+					...(event.text === undefined ? {} : { text: logText(event.text) }),
+				});
 				this.#note(record, [{ data: { model: event } }]);
 			},
 			progress: (steps, usage): void => {
 				record.task.metadata = { ...record.task.metadata, steps, usage };
 				this.#changed();
 			},
+			request: (facts): void => this.#log(record, 'model_request', { provider: backend.provider, ...facts }),
 		});
 		if (parts.length) {
 			this.#artifact(record, parts, 'agent-response');
@@ -957,6 +1136,82 @@ export class AgentRuntime {
 			this.#changed();
 		}
 		if (outcome === 'refusal') this.#state(record, 'TASK_STATE_REJECTED');
+	}
+
+	/**
+	 * Parks the task in `TASK_STATE_INPUT_REQUIRED` until its owner decides one approval-gated call. Resolves `true`
+	 * only on an explicit approval; a denial, {@linkcode APPROVAL_TIMEOUT_MS}, a cancel or the task timeout resolve
+	 * `false`. The question rides on the status message (text, plus a `data.approval` part for A2A clients).
+	 */
+	#awaitApproval(record: TaskRecord, tool: string, message: string): Promise<ApprovalDecision> {
+		return new Promise((resolve) => {
+			const id = crypto.randomUUID();
+			const signal = record.controller.signal;
+			const expires = Date.now() + APPROVAL_TIMEOUT_MS;
+			if (signal.aborted) return resolve('cancelled');
+			// `decide` runs only from the timer, the abort listener or `decidePermission`, all after `timer` is set.
+			const decide = (allow: boolean, why: 'answered' | 'timed out' | 'cancelled' = 'answered'): void => {
+				if (record.approval?.id !== id) return;
+				clearTimeout(timer);
+				signal.removeEventListener('abort', aborted);
+				record.approval = undefined;
+				const decision: ApprovalDecision = allow ? 'approved' : why === 'answered' ? 'denied' : why;
+				this.#log(record, 'approval', { tool, decision });
+				this.#state(record, 'TASK_STATE_WORKING');
+				resolve(decision);
+			};
+			const aborted = (): void => decide(false, 'cancelled');
+			const timer = setTimeout(() => decide(false, 'timed out'), APPROVAL_TIMEOUT_MS);
+			record.approval = { id, tool, message, expires, decide };
+			this.#log(record, 'approval', { tool, message: logText(message) });
+			signal.addEventListener('abort', aborted, { once: true });
+			this.#state(record, 'TASK_STATE_INPUT_REQUIRED', `Approval needed: ${message}`, {
+				approval: { id, tool, message, expires: new Date(expires).toISOString() },
+			});
+		});
+	}
+
+	/**
+	 * The task's run log: its creation and finish times and what happened inside the run, oldest first. Owner-only,
+	 * like the task itself; kept for as long as the task is.
+	 */
+	runLog(owner: string, id: string): RunLog {
+		const record = this.#record(owner, id);
+		return {
+			created_at: new Date(record.created).toISOString(),
+			...(record.finished === undefined ? {} : { finished_at: new Date(record.finished).toISOString() }),
+			entries: structuredClone(record.log),
+			truncated: record.log.at(-1)?.kind === 'truncated',
+		};
+	}
+
+	/** The approval `id`'s task waits on, as its owner reads it, or `undefined` when none is pending. */
+	permission(owner: string, id: string): PermissionView | undefined {
+		const pending = this.#record(owner, id).approval;
+		if (pending === undefined) return undefined;
+		return {
+			id: pending.id,
+			params: {
+				toolCall: { title: pending.message },
+				options: [{ optionId: APPROVE_OPTION, name: 'Approve', kind: 'allow_once' }],
+			},
+			expires: pending.expires,
+		};
+	}
+
+	/**
+	 * The owner's decision on a pending approval: {@linkcode APPROVE_OPTION} approves that one call, no option denies
+	 * it. A stale id (answered, lapsed, or another task's) is refused, so a late click never approves a later call.
+	 */
+	decidePermission(owner: string, id: string, permissionId: string, optionId?: string): void {
+		const pending = this.#record(owner, id).approval;
+		if (pending === undefined || pending.id !== permissionId) {
+			throw new AgentError(-32602, 'Permission request is no longer pending');
+		}
+		if (optionId !== undefined && optionId !== APPROVE_OPTION) {
+			throw new AgentError(-32602, 'Permission option not allowed');
+		}
+		pending.decide(optionId === APPROVE_OPTION);
 	}
 
 	/** Snapshot lookup conceals wrong-owner identifiers as not found. */
@@ -1037,7 +1292,10 @@ export class AgentRuntime {
 		return this.#create(owner, scopes, credential, message, timeoutMs, { kind: 'delegation' }, async (record) => {
 			const rights = this.#authorized(record);
 			if (toPeer) this.#delegable(message.parts, rights);
+			this.#log(record, 'peer_request', { peer: peerId });
+			const started = performance.now();
 			const result = await peer.send(message, record.controller.signal);
+			this.#log(record, 'peer_request', { peer: peerId, duration_ms: Math.round(performance.now() - started) });
 			this.#artifact(record, [{ data: result }], 'delegated-task');
 		});
 	}

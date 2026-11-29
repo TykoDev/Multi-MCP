@@ -11,7 +11,7 @@ export {
 	registerCatalog,
 	serverSessionAccess,
 } from './src/server.ts';
-export { CONFIRM_TOOL_NAMES } from './src/dispatch.ts';
+export { CONFIRM_MESSAGES, CONFIRM_TOOL_NAMES } from './src/dispatch.ts';
 export type { LiveViewCapabilities } from './src/capabilities.ts';
 export { attachmentDisposition, parseByteRange } from './src/files.ts';
 export {

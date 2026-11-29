@@ -19,7 +19,8 @@ socket as any client; what you see follows your scopes.
 
 ### Sessions, Live View and Workspaces
 
-The Sessions section has three tabs.
+The Sessions section has three tabs. A strip along the top counts what is stored — sessions, profiles, storage states,
+files, skills, prompts, agent tasks, model providers, memory items, surfaces — and the data directory's size.
 
 - **Sessions** (needs `admin`; without it, Live View opens your `default` session) lists every browser session you can
   reach as a card: viewers, tabs, when it was last used, its browser's memory and, when nobody watches it, when the idle
@@ -39,42 +40,53 @@ The Sessions section has three tabs.
 
 ### Resources
 
-The file share (`<TTK_DATA_DIR>/share`), one folder at a time, with a path of crumbs above it. **Upload** (or drop files
-on the list), **New folder**, **New file**, rename, delete and download. A text file up to 1 MiB opens in an editor;
-larger files download. Changing anything needs `files:write`.
+One tree of everything your credential reaches, beside a viewer for what is selected. Eight groups, each with the count
+of what was added to it: **Server** (capabilities, templates), **Browser** (each session's state, screenshot, page and
+files), **Files** (the share, `<TTK_DATA_DIR>/share`), **Skills**, **Prompts**, **Sandbox** (coding workspaces),
+**Agents** (the A2A card, SlopLord, model providers, peers) and **Surfaces**. Each group's tools sit in its **Tools**
+branch: a tool opens with its schema and a form that runs it. A search above the tree matches names, URIs and
+descriptions; the **Resources** · **Tools** toggles and one toggle per group narrow it. Changing files needs
+`files:write`.
 
 ### Agents
 
 ![Agents](assets/screens/agents.jpg)
 
-Two tabs: **Chat** and **Surfaces**. Every route needs `agent:invoke`; an administrator signed in to an account without
-it is offered **Grant agent scopes to my account**.
+Two tabs: **Chat** and **Tasks**. Every route needs `agent:invoke`; an administrator signed in to an account without it
+is offered **Grant agent scopes to my account**.
 
-- **Chat**: your tasks are listed beside the conversation. Type a message, choose a target — **SlopLord (coding)**, a
-  model provider and model, or an A2A peer — and **Send**. Every send starts a new task, and the chat moves to it
-  (`#/agents/chat/<task>`) and follows it until it ends; **Cancel task** stops it and **New task** clears the chat.
-  Tasks are kept for a day.
-- **Surfaces**: the A2UI surfaces agents published, rendered live, with **Delete** for each.
+- **Chat**: type a message, choose a target — **SlopLord (coding)**, a model provider and model — or switch to **Run
+  tool** or **Delegate** (an A2A peer), and **Send**. Every send starts a new task, and the chat moves to it
+  (`#/agents/chat/<task>`) and follows it until it ends; **Cancel task** stops it and **New task** clears the chat. When
+  SlopLord asks to run an approval-gated tool (`sandbox_delete`), the chat shows the question with **Approve** and
+  **Deny**. Tasks are kept for a day.
+- **Tasks** (`#/agents/tasks[/<task>]`): every task with its run log — provider requests, tool calls and results,
+  approvals and state changes — and, from Sessions › Workspaces, the tasks that named one workspace.
+- A2UI surfaces render in the chat and with their workspace (Sessions › Workspaces); Resources › Surfaces lists them.
 
 ### Users
 
-Every password account in a list (needs `admin`). **Add user** creates one; clicking an account opens one dialog with
-its scopes, its API keys (issue and revoke; a new key is shown once), its password and sign-ins (reset the password,
-sign out everywhere) and its state (disable, delete).
+Every password account as a card (needs `admin`): its role, open sign-ins, API keys, when it changed and its scopes; a
+strip above counts accounts, administrators and sign-ins. **Add user** creates one; an account's card opens its scopes,
+its API keys (issue and revoke; a new key is shown once), its password and sign-ins (reset the password, sign out
+everywhere) and its state (disable, delete).
 
 ### System
 
-Needs `admin`. Three tabs:
+Needs `admin`. Four tabs; **Compose configuration** and **Raw** sit in the bar:
 
-- **Overview**: every capability on or off, what it does, and while off the setting that turns it on.
-- **Agents**: the model providers the built-in agent runs on. **Add provider** starts from a preset (OpenAI, Anthropic,
-  Ollama, OpenRouter) or a custom one; **Fetch models** lists the models its host serves; **Make default**, **Edit** and
-  remove. A key typed here is sealed in the database (needs `TTK_DB_KEY_FILE`) and never shown again.
-- **Configuration**: every setting with its running value and where it came from.
+- **Overview**: uptime, memory, sessions, viewers and tools; every capability on or off, grouped, with what it does and
+  while off the setting that turns it on; the network facts (bind, public URL, browser reach, allowed origins).
+- **MCP**: the tools this credential is served and the ones withheld with why, the event stream and the protocol facts.
+- **Agents**: the model providers the agents run on — **Add provider** starts from a preset (OpenAI, Anthropic, Ollama,
+  OpenRouter) or a custom one; **Fetch models**, **Make default**, **Edit** and remove; a key typed here is sealed in
+  the database (needs `TTK_DB_KEY_FILE`) and never shown again — and every agent (the built-in model agent, SlopLord,
+  the peers) with **Edit** for its default model and A2A, A2UI and memory switches.
+- **Configuration**: every setting with its running value and where it came from. **Compose configuration** drafts a
+  `.env` and a Compose override from presets or the running values; nothing is written on the server.
 
-Three settings have no screen and are changed through the API by an administrator: the browser origins accepted for your
-own credential (`PUT /api/v1/live/origins`), each agent's default model and A2A, A2UI and memory switches
-(`PUT /api/v1/system/agents`), and the embedder new memory collections use (`PUT /api/v1/system/memory`)
+Two settings have no screen and are changed through the API by an administrator: the browser origins accepted for your
+own credential (`PUT /api/v1/live/origins`) and the embedder new memory collections use (`PUT /api/v1/system/memory`)
 ([routes](reference/api.md#routes)).
 
 ## Connecting clients
@@ -213,8 +225,10 @@ scope.
 
 ### Accounts
 
-`setup` creates the first administrator (`secrets/ttk_admin_user.json`: the stack's scopes plus `admin`), copied into
-`users.json` on first start. Afterwards manage accounts on the **Users** screen or `/api/v1/users`.
+`setup` creates the first administrator (`secrets/ttk_admin_user.json`: every scope), copied into `users.json` on first
+start. Afterwards manage accounts on the **Users** screen or `/api/v1/users`. To recover a lost admin password,
+regenerate the record with the gateway down (`deno task setup --only admin --force`) and start it: a changed record
+replaces that account's credentials once ([secrets/README.md](../secrets/README.md#administrator-account)).
 
 - Passwords: 8–256 characters. Sign-ins last `TTK_LOGIN_TTL_S` (7 days); scope changes apply on the next request.
 - An account key holds any of its account's scopes and never one the account lacks; ≤25 keys per account.
@@ -393,9 +407,12 @@ environment: the server does not read `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `
 
 The built-in coding agent: always present, nothing to configure. It runs on the built-in model agent with a fixed prompt
 (create or reuse a workspace, write files, run commands, iterate until tests pass) and a fixed tool list (sandbox,
-memory and file-share tools; `a2ui_*` too when its A2UI switch is on), each still filtered by your scopes. It needs the
-coding sandbox, a reachable default model provider, and `agent:invoke`, `model:invoke`, `mcp:invoke` and
-`sandbox:execute` (`files:*` for share and memory). Reach it as its own A2A agent (`/a2a/agents/sloplord`), with
+memory and file-share tools; `a2ui_*` too when its A2UI switch is on), each still filtered by your scopes. It may also
+remove a workspace with `sandbox_delete`, but only with your approval: the task pauses in `input-required` and the
+Agents chat shows **Approve** / **Deny permission** (or `POST /api/v1/agent/tasks/{id}/permission`). A denial, five
+minutes without an answer, or a cancel leaves the workspace in place, and the agent is told so. It needs the coding
+sandbox, a reachable default model provider, and `agent:invoke`, `model:invoke`, `mcp:invoke` and `sandbox:execute`
+(`files:*` for share and memory). Reach it as its own A2A agent (`/a2a/agents/sloplord`), with
 `metadata: { "agent": "sloplord" }` on `/a2a`, `{ "message", "agent": "sloplord" }` on `POST /api/v1/agent/tasks`, or
 **SlopLord (coding)** on the Agents screen.
 
@@ -473,15 +490,16 @@ field (`message.createSurface.catalogId: …`) or the cause.
 
 ### Troubleshooting
 
-| Symptom                                                                                   | Fix                                                                                                                                                   |
-| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sandbox` never healthy; `sandbox_*` tools missing                                        | `docker compose logs sandbox`. The host must allow unprivileged user namespaces, or use the Docker backend.                                           |
-| `bwrap: Failed to make / slave: Permission denied`, or `unable to apply apparmor profile` | An AppArmor host (Ubuntu, Debian): `deno task setup --only apparmor`, or load the profile by hand ([how](reference/api.md#sandbox-apparmor-profile)). |
-| `sandbox_*` tools withheld                                                                | `tools_withheld` says why: grant `sandbox:execute`, or the sandbox is unreachable.                                                                    |
-| `-32004 Text execution requires a model provider`                                         | Add a provider with a default and grant `model:invoke`.                                                                                               |
-| Saving a key: `409 conflict`                                                              | `TTK_DB_KEY_FILE` is not set: run `deno task setup` and restart.                                                                                      |
-| Edited providers file has no effect                                                       | The database is the source: `ttk seed --force --only providers`, then restart.                                                                        |
-| `memory_*` tools missing                                                                  | Set `TTK_DATA_DIR`; grant `files:read` / `files:write`.                                                                                               |
+| Symptom                                                                                   | Fix                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sandbox` never healthy; `sandbox_*` tools missing                                        | `docker compose logs sandbox`. The host must allow unprivileged user namespaces, or use the Docker backend.                                                                                                                                                                                                                                                                  |
+| `bwrap: Failed to make / slave: Permission denied`, or `unable to apply apparmor profile` | An AppArmor host (Ubuntu, Debian): `deno task setup --only apparmor`, or load the profile by hand ([how](reference/api.md#sandbox-apparmor-profile)).                                                                                                                                                                                                                        |
+| `sandbox_*` tools withheld                                                                | `tools_withheld` says why: grant `sandbox:execute`, or the sandbox is unreachable.                                                                                                                                                                                                                                                                                           |
+| `-32004 Text execution requires a model provider`                                         | Add a provider with a default and grant `model:invoke`.                                                                                                                                                                                                                                                                                                                      |
+| Saving a key: `409 conflict`                                                              | `TTK_DB_KEY_FILE` is not set: run `deno task setup` and restart.                                                                                                                                                                                                                                                                                                             |
+| Edited providers file has no effect                                                       | The database is the source: `ttk seed --force --only providers`, then restart.                                                                                                                                                                                                                                                                                               |
+| `memory_*` tools missing                                                                  | Set `TTK_DATA_DIR`; grant `files:read` / `files:write`.                                                                                                                                                                                                                                                                                                                      |
+| A LAN host (a model provider) unreachable from the stack                                  | Docker's address pool ran out and handed a network your LAN's range (`docker network inspect multi-mcp_sandbox-egress`). Pin `default` and `sandbox-egress` to free subnets in a `docker-compose.override.yml` (`networks: { default: { ipam: { config: [{ subnet: 10.231.16.0/24 }] } } }`, likewise `sandbox-egress`), then `docker compose down && docker compose up -d`. |
 
 ## Production
 

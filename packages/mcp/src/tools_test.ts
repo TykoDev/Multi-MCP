@@ -1213,6 +1213,42 @@ Deno.test('wait_for: a dialog on the ring satisfies a dialog wait', async () => 
 	}
 });
 
+Deno.test('wait_for: a dialog wait arms manual handling while it waits and releases it on a timeout', async () => {
+	const h = await harness();
+	try {
+		const ring = h.record.events;
+		const waiting = tools.browserWaitFor({ until: { dialog: true }, timeout_ms: 150 }, h.ctx);
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		assertEquals(ring.dialogSubscribers, 1, 'the wait is a dialog subscriber, so the next dialog is held');
+		const payload = (await waiting as { structuredContent: Record<string, unknown> }).structuredContent;
+		assertEquals(payload.met, false);
+		assertEquals(ring.dialogSubscribers, 0, 'a wait that saw no dialog leaves nothing armed');
+	} finally {
+		await h.registry.shutdown();
+	}
+});
+
+Deno.test('wait_for: a dialog wait keeps the hold until the dialog it reported is answered', async () => {
+	const h = await harness();
+	try {
+		const ring = h.record.events;
+		const held = [{ dialogId: 'd1', expiresAt: Date.now() + 20_000 }];
+		// The watchdog's view of what it holds; the wait reads only `pendingDialogs`.
+		(h.record as unknown as { popups: unknown }).popups = { pendingDialogs: held };
+		const waiting = tools.browserWaitFor({ until: { dialog: true }, timeout_ms: 5000 }, h.ctx);
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		ring.append('dialog', { dialog_id: 'd1', kind: 'confirm', message: 'ok?' });
+		const payload = (await waiting as { structuredContent: Record<string, unknown> }).structuredContent;
+		assertEquals((payload.event as { payload: { dialog_id: string } }).payload.dialog_id, 'd1');
+		assertEquals(ring.dialogSubscribers, 1, 'released now, the policy would answer d1 before the caller could');
+		held.length = 0; // browser_handle_dialog answered it
+		await new Promise((resolve) => setTimeout(resolve, 400));
+		assertEquals(ring.dialogSubscribers, 0, 'the claim goes once the dialog has left the hold');
+	} finally {
+		await h.registry.shutdown();
+	}
+});
+
 Deno.test('wait_for: a download wait is satisfied by any of the three download kinds', async () => {
 	for (const kind of ['download.started', 'download.done', 'download.failed'] as const) {
 		const h = await harness();

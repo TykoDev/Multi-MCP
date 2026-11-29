@@ -4,7 +4,7 @@
  */
 import { assert, assertEquals, assertNotEquals } from '@std/assert';
 import { fromFileUrl, resolve } from '@std/path';
-import { STACK_SCOPES } from '@tykotech/mcp';
+import { ADMIN_SCOPES, STACK_SCOPES } from '@tykotech/mcp';
 import { type AppArmorHost, profileCommands, shellLine } from './apparmor.ts';
 import {
 	type CredentialStreams,
@@ -160,11 +160,11 @@ Deno.test('setup: a fresh checkout gets every file a shipped compose file mounts
 		if (posix) assertEquals(await mode(root, 'secrets'), 0o700, 'the directory keeps them private');
 		assertEquals(await read(root, '.env'), ENV_TEMPLATE);
 
-		// The client key and the administrator hold the stack's scopes.
+		// The client key holds the stack's scopes; the administrator every scope.
 		const keys = await json(root, 'secrets/ttk_api_keys.json') as Array<{ id: string; scopes: string[] }>;
 		assertEquals(keys.map((key) => [key.id, key.scopes]), [['client', [...STACK_SCOPES]]]);
 		const admin = await json(root, 'secrets/ttk_admin_user.json') as { username: string; scopes: string[] };
-		assertEquals([admin.username, admin.scopes], ['admin', [...STACK_SCOPES, 'admin']]);
+		assertEquals([admin.username, admin.scopes], ['admin', [...ADMIN_SCOPES]]);
 		assertEquals((await read(root, 'secrets/ttk_db_key')).trim().length, 43);
 
 		// Placeholders that configure nothing until filled in.

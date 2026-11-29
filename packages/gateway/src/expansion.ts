@@ -34,6 +34,8 @@ import { SandboxClient } from '@tykotech/sandbox';
 import {
 	availabilityOf,
 	CATALOG,
+	CONFIRM_MESSAGES,
+	CONFIRM_TOOL_NAMES,
 	createToolExecutor,
 	type ExtensionActions,
 	extensionTools,
@@ -69,6 +71,8 @@ export interface ExpansionServices {
 	readonly streams: StreamGuard;
 	/** The MCP tools a caller holding `scopes` may invoke as structured A2A tool tasks, for the extended card. */
 	readonly invocableTools: (scopes: ReadonlySet<string>) => readonly AgentToolSkill[];
+	/** The A2UI action names a surface button may bind: the built-in `cancelTask` and the configured ones, sorted. */
+	readonly actionNames: readonly string[];
 	/**
 	 * The tools a task submitted by a caller holding `scopes` could run — the one predicate behind {@linkcode
 	 * invocableTools} and the built-in model agent's tool list (`forModel` also subtracts `MODEL_EXCLUDED`).
@@ -399,6 +403,25 @@ export function createExpansionServices(
 				},
 				reachable: (id: string): boolean => reachability.get(id) === true,
 				tools: (scopes: ReadonlySet<string>): ModelTool[] => taskableTools(scopes, true).map(modelTool),
+				// The confirmation set behind a person's approval: offered only to a profile that names a tool in its
+				// `approvalTools` (SlopLord's `sandbox_delete`), asked with the question an MCP client's confirmation
+				// shows, and run only after the task's owner approved that one call (AgentRuntime.decidePermission).
+				approval: {
+					tools: (scopes: ReadonlySet<string>): ModelTool[] => approvalTools(scopes).map(modelTool),
+					message: (tool: string, args: Record<string, unknown>): string =>
+						CONFIRM_MESSAGES.get(tool)?.(args) ?? `Allow ${tool}?`,
+					invoke: async (name, args, owner, scopes, signal): Promise<Record<string, unknown>> => {
+						// Never a door for anything else: only the confirmation set, which `invoke` above refuses.
+						if (!CONFIRM_TOOL_NAMES.has(name)) throw new AgentError(-32602, notTaskable(name));
+						const call = createToolExecutor(
+							{ ...core, extraTools: tools },
+							owner,
+							scopes as ReadonlySet<Scope>,
+							signal,
+						);
+						return await call(name, args) as Record<string, unknown>;
+					},
+				},
 			},
 		}),
 		invoke: async (name, args, owner, scopes, signal): Promise<Record<string, unknown>> => {
@@ -626,6 +649,15 @@ export function createExpansionServices(
 			.filter((tool) => tool.scope === undefined || scopes.has(tool.scope))
 			.filter((tool) => tool.available === undefined || tool.available(availability));
 	};
+	/** The confirmation-set tools `scopes` could run on this deployment now — offered only behind an approval. */
+	const approvalTools = (scopes: ReadonlySet<string>): ToolDefinition[] => {
+		if (!scopes.has('mcp:invoke')) return [];
+		const availability = availabilityOf({ ...core, extraTools: tools });
+		return [...CATALOG, ...tools, ...libraryTools(core.library ?? null)]
+			.filter((tool) => CONFIRM_TOOL_NAMES.has(tool.name))
+			.filter((tool) => tool.scope === undefined || scopes.has(tool.scope))
+			.filter((tool) => tool.available === undefined || tool.available(availability));
+	};
 	const invocableTools = (scopes: ReadonlySet<string>): readonly AgentToolSkill[] =>
 		taskableTools(scopes).map((tool) => ({ name: tool.name, title: tool.title, description: tool.description }));
 	return {
@@ -637,6 +669,7 @@ export function createExpansionServices(
 		...(embedStreams === undefined ? {} : { embedStreams }),
 		invocableTools,
 		taskableTools,
+		actionNames: ['cancelTask', ...[...configured.keys()].sort()],
 		// The views in force — a getter, so every reader (the providers route, the diagnostics, the
 		// `capabilities.tykotech.model` counts) sees a live swap on its next read.
 		get modelProviders(): ExpansionServices['modelProviders'] {
@@ -756,7 +789,16 @@ export function attachExpansionRoutes(
 	app.get('/api/v1/agent/tasks', (c): Response => {
 		try {
 			// Newest-created first, ties by id, each task carrying `created_at`.
+			// `?workspace_id=<id>`: the tasks that name one coding workspace — in the request, the history or the
+			// artifacts (a structured tool task's arguments, a reply that reports the id). A workspace id is a UUID, so a
+			// textual match names that workspace and no other.
+			const workspace = c.req.query('workspace_id');
+			if (workspace !== undefined && !WORKSPACE_UUID.test(workspace)) {
+				throw new HttpProblem('invalid-request', 'workspace_id must be a workspace id (a UUID)');
+			}
+			const needle = workspace?.toLowerCase();
 			const tasks = services.runtime.listByCreation(expansionOwner(owner(c.get('principal'))))
+				.filter((entry) => needle === undefined || JSON.stringify(entry.task).toLowerCase().includes(needle))
 				.map((entry) => ({ ...entry.task, created_at: new Date(entry.created).toISOString() }));
 			return c.json({ tasks });
 		} catch (cause) {
@@ -831,8 +873,62 @@ export function attachExpansionRoutes(
 	});
 	app.get('/api/v1/agent/tasks/:id', (c): Response => {
 		try {
+			const principal = expansionOwner(owner(c.get('principal')));
+			const permission = services.runtime.permission(principal, c.req.param('id'));
 			return c.json({
-				task: services.runtime.get(expansionOwner(owner(c.get('principal'))), c.req.param('id')),
+				task: services.runtime.get(principal, c.req.param('id')),
+				// The approval the task waits on, when one is pending (SlopLord's approval-gated tools).
+				...(permission === undefined ? {} : { permission }),
+			});
+		} catch (cause) {
+			return taskFailure(cause, c.get('requestId'));
+		}
+	});
+	// The task's run log: provider requests, tool calls and results, approvals, state changes — bounded, owner-only.
+	app.get('/api/v1/agent/tasks/:id/log', (c): Response => {
+		try {
+			return c.json(services.runtime.runLog(expansionOwner(owner(c.get('principal'))), c.req.param('id')));
+		} catch (cause) {
+			return taskFailure(cause, c.get('requestId'));
+		}
+	});
+	// The owner's decision on the approval a task waits on: `optionId: "allow"` approves that one call; no option denies.
+	app.post('/api/v1/agent/tasks/:id/permission', async (c): Promise<Response> => {
+		try {
+			const principal = owner(c.get('principal'));
+			const raw = await boundedBody(c.req.raw);
+			if (
+				typeof raw.permissionId !== 'string' || (raw.optionId !== undefined && typeof raw.optionId !== 'string') ||
+				Object.keys(raw).some((key) => !['permissionId', 'optionId'].includes(key))
+			) throw new HttpProblem('invalid-request');
+			services.runtime.decidePermission(
+				expansionOwner(principal),
+				c.req.param('id'),
+				raw.permissionId,
+				raw.optionId as string | undefined,
+			);
+			return c.json({ resolved: true });
+		} catch (cause) {
+			return taskFailure(cause, c.get('requestId'));
+		}
+	});
+	// The task's own event stream (snapshot, then status and artifact updates) for the Agents chat; it re-earns its
+	// authorization on the stream guard's horizon like every other long-lived stream.
+	app.get('/api/v1/agent/tasks/:id/events', (c): Response => {
+		try {
+			const principal = owner(c.get('principal'));
+			const events = services.runtime.subscribe(expansionOwner(principal), c.req.param('id')).getReader();
+			const encoder = new TextEncoder();
+			const body = new ReadableStream<Uint8Array>({
+				async pull(controller): Promise<void> {
+					const next = await events.read();
+					if (next.done) controller.close();
+					else controller.enqueue(encoder.encode(`data: ${JSON.stringify(next.value)}\n\n`));
+				},
+				cancel: (): Promise<void> => events.cancel(),
+			});
+			return new Response(services.streams.wrap(body, () => authorized(principal)), {
+				headers: { ...EVENT_STREAM_HEADERS, 'x-content-type-options': 'nosniff' },
 			});
 		} catch (cause) {
 			return taskFailure(cause, c.get('requestId'));
@@ -845,7 +941,11 @@ export function attachExpansionRoutes(
 			return taskFailure(cause, c.get('requestId'));
 		}
 	});
-	attachA2uiRoutes(app, services.surfaces, services.publish, { streams: services.streams, authorized });
+	attachA2uiRoutes(app, services.surfaces, services.publish, {
+		streams: services.streams,
+		authorized,
+		actionNames: services.actionNames,
+	});
 }
 
 /** A `provider`/`model` body value — absent, or a string of at most 64 characters. */
@@ -961,6 +1061,9 @@ function taskRefusal<T>(run: () => T): T {
 		throw error;
 	}
 }
+
+/** A coding workspace id as `sandbox_create` issues it; `?workspace_id=` is checked for this shape only. */
+const WORKSPACE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * A failure on the web app's task routes as problem+json: the status the A2A bindings give the same error

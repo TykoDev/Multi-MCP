@@ -51,7 +51,8 @@ Deno.test('scopes: `admin` must be named to be held; the v1 migration grant is D
 	assert(!DEFAULT_SCOPES.includes('admin'), '`admin` must not be in the default grant');
 	assert(EXPLICIT_SCOPES.includes('admin'), '`admin` must be an explicit grant');
 	assertEquals([...SCOPELESS_ACCOUNT_SCOPES], ['mcp:invoke', 'view:watch', 'view:control', 'admin', 'files:read']);
-	assertEquals(sorted(ADMIN_SCOPES), sorted([...DEFAULT_SCOPES, 'admin']));
+	// An administrator account names every scope, written out — never an implicit default.
+	assertEquals(sorted(ADMIN_SCOPES), sorted([...SCOPES]));
 });
 
 /**
@@ -253,7 +254,9 @@ Deno.test('scopes: no default-grant site can hand out `task` (all five)', async 
 				/named === null \? \[\.\.\.ADMIN_SCOPES\]/.test(cli),
 			'site 5: `doctor --new-admin` takes --scopes and defaults to ADMIN_SCOPES',
 		);
-		assert(!ADMIN_SCOPES.includes('task'), 'site 5: the administrator grant carries no task either');
+		// The administrator record names `task` explicitly (ADMIN_SCOPES is written into the record), so no implicit
+		// default grants it: a key or account without `scopes` still falls back to DEFAULT_SCOPES above.
+		assert(ADMIN_SCOPES.includes('task'), 'site 5: the administrator record names every scope, task included');
 
 		assert(permitted([...DEFAULT_SCOPES, 'task']).has('browser_run_task'), 'an explicit grant must admit it');
 	} finally {

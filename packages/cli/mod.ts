@@ -883,7 +883,7 @@ export async function runSetup(
 	show: CredentialStreams = CREDENTIAL_STREAMS,
 ): Promise<number> {
 	const { generateAdminUser, generateApiKey, generateDbKey, SCOPES } = await import('@tykotech/gateway');
-	const { STACK_SCOPES } = await import('@tykotech/mcp');
+	const { ADMIN_SCOPES, STACK_SCOPES } = await import('@tykotech/mcp');
 	type Scopes = Parameters<typeof generateApiKey>[1];
 	const units = setupUnits(args.only);
 	if (units === undefined) {
@@ -926,7 +926,7 @@ export async function runSetup(
 
 	await file('db-key', DB_KEY_FILE, () => `${generateDbKey()}\n`);
 	await file('admin', ADMIN_USER_FILE, async () => {
-		const { record, password } = await generateAdminUser(args.admin ?? 'admin', undefined, [...STACK_SCOPES, 'admin']);
+		const { record, password } = await generateAdminUser(args.admin ?? 'admin', undefined, [...ADMIN_SCOPES]);
 		once.push(`  admin user  ${record.username}`, `  password    ${password}`);
 		return `${JSON.stringify(record, null, 2)}\n`;
 	});

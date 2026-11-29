@@ -50,6 +50,7 @@ import { BrowserMemoryCache, type DumpClient, gatewayMemory } from './browser_me
 import { attachStatic } from './static.ts';
 import { createMcpApps, type EmbedDocuments, embedOriginGate, loadEmbedDocuments, socketOrigin } from './mcp_apps.ts';
 import { attachExpansionRoutes, createExpansionServices } from './expansion.ts';
+import { attachOverviewRoute, createOverview } from './overview.ts';
 import { MODEL_PROVIDERS_BODY_BYTES, ModelProvidersAdmin } from './model_providers_admin.ts';
 import { AGENT_SETTINGS_BODY_BYTES, AgentSettingsStore } from './agent_settings.ts';
 import { applyMemoryConfig, type MemoryStore, memorySystemView } from './memory.ts';
@@ -1211,6 +1212,28 @@ export function createGatewayApp(deps: GatewayDeps): GatewayApp {
 		audit(c, 'user.sessions_closed', username, { closed });
 		return c.json({ closed });
 	});
+
+	// --- overview -----------------------------------------------------------
+	// Counts and byte totals of what the caller can read — the Sessions dashboard and the Resources overview — one
+	// section per store, each gated by the scope that already reads it (overview.ts).
+	attachOverviewRoute(
+		app,
+		createOverview({
+			registry,
+			dataDir: config.dataDir,
+			...(deps.library === undefined ? {} : { library: deps.library }),
+			recorder,
+			...(deps.sandbox === undefined ? {} : {
+				sandbox: deps.sandbox,
+				sandboxUp: () => deps.health?.states().sandbox,
+			}),
+			tasks: expansion.runtime,
+			surfaces: expansion.surfaces,
+			providers: () => expansion.modelProviders,
+			...(deps.memory === undefined ? {} : { memory: deps.memory }),
+		}),
+		(cause) => logger.warn(`overview failed: ${cause instanceof Error ? cause.message : String(cause)}`),
+	);
 
 	// --- system: diagnostics -----------------------------------------------
 	// Admin only.

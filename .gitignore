@@ -39,3 +39,9 @@ Thumbs.db
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Local credentials file written by the verification run (never commit).
+/key
+
+# The operator's own Compose override (host-specific: subnets, extra mounts). Compose merges it automatically.
+/docker-compose.override.yml

@@ -55,7 +55,7 @@ it says to run `setup`. The administrator record needs no default: `ttk_admin_us
 | A different administrator name          | `deno task setup --only admin --admin alice` (`--force` to replace)      |
 | Narrower scopes on the first key        | `deno task setup --only api-key --force --scopes mcp:invoke,view:watch`  |
 | Another API key                         | `deno task doctor --new-key <id> --scopes <list> --save`                 |
-| A new administrator password            | `deno task doctor --new-admin admin --force`                             |
+| A new administrator password            | `deno task doctor --new-admin admin --force`, then restart the gateway   |
 
 After a change, `docker compose up -d` recreates the services whose files changed (`docker compose restart <service>`
 when a file was edited in place). A key added with `--save` needs neither: the gateway re-reads its key file on change.
@@ -126,11 +126,15 @@ to revoke its key. Scope list: [Guide › Scopes](../docs/guide.md#scopes).
 
 ## Administrator account
 
-`setup` writes `{ username, salt, hash, iterations, scopes }` for `admin` (the stack's scopes plus `admin`) and prints
-the password once. With `TTK_DATA_DIR` it seeds `users.json` on first start; afterwards edits to this file change
-nothing: manage accounts in the web app's **Users** screen. Replace the record with
-`deno task doctor --new-admin admin [--password <p>] [--scopes <list>] --force`; a password you give with `--password`
-is not printed back.
+`setup` writes `{ username, salt, hash, iterations, scopes }` for `admin` (every scope) and prints the password once.
+With `TTK_DATA_DIR` it seeds `users.json` on first start. Manage accounts in the web app's **Users** screen afterwards.
+
+**Lost the admin password?** Regenerate the record while the gateway is down — `deno task setup --only admin --force`,
+or `deno task doctor --new-admin admin [--password <p>] [--scopes <list>] --force` (a password you give with
+`--password` is not printed back) — then start the stack. At start-up the gateway sees the record changed and replaces
+that account's credentials once: the new password signs in, the account is enabled again, the record's scopes apply and
+the account's open sign-ins end (its API keys stay). An unchanged record never overrides a password or scopes changed in
+the web app since; `users.json` keeps only a fingerprint of the last record applied.
 
 `setup` and `doctor` write a generated password or key straight to the terminal's stream, not through the process log,
 so a log collector of the console never holds one. Redirecting the output still captures it: keep such a file as you

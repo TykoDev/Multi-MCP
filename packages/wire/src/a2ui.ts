@@ -279,6 +279,8 @@ export const A2uiMessageSchema = z.union([
 	}),
 	z.strictObject({ version: z.literal('v0.9'), deleteSurface: z.strictObject({ surfaceId: id }) }),
 ]);
+/** One A2UI v0.9 message, as {@linkcode A2uiMessageSchema} admits it (the web app's surface builder types its output). */
+export type A2uiMessage = z.infer<typeof A2uiMessageSchema>;
 
 /** The specification's ids for the v0.9 basic catalog; the local catalog is it plus `Html`. */
 const BASIC_CATALOG_ID =

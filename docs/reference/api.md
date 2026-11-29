@@ -28,6 +28,7 @@ CSRF → per-credential origins → rate limit → route scope check → handler
 | -------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /healthz`                               | public                    | `{ status, version, sessions }`. Answers while draining.                                                                                                       |
 | `GET /metrics`                               | `metrics:read` or `admin` | Prometheus text. Only with `TTK_METRICS=true` (else `404`).                                                                                                    |
+| `GET /api/v1/overview`                       | signed in                 | Counts and byte totals of what you can read, one section per store, each present only with the scope that reads it.                                            |
 | `GET /api/v1/system/diagnostics`             | `admin`                   | Uptime, memory, sessions and the effective configuration (no secrets).                                                                                         |
 | `GET /api/v1/system/usage`                   | `admin`                   | Each visible session's browser memory (Chromium's own dump, cached 15 s) and idle time, the gateway heap against its limit, the limit from `TTK_MEMORY_LIMIT`. |
 | `GET`, `PUT /api/v1/system/model-providers`  | `admin`                   | Read or replace the model providers in `ttk.db`: `{ seed, store, default, providers }`. Keys are write-only: `{ mode: "keep" \| "set" \| "none" }`.            |
@@ -112,17 +113,20 @@ Need `sandbox:execute` and a configured sandbox (else `404`). Workspaces and fil
 
 ### Agents and A2A
 
-| Route                                                    | Scope          | Purpose                                                                                                        |
-| -------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET /.well-known/agent-card.json`                       | public         | The A2A 1.0 agent card ("Multi-MCP agent").                                                                    |
-| `POST /a2a`                                              | `agent:invoke` | A2A JSON-RPC (`A2A-Version: 1.0` header).                                                                      |
-| `/a2a/v1/*`                                              | `agent:invoke` | A2A HTTP+JSON binding (below).                                                                                 |
-| `GET /a2a/agents/sloplord/.well-known/agent-card.json`   | public         | SlopLord's card.                                                                                               |
-| `POST /a2a/agents/sloplord`, `/a2a/agents/sloplord/v1/*` | `agent:invoke` | SlopLord over JSON-RPC and HTTP+JSON.                                                                          |
-| `GET`, `POST /api/v1/agent/tasks`                        | `agent:invoke` | List your tasks; start a text task `{ message, provider?, model?, agent? }` (a provider needs `model:invoke`). |
-| `GET /api/v1/agent/tasks/{id}`                           | `agent:invoke` | A task.                                                                                                        |
-| `POST /api/v1/agent/tasks/{id}/cancel`                   | `agent:invoke` | Cancel a task.                                                                                                 |
-| `GET /api/v1/agent/providers`                            | `agent:invoke` | Providers, models and built-in agents you can target (no keys or URLs; the host only with `model:invoke`).     |
+| Route                                                    | Scope          | Purpose                                                                                                                                                              |
+| -------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/agent-card.json`                       | public         | The A2A 1.0 agent card ("Multi-MCP agent").                                                                                                                          |
+| `POST /a2a`                                              | `agent:invoke` | A2A JSON-RPC (`A2A-Version: 1.0` header).                                                                                                                            |
+| `/a2a/v1/*`                                              | `agent:invoke` | A2A HTTP+JSON binding (below).                                                                                                                                       |
+| `GET /a2a/agents/sloplord/.well-known/agent-card.json`   | public         | SlopLord's card.                                                                                                                                                     |
+| `POST /a2a/agents/sloplord`, `/a2a/agents/sloplord/v1/*` | `agent:invoke` | SlopLord over JSON-RPC and HTTP+JSON.                                                                                                                                |
+| `GET`, `POST /api/v1/agent/tasks`                        | `agent:invoke` | List your tasks (`?workspace_id=<uuid>`: those that name a workspace); start a text task `{ message, provider?, model?, agent? }` (a provider needs `model:invoke`). |
+| `GET /api/v1/agent/tasks/{id}`                           | `agent:invoke` | A task, and `permission` while it waits for your approval.                                                                                                           |
+| `GET /api/v1/agent/tasks/{id}/events`                    | `agent:invoke` | SSE: the task, then its status and artifact updates.                                                                                                                 |
+| `GET /api/v1/agent/tasks/{id}/log`                       | `agent:invoke` | The run log: provider requests, tool calls and results, approvals, state changes (bounded, kept with the task).                                                      |
+| `POST /api/v1/agent/tasks/{id}/permission`               | `agent:invoke` | Answer the approval it waits on: `{ permissionId, optionId: "allow" }` approves; no `optionId` denies.                                                               |
+| `POST /api/v1/agent/tasks/{id}/cancel`                   | `agent:invoke` | Cancel a task.                                                                                                                                                       |
+| `GET /api/v1/agent/providers`                            | `agent:invoke` | Providers, models and built-in agents you can target (no keys or URLs; the host only with `model:invoke`).                                                           |
 
 A2A HTTP+JSON binding (the same under `/a2a/agents/sloplord/v1`, without `extendedAgentCard`):
 
@@ -166,14 +170,16 @@ Errors follow A2A 1.0 and say the same thing everywhere: one code, the runtime's
 
 ### A2UI surfaces
 
-| Route                                                      | Scope          | Purpose                                          |
-| ---------------------------------------------------------- | -------------- | ------------------------------------------------ |
-| `GET /api/v1/a2ui/surfaces`                                | `agent:invoke` | Your surfaces.                                   |
-| `POST /api/v1/a2ui/surfaces`                               | `a2ui:publish` | Apply one A2UI v0.9 message.                     |
-| `DELETE /api/v1/a2ui/surfaces/{id}`                        | `a2ui:publish` | Delete a surface.                                |
-| `GET /api/v1/a2ui/surfaces/{surfaceId}/html/{componentId}` | `agent:invoke` | An `Html` component, served under a sandbox CSP. |
-| `GET /api/v1/a2ui/events`                                  | `agent:invoke` | SSE: the full surface list on every change.      |
-| `POST /api/v1/a2ui/actions`                                | `agent:invoke` | Press a surface button.                          |
+| Route                                                      | Scope          | Purpose                                                                |
+| ---------------------------------------------------------- | -------------- | ---------------------------------------------------------------------- |
+| `GET /api/v1/a2ui/surfaces`                                | `agent:invoke` | Your surfaces.                                                         |
+| `POST /api/v1/a2ui/surfaces`                               | `a2ui:publish` | Apply one A2UI v0.9 message.                                           |
+| `PATCH /api/v1/a2ui/surfaces/{id}`                         | `a2ui:publish` | Attach to a workspace `{ workspaceId }` (a UUID, or `null` to detach). |
+| `DELETE /api/v1/a2ui/surfaces/{id}`                        | `a2ui:publish` | Delete a surface.                                                      |
+| `GET /api/v1/a2ui/surfaces/{surfaceId}/html/{componentId}` | `agent:invoke` | An `Html` component, served under a sandbox CSP.                       |
+| `GET /api/v1/a2ui/events`                                  | `agent:invoke` | SSE: the full surface list on every change.                            |
+| `GET /api/v1/a2ui/actions`                                 | `agent:invoke` | The action names a button may bind (names only).                       |
+| `POST /api/v1/a2ui/actions`                                | `agent:invoke` | Press a surface button.                                                |
 
 ### Web app
 

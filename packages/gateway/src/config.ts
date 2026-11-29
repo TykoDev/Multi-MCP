@@ -525,8 +525,11 @@ function allowedOrigins(env: Env, host: string, publicUrl: URL): string[] {
 		return configured;
 	}
 	const own = new Set<string>([publicUrl.hostname]);
-	// A loopback bind answers to all three spellings, and a browser will use whichever one the operator typed.
-	if (isLoopbackHost(host)) {
+	// A loopback bind answers to all three spellings, and a browser will use whichever one the operator typed. A
+	// wildcard bind answers on loopback too (allowedHostNames keeps the same names), so a browser on the server's own
+	// machine opening http://localhost:<port> must not be refused. This widens nothing a remote page can use: no CORS
+	// header is ever sent, and the cookie routes also need `x-ttk-csrf`, which a cross-origin page cannot set.
+	if (isLoopbackHost(host) || isWildcardHost(host)) {
 		own.add('localhost');
 		own.add('127.0.0.1');
 		own.add('[::1]');

@@ -50,6 +50,37 @@ export interface ModelEvent extends Record<string, unknown> {
 	readonly isError: boolean;
 }
 
+/** How the person's decision on one approval-gated call came out. */
+export type ApprovalDecision = 'approved' | 'denied' | 'timed out' | 'cancelled';
+
+/**
+ * What the text of an approval-gated call that did not run tells the model. Each outcome is named, because the model
+ * acts on the difference: a denial is the person's answer, while a timeout only means no one was there to give one.
+ */
+export function declinedText(tool: string, decision: Exclude<ApprovalDecision, 'approved'> = 'denied'): string {
+	switch (decision) {
+		case 'denied':
+			return `The person denied this ${tool} call; it did not run.`;
+		case 'timed out':
+			return `No one answered the approval request for ${tool} in time; it did not run.`;
+		case 'cancelled':
+			return `The approval request for ${tool} was cancelled; it did not run.`;
+	}
+}
+
+/**
+ * The approval-gated half of a profile's tools: offered to the model, but each call waits for the task owner's
+ * decision before it runs.
+ */
+export interface ApprovalGate {
+	/** The approval-gated tools these rights could run here (the confirmation set), before the profile narrows them. */
+	readonly tools: (rights: ReadonlySet<string>) => ModelTool[];
+	/** Waits for the person: `approved` only on an explicit approval, else how it did not come. */
+	readonly approve: (tool: string, args: Record<string, unknown>) => Promise<ApprovalDecision>;
+	/** Runs one approved call. */
+	readonly invoke: ToolInvocation;
+}
+
 /** What the runtime hands the loop. */
 export interface ModelTaskContext {
 	readonly client: ModelProviderClient;
@@ -65,12 +96,19 @@ export interface ModelTaskContext {
 	/** A built-in profile: its system prompt, and `tools` narrowed to its allowlist. */
 	readonly profile?: AgentProfile;
 	readonly invoke: ToolInvocation;
+	/** Absent: the profile's `approvalTools` are never offered. */
+	readonly approval?: ApprovalGate;
 	/** Assistant text, already redacted. */
 	readonly emitText: (text: string) => void;
 	/** A tool call or result, already redacted. */
 	readonly emitData: (event: ModelEvent) => void;
 	/** After every provider turn: the step count and summed usage. */
 	readonly progress: (steps: number, usage: { input: number; output: number }) => void;
+	/**
+	 * Each provider request's facts for the run log: step, model, duration, usage, tool calls, stop reason, tools
+	 * offered — or the public error. Never the messages, a key or a header.
+	 */
+	readonly request?: (facts: Record<string, unknown>) => void;
 }
 
 /** How a loop ended without failing: the model finished, or it refused (`TASK_STATE_REJECTED`). */
@@ -125,9 +163,17 @@ export async function runModelTask(ctx: ModelTaskContext): Promise<ModelOutcome>
 	const bounds = ctx.client.bounds ?? DEFAULT_MODEL_BOUNDS;
 	const redact = ctx.client.redact ?? ((text: string): string => text);
 	const profile = ctx.profile;
+	// The approval-gated tools: only a profile that names them, only with a gate to ask the person through.
+	const gate = ctx.approval;
+	const gated = (rights: ReadonlySet<string>): ModelTool[] =>
+		gate === undefined || profile?.approvalTools === undefined
+			? []
+			: gate.tools(rights).filter((tool) => profile.approvalTools!.has(tool.name));
 	// One narrowed list, so the provider is never shown a tool the unknown-tool check would refuse.
-	const toolsFor = (rights: ReadonlySet<string>): ModelTool[] =>
-		profile === undefined ? ctx.tools(rights) : ctx.tools(rights).filter((tool) => profile.tools.has(tool.name));
+	const toolsFor = (rights: ReadonlySet<string>): ModelTool[] => [
+		...(profile === undefined ? ctx.tools(rights) : ctx.tools(rights).filter((tool) => profile.tools.has(tool.name))),
+		...gated(rights),
+	];
 	const messages: ModelMessage[] = [
 		{ role: 'system', text: profile?.systemPrompt ?? MODEL_SYSTEM_PROMPT },
 		{ role: 'user', text: ctx.prompt },
@@ -141,10 +187,33 @@ export async function runModelTask(ctx: ModelTaskContext): Promise<ModelOutcome>
 		const rights = ctx.authorized();
 		if (!rights.has('model:invoke')) throw new AgentError(-32600, MODEL_INVOKE_SCOPE_REQUIRED);
 		const tools = rights.has('mcp:invoke') ? toolsFor(rights) : [];
-		const turn = await ctx.client.complete(
-			{ model: ctx.model, messages, tools, maxOutputTokens: bounds.maxOutputTokens },
-			ctx.signal,
-		);
+		const started = performance.now();
+		const step = steps + 1;
+		let turn: Awaited<ReturnType<ModelProviderClient['complete']>>;
+		try {
+			turn = await ctx.client.complete(
+				{ model: ctx.model, messages, tools, maxOutputTokens: bounds.maxOutputTokens },
+				ctx.signal,
+			);
+		} catch (cause) {
+			// Only an AgentError's message is public; anything else could carry provider detail.
+			ctx.request?.({
+				step,
+				model: ctx.model,
+				duration_ms: Math.round(performance.now() - started),
+				error: cause instanceof AgentError ? clip(cause.message, 256) : 'request failed',
+			});
+			throw cause;
+		}
+		ctx.request?.({
+			step,
+			model: ctx.model,
+			duration_ms: Math.round(performance.now() - started),
+			usage: { ...turn.usage },
+			tool_calls: turn.toolCalls.length,
+			stop: turn.stop,
+			tools: tools.length,
+		});
 		steps++;
 		usage.input += turn.usage.input;
 		usage.output += turn.usage.output;
@@ -177,6 +246,20 @@ export async function runModelTask(ctx: ModelTaskContext): Promise<ModelOutcome>
 			else if (!toolsFor(current).some((tool) => tool.name === call.name)) {
 				// Not taskable, outside the rights or the profile, or invented: never invoked.
 				text = `Unknown tool: ${clip(call.name, 128)}`;
+			} else if (gate !== undefined && gated(current).some((tool) => tool.name === call.name)) {
+				// A person decides each call; the rights are read again after the wait, which can be minutes long.
+				const decision = await gate.approve(call.name, call.arguments);
+				ctx.signal.throwIfAborted();
+				const after = ctx.authorized();
+				if (decision !== 'approved') text = declinedText(call.name, decision);
+				else if (!gated(after).some((tool) => tool.name === call.name)) {
+					// Approved, but the rights changed during the wait: the approval cannot widen them.
+					text = `${call.name} is no longer allowed for this task, so it did not run.`;
+				} else {
+					const result = await gate.invoke(call.name, call.arguments, ctx.owner, after, ctx.signal);
+					text = clip(toolText(result), MODEL_TOOL_RESULT_LIMIT);
+					isError = result.isError === true;
+				}
 			} else {
 				const result = await ctx.invoke(call.name, call.arguments, ctx.owner, current, ctx.signal);
 				text = clip(toolText(result), MODEL_TOOL_RESULT_LIMIT);

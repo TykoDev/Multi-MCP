@@ -14,7 +14,8 @@
  *   for the panel. An entry whose fact the gateway does not report reads "not reported" — never a guess
  *   (`system_facts.ts`).
  */
-import { diagnosticsKey, featureState, shortWord } from './system_facts.ts';
+import type { JsonSchema } from './mcp.ts';
+import { diagnosticsKey, FACT_NOT_REPORTED, featureState, shortWord } from './system_facts.ts';
 
 export type SettingKind = 'enum' | 'boolean' | 'integer' | 'list' | 'text' | 'path' | 'secret-file';
 
@@ -76,6 +77,10 @@ export interface Setting {
 	readonly kind: SettingKind;
 	/** The default, in words, as the reference page states it. */
 	readonly default: string;
+	/** The allowed words of an `enum`. */
+	readonly values?: readonly string[];
+	/** The allowed range of an `integer`. */
+	readonly range?: readonly [number, number];
 	/** One sentence. */
 	readonly explain: string;
 	readonly reach?: ReachRule;
@@ -163,6 +168,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_PORT',
+		range: [0, 65535],
 		section: 'network',
 		kind: 'integer',
 		default: '8787',
@@ -242,6 +248,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_LOGIN_TTL_S',
+		range: [60, 31_536_000],
 		section: 'auth',
 		kind: 'integer',
 		default: '604800',
@@ -328,6 +335,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_ALLOWED_DOMAINS_SCOPE',
+		values: ['documents', 'all'],
 		section: 'browser',
 		kind: 'enum',
 		default: 'documents',
@@ -337,6 +345,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_SESSION_OWNERSHIP',
+		values: ['shared', 'owner'],
 		section: 'browser',
 		kind: 'enum',
 		default: 'owner',
@@ -378,6 +387,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_MAX_SESSIONS',
+		range: [1, 128],
 		section: 'browser',
 		kind: 'integer',
 		default: '8',
@@ -385,6 +395,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_SESSION_TTL_S',
+		range: [10, 86_400],
 		section: 'browser',
 		kind: 'integer',
 		default: '1800',
@@ -464,6 +475,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_SIGNED_LINK_TTL_S',
+		range: [10, 3600],
 		section: 'signed-links',
 		kind: 'integer',
 		default: '3600',
@@ -479,6 +491,7 @@ export const SETTINGS: readonly Setting[] = [
 	// Live view
 	S({
 		name: 'TTK_MAX_VIEWERS',
+		range: [1, 64],
 		section: 'live-view',
 		kind: 'integer',
 		default: '4',
@@ -486,6 +499,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_CAST_QUALITY',
+		range: [1, 100],
 		section: 'live-view',
 		kind: 'integer',
 		default: '60',
@@ -494,6 +508,7 @@ export const SETTINGS: readonly Setting[] = [
 	// MCP Apps
 	S({
 		name: 'TTK_MCP_APPS',
+		values: ['off', 'watch', 'control'],
 		section: 'mcp-apps',
 		kind: 'enum',
 		// `control` wherever it can run; off on a build without the embeds.
@@ -522,6 +537,7 @@ export const SETTINGS: readonly Setting[] = [
 	// Limits and transport
 	S({
 		name: 'TTK_RATE_RPM',
+		range: [1, 100_000],
 		section: 'limits',
 		kind: 'integer',
 		default: '120',
@@ -578,6 +594,7 @@ export const SETTINGS: readonly Setting[] = [
 	// Logging
 	S({
 		name: 'TTK_LOG_LEVEL',
+		values: ['debug', 'info', 'warn', 'error'],
 		section: 'logging',
 		kind: 'enum',
 		default: 'info',
@@ -585,6 +602,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_LOG_FORMAT',
+		values: ['json', 'pretty'],
 		section: 'logging',
 		kind: 'enum',
 		default: 'json',
@@ -610,6 +628,7 @@ export const SETTINGS: readonly Setting[] = [
 	// Sandbox service
 	S({
 		name: 'TTK_SANDBOX_BACKEND',
+		values: ['bwrap', 'docker'],
 		section: 'sandbox-service',
 		kind: 'enum',
 		default: 'bwrap',
@@ -682,6 +701,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_AGENT_TASK_TIMEOUT_S',
+		range: [10, 86_400],
 		section: 'agents',
 		kind: 'integer',
 		default: '600',
@@ -689,6 +709,7 @@ export const SETTINGS: readonly Setting[] = [
 	}),
 	S({
 		name: 'TTK_AGENT_TASK_RETENTION_S',
+		range: [60, 2_592_000],
 		section: 'agents',
 		kind: 'integer',
 		default: '86400',
@@ -844,4 +865,89 @@ export function readingSource(setting: Setting, reading: Reading, config?: unkno
 /** The settings the Configuration panel lists: those a reported fact maps to, in catalogue order. */
 export function reportedSettings(): readonly Setting[] {
 	return SETTINGS.filter((setting) => setting.diagnosticsKey !== undefined);
+}
+
+/** The entries of one section, in catalogue order. */
+export function settingsIn(section: SettingSection): readonly Setting[] {
+	return SETTINGS.filter((setting) => setting.section === section);
+}
+
+/** The words a panel row shows for the running value. */
+export function runningText(setting: Setting, config: unknown, diag?: unknown): string {
+	const running = runningValue(setting, config, diag);
+	return running.kind === 'reading' ? running.reading.text : FACT_NOT_REPORTED;
+}
+
+/**
+ * Every setting whose running value the diagnostics report faithfully, as `name → value`: the composer's seed for
+ * "Start from running" and the running side of its diff.
+ */
+export function runningValues(config: unknown, diag?: unknown): Record<string, string> {
+	const values: Record<string, string> = {};
+	for (const setting of SETTINGS) {
+		const running = runningValue(setting, config, diag);
+		if (running.kind === 'reading' && running.reading.value !== undefined) values[setting.name] = running.reading.value;
+	}
+	return values;
+}
+
+/** The settings the Configuration panel lists: those a reported fact maps to, in catalogue order. */
+
+/**
+ * A JSON Schema for one section's form, as `schemaForm` renders it — `enum` words, booleans, bounded integers, and
+ * strings for lists (comma-separated, as the environment carries them), paths and file paths. Inline secrets have
+ * no field. `values` seed each property's `default`.
+ */
+export function settingsSchema(section: SettingSection, values: Readonly<Record<string, string>> = {}): JsonSchema {
+	const properties: Record<string, JsonSchema> = {};
+	for (const setting of settingsIn(section)) {
+		if (setting.secret) continue;
+		const seed = values[setting.name];
+		const explain = setting.kind === 'secret-file'
+			? `${setting.explain} File-backed: its content is never shown or sent.`
+			: setting.explain;
+		const description = `${explain} Default: ${setting.default}.`;
+		let property: JsonSchema;
+		switch (setting.kind) {
+			case 'enum':
+				property = { type: 'string', enum: [...setting.values ?? []], description };
+				if (seed !== undefined && setting.values?.includes(seed)) property.default = seed;
+				break;
+			case 'boolean': {
+				property = { type: 'boolean', description };
+				const bool = booleanOf(seed);
+				if (bool !== undefined) property.default = bool;
+				break;
+			}
+			case 'integer': {
+				property = { type: 'integer', description };
+				if (setting.range !== undefined) [property.minimum, property.maximum] = setting.range;
+				const number = Number(seed);
+				if (seed !== undefined && seed.trim() !== '' && Number.isInteger(number)) property.default = number;
+				break;
+			}
+			default:
+				property = { type: 'string', description };
+				if (seed !== undefined && seed !== '') property.default = seed;
+		}
+		properties[setting.name] = property;
+	}
+	return { type: 'object', properties };
+}
+
+/** A form's read-back as environment strings: booleans and numbers spelled as the environment carries them. */
+export function envValuesOf(read: Readonly<Record<string, unknown>>): Record<string, string> {
+	const values: Record<string, string> = {};
+	for (const [name, value] of Object.entries(read)) {
+		if (value === undefined || value === null) continue;
+		const text = typeof value === 'string'
+			? value
+			: typeof value === 'boolean' || typeof value === 'number'
+			? String(value)
+			: Array.isArray(value)
+			? value.map(String).join(',')
+			: JSON.stringify(value) ?? '';
+		if (text.trim() !== '') values[name] = text;
+	}
+	return values;
 }

@@ -95,6 +95,7 @@ function harness(streams: StreamGuard): { app: Hono<{ Variables: AppVariables }>
 		// The members a hand-built services object needs beyond what these streams exercise.
 		taskableTools: () => [],
 		invocableTools: () => [],
+		actionNames: ['cancelTask'],
 		modelProviders: { default: null, providers: [] },
 		close: async (): Promise<void> => {
 			streams.closeAll();
