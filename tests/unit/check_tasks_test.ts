@@ -133,8 +133,7 @@ Deno.test('T4: --deny-ffi must precede the first grant of every Deno invocation'
 	) {
 		assert(deniesFfiFirst(command), command);
 	}
-	// build:web is excused from T4 alone, by name.
-	assertEquals(checkTasks({ 'build:web': 'deno run --allow-read=packages/web scripts/build_icons.ts' }), []);
+	// No task is excused from T4: a build step that grants before it denies FFI is refused like any other.
 	assertEquals(only('T4', checkTasks({ 'some:tool': 'deno run --allow-read=packages/web scripts/build_icons.ts' })), [
 		{
 			task: 'some:tool',

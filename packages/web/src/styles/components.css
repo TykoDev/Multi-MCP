@@ -490,19 +490,6 @@ wa-tag.chip .icon {
 	background: var(--ttk-brand);
 }
 
-.flag {
-	display: inline-grid;
-	place-items: center;
-	color: var(--wa-color-text-quiet);
-}
-.flag.on {
-	color: var(--ttk-live);
-}
-.flag .icon {
-	width: 18px;
-	height: 18px;
-}
-
 .scope-chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -569,33 +556,6 @@ wa-avatar.ttk-avatar.hue-4 {
 }
 wa-avatar.ttk-avatar.hue-5 {
 	--hue: var(--wa-color-green-50);
-}
-
-/* --- kv rows --- */
-
-.kv {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-	padding: 6px 0;
-	border-bottom: 1px solid var(--ttk-hairline);
-}
-.kv:last-child {
-	border-bottom: 0;
-}
-.kv > .icon {
-	color: var(--wa-color-text-quiet);
-}
-.kv-key {
-	color: var(--wa-color-text-quiet);
-}
-.kv-val {
-	margin-left: auto;
-	font-family: var(--wa-font-family-code);
-	font-size: 13.5px;
-	text-align: right;
-	overflow-wrap: anywhere;
 }
 
 /* --- dialogs --- */

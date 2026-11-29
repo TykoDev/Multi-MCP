@@ -719,11 +719,6 @@ export class NetworkIdleCounter {
 		return this.#inflight.size;
 	}
 
-	/** True while the counter considers the page quiet. */
-	get quiet(): boolean {
-		return this.#quiet;
-	}
-
 	started(requestId: string): void {
 		if (this.#disposed) return;
 		if (this.#inflight.size >= NETWORK_TRACKER_LIMIT) {

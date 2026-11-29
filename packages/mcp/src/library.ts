@@ -264,8 +264,10 @@ export class LibraryStore {
 
 	async #writeAtomically(absolute: string, bytes: Uint8Array): Promise<void> {
 		const temporary = `${absolute}.${crypto.randomUUID()}.tmp`;
-		await Deno.writeFile(temporary, bytes);
+		// The write is inside the try: a full disk mid-write must not leave a hidden `*.tmp` that the listing skips but
+		// the disk budget still counts.
 		try {
+			await Deno.writeFile(temporary, bytes);
 			await Deno.rename(temporary, absolute);
 		} catch (cause) {
 			await Deno.remove(temporary).catch(() => {});

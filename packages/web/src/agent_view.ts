@@ -33,7 +33,7 @@ import { icon, type IconName } from './icons.ts';
 import { invoke, mcp } from './mcp.ts';
 import { submittedTaskId, taskComposer } from './task_composer.ts';
 import { backendChip, KIND_LOOK, taskKindOf } from './task_kinds.ts';
-import { lookOf, stateGlyph, stateLabel, TERMINAL } from './task_states.ts';
+import { lookOf, stateGlyph, TERMINAL } from './task_states.ts';
 import {
 	badge,
 	brandLogo,
@@ -219,7 +219,6 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 	): HTMLElement {
 		const decisions = el('div', { class: 'ag-decisions' });
 		for (const option of pending.params.options ?? []) {
-			if (option.kind === 'allow_always') continue;
 			const choice = button({ label: option.name, icon: 'check', small: true, variant: 'primary' });
 			on(choice, 'click', () => {
 				void busy(choice, () => api.decideAgentPermission(task.id, pending.id, option.optionId)).then(() => load())
@@ -450,7 +449,8 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 		shownSignature = signature;
 		turns.replaceChildren(turn(task));
 		paintBar(task);
-		if (!first) status.textContent = `Task updated: ${stateLabel(task.status.state)}.`;
+		// The words the card shows, so a screen reader hears what a sighted user reads.
+		if (!first) status.textContent = `Task updated: ${lookOf(task.status.state).label}.`;
 		if (stick) {
 			stick = false;
 			requestAnimationFrame(() => thread.scrollTo({ top: thread.scrollHeight }));
@@ -534,7 +534,10 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 			loading = false;
 		}
 	}
-	const timer = setInterval(() => void load(), 3000);
+	// A hidden tab asks nothing; the next tick after it shows again catches up.
+	const timer = setInterval(() => {
+		if (!document.hidden) void load();
+	}, 3000);
 	const stop = (): void => {
 		active = false;
 		clearInterval(timer);

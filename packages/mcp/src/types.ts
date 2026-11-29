@@ -81,11 +81,6 @@ export type SignedLinkMinter = (input: {
 	 */
 	readonly incarnation?: string;
 	/**
-	 * Unix seconds: a cap the link never outlives; the minter applies it. No tool passes one today — every credential
-	 * the gateway accepts (an API key, an account, a sign-in session) has no expiry of its own a link must respect.
-	 */
-	readonly notAfter?: number;
-	/**
 	 * The fingerprint of the credential the call ran under (`AuthInfo.extra.credential`), so the gateway can bind a
 	 * link minted under an account API key to that key rather than to its account.
 	 */

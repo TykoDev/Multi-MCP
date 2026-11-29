@@ -1,4 +1,5 @@
 /** Single-use tickets for the live-view WebSocket upgrade. */
+import { encodeBase64Url } from '@std/encoding/base64url';
 import type { Scope, SessionAccess } from '@tykotech/mcp';
 
 const TICKET_PREFIX = 'lvt_';
@@ -93,7 +94,7 @@ export class TicketStore {
 		this.#sweep();
 		const bytes = new Uint8Array(32);
 		crypto.getRandomValues(bytes);
-		const body = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+		const body = encodeBase64Url(bytes);
 		// The store's own default (a test may shorten it) applies when nothing was requested; a request is clamped by
 		// the mode's ceiling.
 		const ttlMs = options.ttlMs === undefined ? this.#ttlMs : clampTicketTtl(options.ttlMs, mode);

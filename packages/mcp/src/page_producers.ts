@@ -469,16 +469,6 @@ export class DomSettleProducer {
 		this.#logger = options.logger;
 	}
 
-	/** Mutations accumulated toward the next settle. Exposed for tests. */
-	get pending(): number {
-		return this.#pending;
-	}
-
-	/** True while a settle read is in flight. Exposed for tests. */
-	get minting(): boolean {
-		return this.#minting;
-	}
-
 	/** Records one batch of mutations and restarts the quiet window. */
 	onMutation = (count: number): void => {
 		if (this.#disposed) return;

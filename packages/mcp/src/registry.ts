@@ -1467,10 +1467,6 @@ export class SessionRegistry {
 		this.#draining = true;
 	}
 
-	get draining(): boolean {
-		return this.#draining;
-	}
-
 	#assertNotDraining(): void {
 		if (this.#draining) throw new ToolError('browser-unavailable', 'the server is shutting down');
 	}

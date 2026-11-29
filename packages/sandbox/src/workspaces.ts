@@ -99,8 +99,9 @@ async function writeNew(path: string, bytes: Uint8Array, mode: number): Promise<
 /** Writes `bytes` to a new file beside `path`, then renames it over `path`: all or nothing. */
 async function replace(path: string, bytes: Uint8Array, mode: number): Promise<void> {
 	const temp = `${path.slice(0, path.lastIndexOf('/'))}/.tmp-${crypto.randomUUID()}`;
-	await writeNew(temp, bytes, mode);
+	// The write is inside the try: a failed write (a full disk) leaves no temporary behind either.
 	try {
+		await writeNew(temp, bytes, mode);
 		await Deno.rename(temp, path);
 	} catch (error) {
 		await Deno.remove(temp).catch(() => {});

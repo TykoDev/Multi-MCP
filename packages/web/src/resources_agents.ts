@@ -13,12 +13,19 @@ import type { A2uiSurface } from '@tykotech/wire';
 import { type AgentCard, api, ApiError, getUser, type ProviderInfo, type ProvidersResponse, send } from './api.ts';
 import { el, on } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
-import { jsonFacts } from './json_facts.ts';
 import { mcp } from './mcp.ts';
 import { tool } from './resources_drawer.ts';
 import { AGENT_TARGET_PREFIX, preferTarget } from './task_composer.ts';
-import { type Group, type GroupContext, setBranchCount, treeBranch, treeLeaf, viewerHead } from './resources_view.ts';
-import { button, copyButton, dot, empty, jsonView, messageOf, segmented, skeleton, tag, tip } from './ui.ts';
+import {
+	type Group,
+	type GroupContext,
+	jsonSwitch,
+	setBranchCount,
+	treeBranch,
+	treeLeaf,
+	viewerHead,
+} from './resources_view.ts';
+import { button, copyButton, dot, empty, messageOf, skeleton, tag, tip } from './ui.ts';
 
 const AGENT_SCOPE = 'agent:invoke';
 
@@ -55,18 +62,6 @@ function section(title: string, body: Node[], actions: Node[] = []): HTMLElement
 		]),
 		...body,
 	]);
-}
-
-/** A JSON value as facts, or raw on the switch. */
-function factsOrRaw(value: unknown): HTMLElement {
-	const body = el('div', { class: 'rx-json-body' });
-	const paint = (mode: string): void => {
-		body.replaceChildren(mode === 'raw' ? jsonView(value) : jsonFacts(value));
-	};
-	const toggle = segmented([{ id: 'facts', label: 'Facts' }, { id: 'raw', label: 'Raw' }], 'facts', paint);
-	toggle.node.setAttribute('aria-label', 'JSON view');
-	paint('facts');
-	return el('div', { class: 'rx-json' }, [el('div', { class: 'rx-json-tools' }, [toggle.node]), body]);
 }
 
 // --- Agents ----------------------------------------------------------------------------------------------------------
@@ -163,7 +158,7 @@ export function agentsGroup(ctx: GroupContext): Group {
 						),
 					]),
 				]),
-				section('Card', [cardError === null ? factsOrRaw(card ?? {}) : empty('lock', 'Card unavailable', cardError)]),
+				section('Card', [cardError === null ? jsonSwitch(card ?? {}) : empty('lock', 'Card unavailable', cardError)]),
 			]),
 		]);
 	}
@@ -310,7 +305,7 @@ export function agentsGroup(ctx: GroupContext): Group {
 						),
 					),
 				]),
-				section('Facts', [factsOrRaw(provider)]),
+				section('Facts', [jsonSwitch(provider)]),
 			]),
 		]);
 	}
@@ -510,7 +505,7 @@ export function surfacesGroup(ctx: GroupContext): Group {
 			}),
 			el('div', { class: 'rx-body' }, [
 				section('Preview', [preview]),
-				section('Definition', [factsOrRaw(surface)]),
+				section('Definition', [jsonSwitch(surface)]),
 			]),
 		]);
 	}
@@ -632,7 +627,7 @@ export function sandboxGroup(ctx: GroupContext): Group {
 				error !== null
 					? empty('lock', 'Workspaces unavailable', error)
 					: chosen !== undefined
-					? factsOrRaw(chosen)
+					? jsonSwitch(chosen)
 					: workspaces.length === 0
 					? empty('workspace', 'No workspaces', 'Create one on Sessions › Workspaces, or with sandbox_create.')
 					: el(

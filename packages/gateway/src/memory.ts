@@ -4,6 +4,7 @@ import { ulid } from '@std/ulid';
 import { PROVIDER_BODY_LIMIT, providerEndpoint } from '@tykotech/agents';
 import { type Database, now, type Row } from './database.ts';
 import { locate, type ModelProviderSettings, phraseOf } from './model_providers.ts';
+import { readCappedBody } from './body_cap.ts';
 import { HttpProblem } from './problem.ts';
 
 // --- bounds ---------------------------------------------------------------------------------------------------------
@@ -241,34 +242,9 @@ export interface ProviderEmbedderOptions {
 
 /** Reads at most {@linkcode PROVIDER_BODY_LIMIT} bytes; one more is `malformed`, and the rest is never buffered. */
 async function readBounded(response: Response): Promise<Uint8Array> {
-	const declared = Number(response.headers.get('content-length') ?? '0');
-	if (Number.isFinite(declared) && declared > PROVIDER_BODY_LIMIT) {
-		await response.body?.cancel().catch(() => {});
-		throw new MemoryError('unavailable', PROVIDER_FAILURES.malformed);
-	}
-	if (response.body === null) return new Uint8Array();
-	const reader = response.body.getReader();
-	const chunks: Uint8Array[] = [];
-	let size = 0;
-	try {
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			size += value.byteLength;
-			if (size > PROVIDER_BODY_LIMIT) throw new MemoryError('unavailable', PROVIDER_FAILURES.malformed);
-			chunks.push(value);
-		}
-	} finally {
-		await reader.cancel().catch(() => {});
-		reader.releaseLock();
-	}
-	const bytes = new Uint8Array(size);
-	let offset = 0;
-	for (const chunk of chunks) {
-		bytes.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return bytes;
+	const bytes = await readCappedBody(response, PROVIDER_BODY_LIMIT);
+	if (bytes === 'too-large') throw new MemoryError('unavailable', PROVIDER_FAILURES.malformed);
+	return bytes ?? new Uint8Array();
 }
 
 /** The `data[].embedding` vectors of an OpenAI-compatible answer, in input order; `malformed` on any other shape. */

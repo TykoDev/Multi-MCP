@@ -201,6 +201,11 @@ export function matchesQuery(words: string, query: string): boolean {
 
 // --- tree and viewer vocabulary (shared with the groups) -------------------------------------
 
+/** A count of tree entries as a chip shows it: capped at `999+`. */
+function entryCount(n: number): string {
+	return n > 999 ? '999+' : String(n);
+}
+
 /** A branch of the tree: a glyph, a name and a count (hidden until known); the hint is its tooltip. */
 export function treeBranch(key: string, label: string, glyph: IconName, hint: string, mono = false): WaTreeItem {
 	const head = el('span', { class: 'rx-branch-head' }, [
@@ -317,7 +322,7 @@ function decodedBytes(base64: string): number {
 }
 
 /** A JSON value as facts, or raw on the switch: `role=tablist`, Facts selected by default. */
-function jsonSwitch(value: unknown): HTMLElement {
+export function jsonSwitch(value: unknown): HTMLElement {
 	const body = el('div', { class: 'rx-json-body' });
 	const paint = (mode: string): void => {
 		clear(body);
@@ -455,19 +460,22 @@ export function resourcesView(navigate: Navigate, initial?: string): void {
 		'Search resources and tools',
 		false,
 	);
-	/** One pressable toggle: a glyph, optionally a word, a count badge; `aria-pressed` is its state. */
+	/**
+	 * One pressable toggle: a glyph, optionally a word and its count badge; `aria-pressed` is its state. A group toggle
+	 * (unworded) carries no badge: its count is on the group's row in the tree, and in its tooltip and name here.
+	 */
 	function toggleChip(glyph: IconName, label: string, worded: boolean, pressed: () => boolean, flip: () => void): {
 		node: HTMLButtonElement;
 		paint(count: number): void;
 	} {
-		const count = el('span', { class: 'rx-chip-count', 'aria-hidden': 'true' });
+		const count = worded ? el('span', { class: 'rx-chip-count', 'aria-hidden': 'true' }) : null;
 		const node = el('button', {
 			type: 'button',
 			class: worded ? 'rx-toggle worded' : 'rx-toggle',
 			'aria-label': label,
 			'data-tip': worded ? undefined : label,
 			'data-tip-placement': 'bottom',
-		}, [icon(glyph), ...(worded ? [el('span', { class: 'rx-toggle-label', text: label })] : []), count]);
+		}, [icon(glyph), ...(count === null ? [] : [el('span', { class: 'rx-toggle-label', text: label }), count])]);
 		on(node, 'click', () => {
 			flip();
 			applyFilters();
@@ -476,7 +484,7 @@ export function resourcesView(navigate: Navigate, initial?: string): void {
 			node,
 			paint(n: number) {
 				node.setAttribute('aria-pressed', String(pressed()));
-				count.textContent = n > 999 ? '999+' : String(n);
+				if (count !== null) count.textContent = entryCount(n);
 				node.classList.toggle('empty', n === 0);
 				// D-155: a toggle counts the tree entries it hides (resources, placeholders and tools alike), not stored items.
 				const words = `${label} · ${n} ${n === 1 ? 'entry' : 'entries'} · ${pressed() ? 'shown' : 'hidden'}`;
@@ -586,6 +594,16 @@ export function resourcesView(navigate: Navigate, initial?: string): void {
 			dataTotal += data;
 			toolTotal += tools;
 			groupToggles.get(domain)?.paint(data + tools);
+			// The group's entries — its resources and its tools — on its row; written only when it changes, like the count.
+			const entries = node.querySelector(':scope > .rx-branch-head > .rx-group-entries');
+			const entriesText = entryCount(data + tools);
+			if (entries !== null && entries.textContent !== entriesText) {
+				entries.textContent = entriesText;
+				entries.setAttribute(
+					'data-tip',
+					`${data} ${data === 1 ? 'resource' : 'resources'} · ${tools} ${tools === 1 ? 'tool' : 'tools'}`,
+				);
+			}
 			// D-155: the group's count is what has been added to it, as the Resources overview's card says — not its tree
 			// leaves, which include the server's own resources, templates and placeholder rows.
 			const count = node.querySelector(':scope > .rx-branch-head > .rx-group-count');
@@ -788,7 +806,10 @@ export function resourcesView(navigate: Navigate, initial?: string): void {
 		// The group's one count — its resources and its tools — is the screen's (`applyFilters`); a group module's own
 		// count (a folder's entries) stays on the branch for the modules, hidden by the stylesheet. No `loading` here:
 		// the kit unfolds an item whenever its spinner stops, and the groups start folded.
-		node.querySelector(':scope > .rx-branch-head')?.append(el('span', { class: 'rx-group-count' }));
+		node.querySelector(':scope > .rx-branch-head')?.append(
+			el('span', { class: 'rx-group-count' }),
+			el('span', { class: 'rx-group-entries', 'data-tip-placement': 'left' }),
+		);
 		groupNodes.set(domain, node);
 		tree.append(node);
 	}

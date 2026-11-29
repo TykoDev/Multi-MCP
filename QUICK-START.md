@@ -42,10 +42,12 @@ The script:
    stored, so they cannot be shown again;
 4. on Linux with AppArmor (Ubuntu, Debian), installs the coding sandbox's AppArmor profile, after asking for your
    password through `sudo`;
-5. starts Multi-MCP, waits until it answers, and opens <http://127.0.0.1:8787/> in your browser.
+5. starts Multi-MCP, waits until it answers, and opens the web app (`TTK_PUBLIC_URL` from `.env`,
+   <http://127.0.0.1:8787/> by default) in your browser; `./start.sh --no-browser` (Windows: `start.cmd -NoBrowser`)
+   skips that.
 
-Sign in as **`admin`** with the password it printed. Then, optionally, add a model provider (web app › System › Agents ›
-**Add provider**) to use the built-in agent and the SlopLord coding agent. A tour:
+Sign in as **`admin`** with the password it printed; the account holds every scope. Then, optionally, add a model
+provider (web app › System › Agents › **Add provider**) to use the built-in agent and the SlopLord coding agent. A tour:
 [Guide › The web app](docs/guide.md#the-web-app).
 
 Running the script again is always safe: it keeps your secrets, settings and data, and only rebuilds and restarts.
@@ -73,8 +75,10 @@ Change a value in `.env` (in the `Multi-MCP` folder; the script created it), sav
 | Limit the websites it visits | `TTK_ALLOWED_DOMAINS=example.com,docs.example.com`                                |
 | More memory for browsers     | `TTK_GATEWAY_MEMORY=4g`                                                           |
 
-Every other setting: [Environment variables](docs/reference/environment-variables.md). Every secret file and what to put
-in it: [secrets/README.md](secrets/README.md).
+Every other setting: [Environment variables](docs/reference/environment-variables.md); one that `.env` does not pass on
+goes in a `docker-compose.override.yml` of your own beside `docker-compose.yml`, which Compose and the start script pick
+up by themselves ([how](docs/reference/api.md#overlays)). Every secret file and what to put in it:
+[secrets/README.md](secrets/README.md).
 
 ## Day to day
 

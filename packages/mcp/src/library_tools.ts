@@ -11,6 +11,7 @@ import {
 } from '@modelcontextprotocol/server';
 import type { ToolDefinition, ToolHints } from './catalog.ts';
 import { crypto as stdCrypto } from '@std/crypto';
+import { encodeBase64 } from '@std/encoding/base64';
 import { encodeHex } from '@std/encoding/hex';
 import { ToolError, untilAborted } from './errors.ts';
 import { libraryCompleters, RESOURCE_SCHEME } from './resources.ts';
@@ -442,7 +443,7 @@ export function registerLibrary(server: McpServer, store: LibraryStore | null, s
 				contents: [
 					text
 						? { uri: uri.href, mimeType, text: new TextDecoder().decode(bytes) }
-						: { uri: uri.href, mimeType, blob: btoa(String.fromCharCode(...bytes)) },
+						: { uri: uri.href, mimeType, blob: encodeBase64(bytes) },
 				],
 			};
 		},

@@ -10,8 +10,17 @@
  * Only the four literal values are ever written or honoured; the key holds no credential and nothing else is stored
  * here. Storage can be absent or throw (private mode, blocked site data), so every access is guarded.
  */
+import type { IconName } from './icon_names.ts';
 
 export type Theme = 'dark' | 'shade' | 'light' | 'dawn';
+
+/** The glyph each theme is drawn with: in the bar, in the picker and in the command palette. */
+export const THEME_GLYPHS: Readonly<Record<Theme, IconName>> = {
+	dark: 'moon',
+	shade: 'cloud-moon',
+	light: 'sun',
+	dawn: 'sunrise',
+};
 
 /** The themes in the order the picker offers them: name, glyph, the kit scheme it sits on, one line on its character. */
 export const THEMES: ReadonlyArray<
@@ -78,14 +87,6 @@ export function setTheme(theme: Theme): void {
 	}
 	apply(theme);
 	for (const listener of listeners) listener(theme);
-}
-
-/** Moves to the next theme in picker order (the palette's "Next theme"); returns it. */
-export function cycleTheme(): Theme {
-	const at = THEMES.findIndex((entry) => entry.id === currentTheme());
-	const next = THEMES[(at + 1) % THEMES.length]?.id ?? 'dark';
-	setTheme(next);
-	return next;
 }
 
 /** Subscribes to theme changes; returns the unsubscribe (screens call it on leave). */

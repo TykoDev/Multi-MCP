@@ -148,3 +148,9 @@ export function peekSession(ctx: ToolContext, sessionId: string | undefined): Se
 	ctx.registry.touch(record.id);
 	return record;
 }
+
+/** Decoded byte count of a base64 string, without decoding it. */
+export function base64ByteLength(data: string): number {
+	const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
+	return Math.floor(data.length / 4) * 3 - padding;
+}

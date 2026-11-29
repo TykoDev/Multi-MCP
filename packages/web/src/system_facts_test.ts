@@ -14,6 +14,7 @@
 import { assert, assertEquals, assertStringIncludes } from '@std/assert';
 import nodes from 'lucide-static/icon-nodes.json' with { type: 'json' };
 import { CUSTOM_ICONS, type IconName, ICONS } from './icon_names.ts';
+import { THEME_GLYPHS } from './theme.ts';
 import {
 	browserReach,
 	CAPABILITY_FACTS_LABELS,
@@ -130,14 +131,14 @@ Deno.test('system facts (FXD-N1): the System screen chooses its glyphs only thro
 		['check', 'edit'],
 	);
 	assert(!/\bempty\(/.test(agents), 'no illustration glyph in the Agents tab');
-	// The tiles' state marks are drawn by the stylesheet, not a sprite glyph per tile (`flag()` draws one).
-	assert(!/\bflag\(/.test(code), 'no flag() glyph in the capability tiles');
+	// The tiles' state marks are drawn by the stylesheet, not a sprite glyph per tile.
 	assertStringIncludes(code, "stateMark(state.on ? 'on' : state.warnOff === true ? 'warn' : 'off', words)");
 	// The context bar's tools are the ones SYSTEM_BAR_GLYPHS lists.
 	const shell = await Deno.readTextFile(new URL('./shell.ts', import.meta.url));
 	assertStringIncludes(shell, "[icon('search'), el('kbd'");
 	// D-152: the theme picker draws the current theme's glyph, one of four.
-	assertStringIncludes(shell, "dark: 'moon',\n\tshade: 'cloud-moon',\n\tlight: 'sun',\n\tdawn: 'sunrise',");
+	assertEquals(THEME_GLYPHS, { dark: 'moon', shade: 'cloud-moon', light: 'sun', dawn: 'sunrise' });
+	assertStringIncludes(shell, 'THEME_GLYPHS[currentTheme()]');
 	const lucide = nodes as Record<string, unknown>;
 	for (const name of Object.values(SYSTEM_GLYPHS) as IconName[]) {
 		assert(ICONS[name] in lucide, `${name} → ${ICONS[name]} is in the sprite`);

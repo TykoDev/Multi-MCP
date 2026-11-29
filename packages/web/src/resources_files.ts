@@ -34,6 +34,7 @@ import {
 	tool,
 } from './resources_drawer.ts';
 import { type Group, type GroupContext, setBranchCount, treeBranch, viewerHead } from './resources_view.ts';
+import { parentOf } from './workspace_tree.ts';
 import {
 	busy,
 	button,
@@ -69,12 +70,6 @@ export function kindOf(entry: ShareEntry): FileKind {
 /** The selection key of a folder: the share root is the group itself. */
 export function keyOf(path: string): string {
 	return path === '' ? 'group:files' : `folder:${path}`;
-}
-
-/** The folder a path is in; the root's parent is the root. */
-export function parentOf(path: string): string {
-	const slash = path.lastIndexOf('/');
-	return slash === -1 ? '' : path.slice(0, slash);
 }
 
 /** The crumbs of a path: the share root first, named "Files", then one per segment with the path up to it. */

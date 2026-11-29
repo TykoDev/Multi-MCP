@@ -98,14 +98,6 @@ export function isSignedIn(): boolean {
 	return signedIn;
 }
 
-/**
- * True when the page is signed in through a sign-in session — which, since the cookie (B4), is every sign-in this
- * page can hold: a password and an API key both open one.
- */
-export function hasSession(): boolean {
-	return signedIn;
-}
-
 /** Forgets the sign-in on this page. The cookie itself is the server's to clear (`POST /api/v1/auth/logout`). */
 export function clearSession(): void {
 	signedIn = false;
@@ -316,6 +308,25 @@ export async function streamEvents(
 }
 
 /**
+ * The file name a `Content-Disposition` header gives: the RFC 5987 `filename*=UTF-8''…` form first (the real name,
+ * percent-encoded), else the plain `filename="…"` verbatim — that one is the server's ASCII stand-in and is never
+ * percent-decoded, so a `%` in it stays a `%`. `null` when the header names none.
+ */
+export function dispositionName(header: string): string | null {
+	const encoded = /filename\*\s*=\s*UTF-8''([^;\s]+)/i.exec(header)?.[1];
+	if (encoded !== undefined) {
+		try {
+			return decodeURIComponent(encoded);
+		} catch {
+			// A malformed encoding: fall back to the plain name.
+		}
+	}
+	const plain = /filename\s*=\s*"([^"]*)"|filename\s*=\s*([^;\s]+)/i.exec(header);
+	const name = plain?.[1] ?? plain?.[2];
+	return name === undefined || name === '' ? null : name;
+}
+
+/**
  * Fetches an authenticated download and hands it to the browser as a file.
  *
  * The bytes go through a short-lived object URL rather than a link to the API, so a failure (a refused session, a
@@ -323,12 +334,11 @@ export async function streamEvents(
  */
 export async function downloadFile(path: string, fallbackName: string): Promise<void> {
 	const response = await send(path);
-	const disposition = response.headers.get('content-disposition') ?? '';
-	const named = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1];
+	const named = dispositionName(response.headers.get('content-disposition') ?? '');
 	const url = URL.createObjectURL(await response.blob());
 	const link = document.createElement('a');
 	link.href = url;
-	link.download = named === undefined ? fallbackName : decodeURIComponent(named);
+	link.download = named ?? fallbackName;
 	document.body.append(link);
 	link.click();
 	link.remove();
@@ -372,10 +382,11 @@ export interface AgentTaskMetadata {
 	kind: 'text' | 'tool' | 'delegation';
 	provider?: string;
 	model?: string;
-	backend?: 'model' | 'acp';
+	/** Always `model` from this gateway; a task stored by an older one may carry another value. */
+	backend?: string;
 	steps?: number;
 	usage?: { input: number; output: number };
-	/** D-156: the built-in profile that ran a text task (`sloplord`); absent for the plain built-in agent and ACP. */
+	/** D-156: the built-in profile that ran a text task (`sloplord`); absent for the plain built-in agent. */
 	agent?: string;
 }
 
@@ -440,8 +451,6 @@ export interface ProviderInfo {
 export interface ProvidersResponse {
 	/** The caller's own `model:invoke`. */
 	invocable: boolean;
-	/** An ACP bridge is configured and takes text tasks. This gateway ships none, so it never reports it. */
-	acp?: boolean;
 	default: string | null;
 	/** D-158: the built-in agent's own default model, when an administrator chose one still in force. */
 	agent_default?: { provider: string; model: string };
@@ -519,7 +528,7 @@ export interface ManagedAgent {
 	id: string;
 	name: string;
 	description: string;
-	kind: 'builtin' | 'profile' | 'acp' | 'peer';
+	kind: 'builtin' | 'profile' | 'peer';
 	available: boolean;
 	reason?: string;
 	applies: Record<keyof AgentSetting, boolean>;
@@ -728,7 +737,6 @@ export interface MeResponse {
 	csrf?: string;
 }
 
-/** One entry of the file share listing (D-075). */
 /**
  * D-155: `GET /api/v1/overview` — counts and byte totals of what this credential can read. A section is absent when
  * the credential holds no scope that reads it (never a zero in its place); `scope` says whether an owner-scoped count
@@ -752,6 +760,7 @@ export interface Overview {
 	disk?: { bytes: number; truncated: boolean };
 }
 
+/** One entry of the file share listing (D-075). */
 export interface ShareEntry {
 	name: string;
 	path: string;
@@ -808,7 +817,6 @@ export const api = {
 			body: JSON.stringify({ ...credentials, session: 'cookie' }),
 		}),
 	me: () => request<MeResponse>('/api/v1/auth/me'),
-	logout: () => request<void>('/api/v1/auth/logout', { method: 'POST' }),
 	changePassword: (current: string, next: string) =>
 		request<void>('/api/v1/auth/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
 	listUsers: () => request<UsersResponse>('/api/v1/users'),

@@ -38,7 +38,7 @@ Deno.test('task_kinds: every kind has a glyph the sprite draws', () => {
 Deno.test('task_kinds: the backend chip names provider · model, the coding agent, or nothing', () => {
 	assertEquals(backendChip({ backend: 'model', provider: 'openai-main', model: 'gpt-4.1' }), 'openai-main · gpt-4.1');
 	assertEquals(backendChip({ backend: 'model', provider: 'openai-main' }), 'openai-main');
-	assertEquals(backendChip({ backend: 'acp' }), 'Coding agent');
+	assertEquals(backendChip({ backend: 'model' }), null, 'no provider, no chip');
 	assertEquals(backendChip({ kind: 'tool' } as { backend?: unknown }), null);
 	assertEquals(backendChip(undefined), null);
 	assertEquals(backendChip(null), null);

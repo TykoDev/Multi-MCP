@@ -24,7 +24,7 @@ import { labelOf, observationPayload, observationStructured, observe } from '../
 import { frameContext, frameDocumentHtml, liveFrameIdentity } from '../page_eval.ts';
 import type { SessionRecord } from '../registry.ts';
 import { image, json, projected, say, type ToolContext, type ToolResult } from '../types.ts';
-import { dispatch, heldToken, nodeAt, target, untilAborted } from './shared.ts';
+import { base64ByteLength, dispatch, heldToken, nodeAt, target, untilAborted } from './shared.ts';
 
 // --- the hit test in the browser ----------------------------------------------------------------
 
@@ -471,16 +471,10 @@ export async function browserScreenshot(
 		{
 			session_id: record.id,
 			media_type: 'image/png',
-			bytes: byteLengthOfBase64(base64),
+			bytes: base64ByteLength(base64),
 			full_page: args.full_page ?? false,
 		},
 		base64,
 		'image/png',
 	);
-}
-
-/** Decoded byte count of a base64 string, without decoding it. */
-function byteLengthOfBase64(data: string): number {
-	const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
-	return Math.floor(data.length / 4) * 3 - padding;
 }

@@ -1,10 +1,10 @@
 /** Authentication: one gate, a chain of verifiers. */
 import { OAuthError, OAuthErrorCode } from '@modelcontextprotocol/server';
 import type { AuthInfo, OAuthTokenVerifier } from '@modelcontextprotocol/server';
-import { encodeHex } from '@std/encoding/hex';
+import { encodeBase64Url } from '@std/encoding/base64url';
 import { timingSafeEqual } from '@std/crypto/timing-safe-equal';
 import { type ApiKeyRecord, type Config, DEFAULT_SCOPES, type Scope } from './config.ts';
-import { LOGIN_TOKEN_PREFIX, LoginStore, type StoredLogin } from './logins.ts';
+import { LOGIN_TOKEN_PREFIX, LoginStore, sha256Hex, type StoredLogin } from './logins.ts';
 import { type AccountKeyHit, UserStore } from './users.ts';
 
 /** How long an API-key principal's `AuthInfo` claims to be valid. */
@@ -27,7 +27,8 @@ export interface Principal {
 	 * An opaque fingerprint of the exact credential this principal was verified from — `api-key:<record sha256>`,
 	 * `user-key:<sha256>` (an account's own key) or `session:<id>` — so work that outlives the request (a queued task,
 	 * a long-lived stream) is re-bound to that credential rather than to whichever credential later authenticates as
-	 * the same owner.
+	 * the same owner. A password check ({@linkcode VerifierChain.verifyAdmin}) yields a fourth, `user:<username>`, which
+	 * only becomes the backing of the sign-in session it mints and never authorizes a call itself.
 	 */
 	readonly credential?: string;
 }
@@ -72,11 +73,6 @@ export function keyPrefix(token: string): string {
 	return token.length <= 8 ? '<short>' : `${token.slice(0, 8)}…`;
 }
 
-async function sha256Hex(value: string): Promise<string> {
-	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-	return encodeHex(new Uint8Array(digest));
-}
-
 /** Generates a new API key. Returns the raw key (shown once) and its record. */
 export async function generateApiKey(id: string, scopes?: readonly Scope[]): Promise<{
 	key: string;
@@ -84,8 +80,7 @@ export async function generateApiKey(id: string, scopes?: readonly Scope[]): Pro
 }> {
 	const bytes = new Uint8Array(32);
 	crypto.getRandomValues(bytes);
-	const body = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-	const key = `${API_KEY_PREFIX}${body}`;
+	const key = `${API_KEY_PREFIX}${encodeBase64Url(bytes)}`;
 	const record: ApiKeyRecord = {
 		id,
 		sha256: await sha256Hex(key),

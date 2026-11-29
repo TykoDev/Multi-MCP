@@ -33,8 +33,8 @@ CSRF → per-credential origins → rate limit → route scope check → handler
 | `GET /api/v1/system/usage`                   | `admin`                   | Each visible session's browser memory (Chromium's own dump, cached 15 s) and idle time, the gateway heap against its limit, the limit from `TTK_MEMORY_LIMIT`. |
 | `GET`, `PUT /api/v1/system/model-providers`  | `admin`                   | Read or replace the model providers in `ttk.db`: `{ seed, store, default, providers }`. Keys are write-only: `{ mode: "keep" \| "set" \| "none" }`.            |
 | `POST /api/v1/system/model-providers/models` | `admin`                   | List the models a saved provider's host serves.                                                                                                                |
-| `GET`, `PUT /api/v1/system/agents`           | `admin`                   | Per-agent settings (built-in agent, SlopLord): default model, A2A, A2UI and memory switches; `PUT` needs `TTK_DATA_DIR`. API only.                             |
-| `GET`, `PUT /api/v1/system/memory`           | `admin`                   | The default embedder for new memory collections, and totals per embedder. API only; `409` without `TTK_DATA_DIR`.                                              |
+| `GET`, `PUT /api/v1/system/agents`           | `admin`                   | Per-agent settings (built-in agent, SlopLord): default model, A2A, A2UI and memory switches; `PUT` needs `TTK_DATA_DIR`. System › Agents.                      |
+| `GET`, `PUT /api/v1/system/memory`           | `admin`                   | The default embedder for new memory collections, and totals per embedder; `409` without `TTK_DATA_DIR`. System › Agents › Agent memory.                        |
 
 ### Sign-in
 
@@ -50,18 +50,18 @@ wrong current password counts the same way. A successful sign-in is charged to t
 
 ### Browser sessions and live view
 
-| Route                                                 | Scope                          | Purpose                                                                                                             |
-| ----------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `GET`, `POST /api/v1/sessions`                        | `admin`                        | List sessions; create one (`{ label?, profile? }`; `{ session_id: "default" }` opens the default one).              |
-| `DELETE /api/v1/sessions/{id}`                        | `admin`                        | Close a session.                                                                                                    |
-| `GET /api/v1/sessions/{id}/events`                    | `mcp:invoke`                   | Server-sent event stream; `kinds=a,b` filters, `since=<cursor>` resumes ([kinds](mcp.md#events)).                   |
-| `GET /api/v1/sessions/{id}/files/{fileId}`            | `mcp:invoke`                   | Download a session file; supports `Range`.                                                                          |
-| `GET /api/v1/links/file?t=<token>`                    | signed link                    | Download through a `browser_file_link` URL, no bearer.                                                              |
-| `GET /api/v1/recordings/{name}`                       | `view:watch`                   | A WebM recording (needs `TTK_DATA_DIR` and ffmpeg).                                                                 |
-| `POST /api/v1/live/ticket`                            | `view:watch` or `view:control` | Mint a single-use live-view ticket (`{ session_id?, mode?, ttl_seconds?, origin? }`).                               |
-| `GET /live/{id}/ws?ticket=lvt_…`                      | the ticket                     | The live-view WebSocket ([protocol](mcp.md#live-view-socket)).                                                      |
-| `GET /live/terminal/{id}/ws`, `/live/surface/{id}/ws` | the ticket                     | MCP Apps embed sockets, while `TTK_MCP_APPS` is on ([MCP Apps](mcp.md#mcp-apps)).                                   |
-| `GET`, `PUT /api/v1/live/origins`                     | `admin`                        | Narrow the browser origins accepted for your own credential (≤64; can only narrow; needs `TTK_DATA_DIR`). API only. |
+| Route                                                 | Scope                          | Purpose                                                                                                                 |
+| ----------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `GET`, `POST /api/v1/sessions`                        | `admin`                        | List sessions; create one (`{ label?, profile? }`; `{ session_id: "default" }` opens the default one).                  |
+| `DELETE /api/v1/sessions/{id}`                        | `admin`                        | Close a session.                                                                                                        |
+| `GET /api/v1/sessions/{id}/events`                    | `mcp:invoke`                   | Server-sent event stream; `kinds=a,b` filters, `since=<cursor>` resumes ([kinds](mcp.md#events)).                       |
+| `GET /api/v1/sessions/{id}/files/{fileId}`            | `mcp:invoke`                   | Download a session file; supports `Range`.                                                                              |
+| `GET /api/v1/links/file?t=<token>`                    | signed link                    | Download through a `browser_file_link` URL, no bearer.                                                                  |
+| `GET /api/v1/recordings/{name}`                       | `view:watch`                   | A WebM recording (needs `TTK_DATA_DIR` and ffmpeg).                                                                     |
+| `POST /api/v1/live/ticket`                            | `view:watch` or `view:control` | Mint a single-use live-view ticket (`{ session_id?, mode?, ttl_seconds?, origin? }`).                                   |
+| `GET /live/{id}/ws?ticket=lvt_…`                      | the ticket                     | The live-view WebSocket ([protocol](mcp.md#live-view-socket)).                                                          |
+| `GET /live/terminal/{id}/ws`, `/live/surface/{id}/ws` | the ticket                     | MCP Apps embed sockets, while `TTK_MCP_APPS` is on ([MCP Apps](mcp.md#mcp-apps)).                                       |
+| `GET`, `PUT /api/v1/live/origins`                     | `admin`                        | Narrow the browser origins accepted for your own credential (≤64; can only narrow; needs `TTK_DATA_DIR`). System › MCP. |
 
 In `owner` mode these routes see only the caller's sessions; `admin` sees all.
 
@@ -113,20 +113,27 @@ Need `sandbox:execute` and a configured sandbox (else `404`). Workspaces and fil
 
 ### Agents and A2A
 
-| Route                                                    | Scope          | Purpose                                                                                                                                                              |
-| -------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /.well-known/agent-card.json`                       | public         | The A2A 1.0 agent card ("Multi-MCP agent").                                                                                                                          |
-| `POST /a2a`                                              | `agent:invoke` | A2A JSON-RPC (`A2A-Version: 1.0` header).                                                                                                                            |
-| `/a2a/v1/*`                                              | `agent:invoke` | A2A HTTP+JSON binding (below).                                                                                                                                       |
-| `GET /a2a/agents/sloplord/.well-known/agent-card.json`   | public         | SlopLord's card.                                                                                                                                                     |
-| `POST /a2a/agents/sloplord`, `/a2a/agents/sloplord/v1/*` | `agent:invoke` | SlopLord over JSON-RPC and HTTP+JSON.                                                                                                                                |
-| `GET`, `POST /api/v1/agent/tasks`                        | `agent:invoke` | List your tasks (`?workspace_id=<uuid>`: those that name a workspace); start a text task `{ message, provider?, model?, agent? }` (a provider needs `model:invoke`). |
-| `GET /api/v1/agent/tasks/{id}`                           | `agent:invoke` | A task, and `permission` while it waits for your approval.                                                                                                           |
-| `GET /api/v1/agent/tasks/{id}/events`                    | `agent:invoke` | SSE: the task, then its status and artifact updates.                                                                                                                 |
-| `GET /api/v1/agent/tasks/{id}/log`                       | `agent:invoke` | The run log: provider requests, tool calls and results, approvals, state changes (bounded, kept with the task).                                                      |
-| `POST /api/v1/agent/tasks/{id}/permission`               | `agent:invoke` | Answer the approval it waits on: `{ permissionId, optionId: "allow" }` approves; no `optionId` denies.                                                               |
-| `POST /api/v1/agent/tasks/{id}/cancel`                   | `agent:invoke` | Cancel a task.                                                                                                                                                       |
-| `GET /api/v1/agent/providers`                            | `agent:invoke` | Providers, models and built-in agents you can target (no keys or URLs; the host only with `model:invoke`).                                                           |
+| Route                                                    | Scope          | Purpose                                                                                                                                                                                                         |
+| -------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/agent-card.json`                       | public         | The A2A 1.0 agent card ("Multi-MCP agent").                                                                                                                                                                     |
+| `POST /a2a`                                              | `agent:invoke` | A2A JSON-RPC (`A2A-Version: 1.0` header).                                                                                                                                                                       |
+| `/a2a/v1/*`                                              | `agent:invoke` | A2A HTTP+JSON binding (below).                                                                                                                                                                                  |
+| `GET /a2a/agents/sloplord/.well-known/agent-card.json`   | public         | SlopLord's card.                                                                                                                                                                                                |
+| `POST /a2a/agents/sloplord`, `/a2a/agents/sloplord/v1/*` | `agent:invoke` | SlopLord over JSON-RPC and HTTP+JSON.                                                                                                                                                                           |
+| `GET`, `POST /api/v1/agent/tasks`                        | `agent:invoke` | List your tasks, newest first (`?workspace_id=<uuid>`: only those that name that workspace; `400` if not a UUID); start a text task `{ message, provider?, model?, agent? }` (a provider needs `model:invoke`). |
+| `GET /api/v1/agent/tasks/{id}`                           | `agent:invoke` | A task, and `permission` while it waits for your approval.                                                                                                                                                      |
+| `GET /api/v1/agent/tasks/{id}/events`                    | `agent:invoke` | SSE: the task, then its status and artifact updates.                                                                                                                                                            |
+| `GET /api/v1/agent/tasks/{id}/log`                       | `agent:invoke` | The run log `{ created_at, finished_at?, entries, truncated }` (below).                                                                                                                                         |
+| `POST /api/v1/agent/tasks/{id}/permission`               | `agent:invoke` | Answer the approval it waits on: `{ permissionId, optionId: "allow" }` approves; no `optionId` denies.                                                                                                          |
+| `POST /api/v1/agent/tasks/{id}/cancel`                   | `agent:invoke` | Cancel a task.                                                                                                                                                                                                  |
+| `GET /api/v1/agent/providers`                            | `agent:invoke` | Providers, models and built-in agents you can target (no keys or URLs; the host only with `model:invoke`).                                                                                                      |
+
+**Run log.** Each entry is `{ at, kind, … }`, oldest first, with `kind` one of `received`, `state`, `model_request`,
+`tool_call`, `tool_result`, `approval`, `peer_request`, `artifact` and, last when the log was cut, `truncated`. A
+provider request carries its timing and usage, a tool call its name and redacted arguments, an approval its question and
+then the decision (`approved`, `denied`, `timed out`, `cancelled`). At most 300 entries or 128 KiB per task, each
+argument or result clipped at 4 KiB; never a message sent to a provider, a key or a credential. The log is kept with the
+task (in `agents/tasks.json`) for its retention, and the Agents › Tasks screen shows it.
 
 A2A HTTP+JSON binding (the same under `/a2a/agents/sloplord/v1`, without `extendedAgentCard`):
 
@@ -229,9 +236,9 @@ Without `TTK_DATA_DIR` everything is in memory, and writes that need storage ans
 <TTK_DATA_DIR>/                    (/data in the image; the ttk-data volume in Compose)
 ├── ttk.db (+ -wal, -shm)          SQLite: model providers, sealed secrets, settings, agent memory   (0600)
 ├── users.json                     accounts: PBKDF2 password hashes, account-key hashes
-├── logins.json                    sign-in sessions (token hashes)
+├── logins.json                    sign-in sessions (token hashes): sign-ins survive restarts
 ├── origins.json                   per-credential origin lists (narrowing only)
-├── agents/tasks.json              agent tasks and push webhooks                           (0600)
+├── agents/tasks.json              agent tasks, their run logs and push webhooks           (0600)
 ├── agents/surfaces.json           A2UI surfaces                                           (0600)
 ├── mcp/sessions.json              stateful MCP sessions and their initialize parameters   (0600)
 ├── profiles/<name>/               named Chromium profiles (cookies survive restarts)
@@ -284,8 +291,9 @@ re-derived on every request. `origins.json` holds up to 64 origins per credentia
 without `TTK_DATA_DIR`), `TTK_SANDBOX_TOKEN_FILE`, `TTK_AGENT_PEERS_FILE`, `TTK_SIGNED_LINK_KEY_FILE`, and the
 secret-provider files (`TTK_VAULT_TOKEN_FILE`, `TTK_OP_CONNECT_TOKEN_FILE`, `TTK_SECRET_PROVIDER_CA_FILE`).
 
-**In memory only:** browser sessions; per session, the event ring (512 records), the network log (500 requests) and the
-audit ledger (200 entries); live-view tickets, rate-limit counters and A2UI button actions. All start empty.
+**In memory only:** browser sessions (a restart or redeploy closes every one; profiles and saved storage states are what
+persists); per session, the event ring (512 records), the network log (500 requests) and the audit ledger (200 entries);
+live-view tickets, rate-limit counters and A2UI button actions. All start empty.
 
 **Sandbox storage:** the sandbox service's own volume (`ttk-code` at `/work`) holds one git checkout per workspace, a
 private home (package caches) and `/tmp` per workspace, and an owner record with the SHA-256 of the owner. Workspaces
@@ -293,14 +301,15 @@ survive restarts; shells do not.
 
 ## Docker
 
-| File                                  | Builds or runs                                                                |
-| ------------------------------------- | ----------------------------------------------------------------------------- |
-| `Dockerfile`                          | `tykotech-mcp:0.2.0`: Deno, the source, Chromium, ffmpeg.                     |
-| `docker/Dockerfile.sandbox`           | `tykotech-sandbox:0.2.0`: the coding-sandbox service.                         |
-| `docker/Dockerfile.sandbox-workspace` | `tykotech-sandbox-workspace:0.2.0`: per-workspace container (Docker backend). |
-| `docker/ttk`                          | The image's maintenance command.                                              |
-| `docker-compose.yml`                  | The full stack: gateway and coding sandbox (the start scripts run it).        |
-| `docker-compose.sandbox-docker.yml`   | Optional overlay: one Docker container per workspace (mounts the socket).     |
+| File                                  | Builds or runs                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------- |
+| `Dockerfile`                          | `tykotech-mcp:0.2.0`: Deno, the source, Chromium, ffmpeg.                       |
+| `docker/Dockerfile.sandbox`           | `tykotech-sandbox:0.2.0`: the coding-sandbox service.                           |
+| `docker/Dockerfile.sandbox-workspace` | `tykotech-sandbox-workspace:0.2.0`: per-workspace container (Docker backend).   |
+| `docker/ttk`                          | The image's maintenance command.                                                |
+| `docker-compose.yml`                  | The full stack: gateway and coding sandbox (the start scripts run it).          |
+| `docker-compose.sandbox-docker.yml`   | Optional overlay: one Docker container per workspace (mounts the socket).       |
+| `docker-compose.override.yml`         | Yours, optional and git-ignored: this host's own settings ([below](#overlays)). |
 
 ```mermaid
 flowchart LR
@@ -388,8 +397,7 @@ Every secret file comes from `setup` ([secrets/README.md](../../secrets/README.m
 
 The gateway does not wait for the sandbox (no `depends_on`). A sandbox that is down, slow or cannot start costs only its
 tools: the gateway probes it every 30 s and offers them while it answers. Both services read one bearer,
-`secrets/ttk_sandbox_token`, at `/run/secrets/ttk_sandbox_token`. Rotate it with
-`deno task setup --only sandbox-token --force && docker compose up -d --force-recreate tykotech-mcp sandbox`.
+`secrets/ttk_sandbox_token` ([rotating it](../../secrets/README.md#sandbox-token)).
 
 ### Overlays
 
@@ -403,6 +411,24 @@ docker compose -f docker-compose.yml -f docker-compose.sandbox-docker.yml up -d 
 
 Or set `COMPOSE_FILE=docker-compose.yml:docker-compose.sandbox-docker.yml` (`;` on Windows) in `.env`, and every
 `docker compose` command, the start scripts' included, uses both.
+
+**Your own override.** A `docker-compose.override.yml` beside `docker-compose.yml` is git-ignored, and Compose merges it
+on its own into every command that names no `-f`, the start scripts included (with `COMPOSE_FILE` set, list it there
+too). It holds what is specific to one host: gateway settings `.env` does not pass (`environment:`), an extra file
+secret (a [providers file](../guide.md#model-providers), [A2A peers](../../secrets/README.md#a2a-peers)), a
+[narrower `command:`](../guide.md#scope-back-egress), or fixed subnets for a host whose Docker address pool overlaps the
+LAN, so that LAN hosts such as a model provider stay reachable:
+
+```yaml
+networks:
+  default:
+    ipam: { config: [{ subnet: 10.231.16.0/24 }] }
+  sandbox-egress:
+    ipam: { config: [{ subnet: 10.231.17.0/24 }] }
+```
+
+`sandbox-private` stays internal and needs no subnet. A network change applies after
+`docker compose down && docker compose up -d`.
 
 ### Maintenance
 

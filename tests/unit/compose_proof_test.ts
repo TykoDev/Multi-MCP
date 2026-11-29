@@ -20,7 +20,6 @@ Deno.test('compose proof: the deployed tags are the release version and every ta
 	const tags = await deployedTags();
 	const { version } = JSON.parse(await Deno.readTextFile('deno.json'));
 	assert(tags.has(version), `deno.json version ${version}`);
-	assert(tags.has('0.2.0'));
 	// Only image references: `tykotech-mcp:8787` in a URL is a port, not a tag.
 	assert(!tags.has('8787'), [...tags].join());
 });

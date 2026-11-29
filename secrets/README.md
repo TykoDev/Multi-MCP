@@ -55,10 +55,12 @@ it says to run `setup`. The administrator record needs no default: `ttk_admin_us
 | A different administrator name          | `deno task setup --only admin --admin alice` (`--force` to replace)      |
 | Narrower scopes on the first key        | `deno task setup --only api-key --force --scopes mcp:invoke,view:watch`  |
 | Another API key                         | `deno task doctor --new-key <id> --scopes <list> --save`                 |
-| A new administrator password            | `deno task doctor --new-admin admin --force`, then restart the gateway   |
+| A new administrator password            | [Administrator account](#administrator-account)                          |
 
-After a change, `docker compose up -d` recreates the services whose files changed (`docker compose restart <service>`
-when a file was edited in place). A key added with `--save` needs neither: the gateway re-reads its key file on change.
+`setup` replaces a file by writing a new one, which a running container does not see:
+`docker compose up -d --force-recreate <service>` hands it over (`docker compose restart <service>` when you edited a
+file in place). A key added with `--save` needs neither: it edits the key file in place, and the gateway re-reads it on
+change.
 
 ### The sandbox's AppArmor profile
 
@@ -105,8 +107,8 @@ link-signing key.
 
 `setup` mints one key, id `client`, holding the stack's scopes: `mcp:invoke`, `view:watch`, `view:control`,
 `files:read`, `files:write`, `sandbox:execute`, `agent:invoke`, `model:invoke`, `a2ui:publish`. That reaches the
-browser, live view, file share, memory, coding sandbox, agents and A2UI. `task`, `evaluate`, `admin`, `metrics:read` and
-`network:read` are never granted unasked.
+browser, live view, file share, memory, coding sandbox, agents and A2UI. It never holds `task`, `evaluate`, `admin`,
+`metrics:read` or `network:read`; only the [administrator account](#administrator-account) does.
 
 Give every other client its own key with the scopes it needs:
 
@@ -126,15 +128,19 @@ to revoke its key. Scope list: [Guide › Scopes](../docs/guide.md#scopes).
 
 ## Administrator account
 
-`setup` writes `{ username, salt, hash, iterations, scopes }` for `admin` (every scope) and prints the password once.
-With `TTK_DATA_DIR` it seeds `users.json` on first start. Manage accounts in the web app's **Users** screen afterwards.
+`setup` writes `{ username, salt, hash, iterations, scopes }` for `admin`, holding every scope, and prints the password
+once. With `TTK_DATA_DIR` it seeds `users.json` on first start. Manage accounts in the web app's **Users** screen
+afterwards.
 
-**Lost the admin password?** Regenerate the record while the gateway is down — `deno task setup --only admin --force`,
-or `deno task doctor --new-admin admin [--password <p>] [--scopes <list>] --force` (a password you give with
-`--password` is not printed back) — then start the stack. At start-up the gateway sees the record changed and replaces
-that account's credentials once: the new password signs in, the account is enabled again, the record's scopes apply and
-the account's open sign-ins end (its API keys stay). An unchanged record never overrides a password or scopes changed in
-the web app since; `users.json` keeps only a fingerprint of the last record applied.
+**Lost the admin password?** Regenerate the record while the stack is down (`docker compose down`) —
+`deno task setup --only admin --force`, or
+`deno task doctor --new-admin admin [--password <p>] [--scopes <list>] --force` (`admin` is always among the scopes; a
+password you give with `--password` is not printed back), then start the stack. Without Deno, delete
+`ttk_admin_user.json` while the stack is down and run the start script: it writes a new record, prints its password once
+and starts the stack. At start-up the gateway sees the record changed and replaces that account's credentials once: the
+new password signs in, the account is enabled again, the record's scopes apply and the account's open sign-ins end (its
+API keys stay). An unchanged record never overrides a password or scopes changed in the web app since; `users.json`
+keeps only a fingerprint of the last record applied.
 
 `setup` and `doctor` write a generated password or key straight to the terminal's stream, not through the process log,
 so a log collector of the console never holds one. Redirecting the output still captures it: keep such a file as you
@@ -183,30 +189,14 @@ enters a cage. Public clones from GitHub, GitLab, Bitbucket and Codeberg need no
 ## Model providers file
 
 Optional: add providers in the web app (**System › Agents**) instead. To seed them from a file, write
-`ttk_model_providers.json` and mount it into the gateway with a `docker-compose.override.yml` of your own
-([snippet](../docs/guide.md#model-providers)).
-
-```json
-{
-	"version": 1,
-	"providers": [
-		{
-			"id": "openai",
-			"kind": "openai",
-			"base_url": "https://api.openai.com/v1",
-			"models": ["gpt-4.1"],
-			"api_key": "sk-…"
-		}
-	]
-}
-```
+`ttk_model_providers.json` and mount it into the gateway with a `docker-compose.override.yml` of your own (the override,
+an example file and every field: [Guide › Model providers](../docs/guide.md#model-providers)).
 
 - `kind`: `openai` (any OpenAI-compatible endpoint) or `anthropic`. Key: `api_key` or `api_key_file` (absolute path),
   not both. At most 128 KiB, 16 providers.
 - Seeded into `ttk.db` once, each key sealed to its host (needs `ttk_db_key`). A differing file is then logged at
   startup and not applied. Re-seed: `ttk seed --force --only providers`.
 - The web app's configuration composer drafts this file with `REPLACE_WITH_KEY`; startup refuses that placeholder.
-- All fields: [Guide › Model providers](../docs/guide.md#model-providers).
 
 ## Sandbox token
 
@@ -222,7 +212,8 @@ deno task setup --only sandbox-token --force
 docker compose up -d --force-recreate tykotech-mcp sandbox
 ```
 
-Without Deno, delete `secrets/ttk_sandbox_token` and run the start script again: it writes any missing file.
+Without Deno, stop the stack (`docker compose down`), delete `secrets/ttk_sandbox_token` and run the start script again:
+it writes any missing file.
 
 ## File format
 

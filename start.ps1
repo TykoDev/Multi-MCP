@@ -125,7 +125,9 @@ for ($i = 0; $i -lt 90 -and -not $ready; $i++) {
 	try {
 		$response = Invoke-WebRequest -Uri "http://$address/healthz" -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop
 		$ready = $response.StatusCode -eq 200
-	} catch { Write-Host -NoNewline '.'; Start-Sleep -Seconds 2 }
+	} catch { $ready = $false }
+	# Every miss waits, an answer that is not 200 as much as no answer, so the 90 tries span the 3 minutes promised.
+	if (-not $ready) { Write-Host -NoNewline '.'; Start-Sleep -Seconds 2 }
 }
 Write-Host ''
 if (-not $ready) { Stop-WithError "The web app did not answer within 3 minutes. See 'docker compose ps' and 'docker compose logs tykotech-mcp'." }

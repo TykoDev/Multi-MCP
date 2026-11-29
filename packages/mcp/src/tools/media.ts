@@ -13,7 +13,7 @@ import { frameContext, liveFrameIdentity } from '../page_eval.ts';
 import type { SessionRecord } from '../registry.ts';
 import { fileResourceUri, RESOURCE_SCHEME } from '../resources.ts';
 import { json, type ToolContext, type ToolResult } from '../types.ts';
-import { heldToken, nodeAt, peekSession, target, untilAborted } from './shared.ts';
+import { base64ByteLength, heldToken, nodeAt, peekSession, target, untilAborted } from './shared.ts';
 
 // --- shared -------------------------------------------------------------------
 
@@ -62,12 +62,6 @@ const PDF_PAPER = {
 
 /** One `IO.read` of a streamed print, in bytes. */
 export const PDF_READ_CHUNK_BYTES = 256 * 1024;
-
-/** Decoded byte count of a base64 string, without decoding it. */
-function base64Bytes(data: string): number {
-	const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
-	return Math.floor(data.length / 4) * 3 - padding;
-}
 
 /** The refusal for a print over {@linkcode PDF_MAX_BYTES} — never a truncation. */
 function pdfTooLarge(bytes: number | null): ToolError {
@@ -162,7 +156,7 @@ export async function browserPdf(
 		} else {
 			// A browser that answered inline despite the stream request: measured from the length, as before.
 			const data = printed.data ?? '';
-			if (base64Bytes(data) > PDF_MAX_BYTES) throw pdfTooLarge(base64Bytes(data));
+			if (base64ByteLength(data) > PDF_MAX_BYTES) throw pdfTooLarge(base64ByteLength(data));
 			pdf = decodeBase64(data);
 		}
 	} catch (cause) {

@@ -15,7 +15,7 @@
  *   (`system_facts.ts`).
  */
 import type { JsonSchema } from './mcp.ts';
-import { diagnosticsKey, FACT_NOT_REPORTED, featureState, shortWord } from './system_facts.ts';
+import { diagnosticsKey, featureState, shortWord } from './system_facts.ts';
 
 export type SettingKind = 'enum' | 'boolean' | 'integer' | 'list' | 'text' | 'path' | 'secret-file';
 
@@ -870,12 +870,6 @@ export function reportedSettings(): readonly Setting[] {
 /** The entries of one section, in catalogue order. */
 export function settingsIn(section: SettingSection): readonly Setting[] {
 	return SETTINGS.filter((setting) => setting.section === section);
-}
-
-/** The words a panel row shows for the running value. */
-export function runningText(setting: Setting, config: unknown, diag?: unknown): string {
-	const running = runningValue(setting, config, diag);
-	return running.kind === 'reading' ? running.reading.text : FACT_NOT_REPORTED;
 }
 
 /**

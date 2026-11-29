@@ -135,13 +135,14 @@ each file, its `--only` name and how to rotate it.
   an explicit variable wins.
 - **The first key.** `setup`'s `client` key holds the stack scopes (`STACK_SCOPES` in `packages/mcp/src/scopes.ts`):
   `mcp:invoke, view:watch, view:control, files:read, files:write, sandbox:execute, agent:invoke, model:invoke, a2ui:publish`.
-  The administrator account `setup` (and `doctor --new-admin`) writes names every scope (`ADMIN_SCOPES`), since an
-  administrator can grant any scope anyway. No key or account that omits `scopes` gets `task`, `evaluate`,
-  `metrics:read` or `network:read`: the defaults never include them.
+  The administrator account `setup` (and `doctor --new-admin`) writes names every scope (`ADMIN_SCOPES`;
+  `--new-admin --scopes` narrows it, `admin` always kept), since an administrator can grant any scope anyway. No key or
+  account that omits `scopes` gets `task`, `evaluate`, `metrics:read` or `network:read`: the defaults never include
+  them.
 - **Admin recovery.** A changed `TTK_ADMIN_USER` record replaces that account's credentials once at the next start and
-  ends its sign-ins; `users.json` keeps a SHA-256 fingerprint of the record applied, never a copy of its hash, so an
-  unchanged record never overrides the control plane. The record is an operator secret on the host, outside the data
-  volume, so whoever can rewrite it already holds the deployment.
+  ends its sign-ins ([procedure](../secrets/README.md#administrator-account)); `users.json` keeps a SHA-256 fingerprint
+  of the record applied, never a copy of its hash, so an unchanged record never overrides the control plane. The record
+  is an operator secret on the host, outside the data volume, so whoever can rewrite it already holds the deployment.
 - **External stores.** API keys and browser secrets can come from Vault or 1Password instead (`TTK_API_KEYS_REF`,
   `TTK_SECRETS_REF`), read once at start-up and never copied into `ttk.db`.
 
@@ -198,8 +199,8 @@ secret, and there is no rotation command. A backup of `/data` holds cookies, fil
 ## How it is checked
 
 - CI (`.github/workflows/ci.yml`, read-only token, actions pinned by commit): fmt, lint, types, `gate:tasks` and the
-  unit tier on Linux, Windows and macOS; the browser and stdio tiers; the coverage gate over the unit, agents and
-  browser tiers; the image verifier; `deno audit`. The sandbox and Compose tiers run by hand.
+  unit tier on Linux, Windows and macOS; the browser and stdio tiers; the coverage gate over the unit and browser tiers;
+  the image verifier; `deno audit`. The sandbox and Compose tiers run by hand.
 - `packages/cli/setup_test.ts`: every file a compose file mounts is written `0644` in a `0700` folder, kept and repaired
   on a second run, and replaced by unit; the scopes; the AppArmor unit; `.env` equals `.env.example`.
 - `tests/unit/images_test.ts`: digest-pinned bases, the image `CMD`s (no compose file restates the gateway's), the

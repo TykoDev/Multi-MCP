@@ -1,6 +1,7 @@
 /** The per-token origin overlay. It can only ever narrow, and the pipeline is why. Two matching rules, deliberately. */
 import * as z from 'zod';
 import { dirname, join } from '@std/path';
+import { replaceTextFile } from './atomic_file.ts';
 import { bareHostname } from './config.ts';
 
 /** Origins one token may declare. Beyond this the write is refused, never truncated. */
@@ -66,9 +67,6 @@ export function normalizeTokenOrigin(entry: string): { origin: string } | { reje
 	}
 	return { origin: parsed.origin };
 }
-
-/** The hostname a process-wide entry compares as. */
-export { bareHostname as originHostname };
 
 /** The intersection: per-token entries whose hostname the process-wide list already admits. */
 export function effectiveOrigins(processWide: readonly string[], token: readonly string[]): OriginList {
@@ -154,16 +152,7 @@ export class OriginOverlay {
 		const file: OverlayFile = { version: 1, tokens: Object.fromEntries(tokens) };
 		const directory = dirname(path);
 		await Deno.mkdir(directory, { recursive: true });
-		// The temporary name is unique per write, so two concurrent writes cannot each rename the other's half-written
-		// file into place.
-		const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-		await Deno.writeTextFile(temporary, `${JSON.stringify(file, null, '\t')}\n`);
-		try {
-			await Deno.rename(temporary, path);
-		} catch (cause) {
-			await Deno.remove(temporary).catch(() => {});
-			throw cause;
-		}
+		await replaceTextFile(path, `${JSON.stringify(file, null, '\t')}\n`);
 	}
 
 	#load(): void {

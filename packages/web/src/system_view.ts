@@ -1,11 +1,11 @@
 /**
- * The System screen (admin), as three page tabs in the context bar (D-149), each its own route:
+ * The System screen (admin), as four page tabs in the context bar (D-149), each its own route:
  *
  * - **Overview** (`#/system`): the metrics strip; the capabilities, grouped, each tile saying what it does and — while
  *   off — the setting that turns it on; the network facts; the process memory.
  * - **MCP** (`#/system/mcp`): what this credential is served and, grouped by reason, what it is not; the event
  *   stream; the rest of the capabilities document as a grid of facts; the live-view origins and the token's overlay.
- * - **Agents** (`#/system/agents`, D-152): the model providers, managed in place, and the A2A, ACP, peer and A2UI
+ * - **Agents** (`#/system/agents`, D-152): the model providers, managed in place, and the A2A, agent runtime, peer and A2UI
  *   configuration (`system_agents.ts`).
  * - **Configuration** (`#/system/config`): the settings catalogue's rows as one card per section, with a filter.
  *
@@ -551,7 +551,7 @@ function providerRows(config: DiagnosticsConfig): Array<FactRow & RowFacts> {
 			key: 'Built-in agent',
 			value: builtinText,
 			explain: builtin === false
-				? 'No provider is reachable, so text tasks need an ACP agent.'
+				? 'No provider is reachable, so text tasks cannot run until one is.'
 				: 'Runs text tasks itself while at least one provider is reachable.',
 			text: builtinText,
 			source: undefined,

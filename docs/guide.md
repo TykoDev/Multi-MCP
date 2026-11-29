@@ -10,12 +10,15 @@ and agents, running it in production, and keeping an eye on it. To install and s
 The control plane at the server's address (`http://127.0.0.1:8787/` by default). It uses the same API and live-view
 socket as any client; what you see follows your scopes.
 
-**Sign in** with a username and password, or paste an API key (`ttk_…`) into the first field. A sign-in lasts
-`TTK_LOGIN_TTL_S` (7 days).
+**Sign in** with a username and password, or paste an API key (`ttk_…`) into the first field. The password is sent
+exactly as typed, spaces included; anything in the first field that does not start with `ttk_` is a username and needs
+the password. A sign-in lasts `TTK_LOGIN_TTL_S` (7 days) and, with a data directory, survives a restart or redeploy
+(`logins.json`); browser sessions do not, so a redeploy starts with none open.
 
 **Layout.** The rail on the left holds the five sections: **Sessions**, **Resources**, **Agents**, **Users** and
 **System**. The bar along the top holds the section's tabs, the screen's buttons, the theme switch and the account menu
-(who you are, how you signed in, your scopes, **Change password** and **Sign out**).
+(who you are, how you signed in, your scopes, **Change password** and **Sign out**). An address the app does not know
+opens Sessions; a tab left open across a redeploy reloads itself once when the screen it opens is no longer there.
 
 ### Sessions, Live View and Workspaces
 
@@ -33,10 +36,12 @@ files, skills, prompts, agent tasks, model providers, memory items, surfaces —
   **Stop recording** downloads it (needs ffmpeg and a data directory). A model's `browser_request_human` link opens this
   view directly (`#/view/<session>`). A dropped view keeps reconnecting for up to ten minutes.
 - **Workspaces** lists your coding workspaces (needs `sandbox:execute`); **New workspace** creates one. An open
-  workspace shows its file tree and an editor beside a live shell: click a file to open it, or type a path and save to
-  create one; choose **No network** or **Package registries** before opening the shell. **Diff** shows the changes since
-  the workspace was created; **Delete workspace** removes it. The tree follows saves, shell commands and files an agent
-  adds.
+  workspace has two tabs. **Files & shell** shows its file tree and an editor beside a live shell: click a file to open
+  it, or type a path and save to create one; choose **No network** or **Package registries** before opening the shell.
+  The tree follows saves, shell commands and files an agent adds. **Surfaces** renders the A2UI surfaces attached to the
+  workspace (**Detach from this workspace**, **Delete surface**), offers **Attach here** for surfaces in no workspace,
+  and **New surface** opens a builder. In the header, **Diff** shows the changes since the workspace was created,
+  **Delete workspace** removes it, and the task icon opens Agents › Tasks narrowed to the tasks that used it.
 
 ### Resources
 
@@ -53,16 +58,18 @@ descriptions; the **Resources** · **Tools** toggles and one toggle per group na
 ![Agents](assets/screens/agents.jpg)
 
 Two tabs: **Chat** and **Tasks**. Every route needs `agent:invoke`; an administrator signed in to an account without it
-is offered **Grant agent scopes to my account**.
+is offered **Grant agent scopes to my account**. For an administrator, **Agent settings** opens System › Agents in a
+panel beside the chat.
 
 - **Chat**: type a message, choose a target — **SlopLord (coding)**, a model provider and model — or switch to **Run
   tool** or **Delegate** (an A2A peer), and **Send**. Every send starts a new task, and the chat moves to it
   (`#/agents/chat/<task>`) and follows it until it ends; **Cancel task** stops it and **New task** clears the chat. When
   SlopLord asks to run an approval-gated tool (`sandbox_delete`), the chat shows the question with **Approve** and
-  **Deny**. Tasks are kept for a day.
+  **Deny permission** ([SlopLord](#sloplord)). Tasks are kept for a day.
 - **Tasks** (`#/agents/tasks[/<task>]`): every task with its run log — provider requests, tool calls and results,
-  approvals and state changes — and, from Sessions › Workspaces, the tasks that named one workspace.
-- A2UI surfaces render in the chat and with their workspace (Sessions › Workspaces); Resources › Surfaces lists them.
+  approvals and state changes — and, from a workspace's task icon, only the tasks that used that workspace.
+
+A2UI surfaces live with their workspace (Sessions › Workspaces › **Surfaces**); Resources › Surfaces lists them all.
 
 ### Users
 
@@ -77,17 +84,16 @@ Needs `admin`. Four tabs; **Compose configuration** and **Raw** sit in the bar:
 
 - **Overview**: uptime, memory, sessions, viewers and tools; every capability on or off, grouped, with what it does and
   while off the setting that turns it on; the network facts (bind, public URL, browser reach, allowed origins).
-- **MCP**: the tools this credential is served and the ones withheld with why, the event stream and the protocol facts.
+- **MCP**: the tools this credential is served and the ones withheld with why, the event stream, the protocol facts, and
+  the live-view origins: the process-wide list and your own credential's overlay, which **Save overlay** narrows
+  (`PUT /api/v1/live/origins`; needs a data directory).
 - **Agents**: the model providers the agents run on — **Add provider** starts from a preset (OpenAI, Anthropic, Ollama,
   OpenRouter) or a custom one; **Fetch models**, **Make default**, **Edit** and remove; a key typed here is sealed in
-  the database (needs `TTK_DB_KEY_FILE`) and never shown again — and every agent (the built-in model agent, SlopLord,
-  the peers) with **Edit** for its default model and A2A, A2UI and memory switches.
+  the database (needs `TTK_DB_KEY_FILE`) and never shown again — every agent (the built-in model agent, SlopLord, the
+  peers) with **Edit** for its default model and A2A, A2UI and memory switches, **Agent memory** (the embedder new
+  collections use), A2A and the agent runtime.
 - **Configuration**: every setting with its running value and where it came from. **Compose configuration** drafts a
   `.env` and a Compose override from presets or the running values; nothing is written on the server.
-
-Two settings have no screen and are changed through the API by an administrator: the browser origins accepted for your
-own credential (`PUT /api/v1/live/origins`) and the embedder new memory collections use (`PUT /api/v1/system/memory`)
-([routes](reference/api.md#routes)).
 
 ## Connecting clients
 
@@ -227,10 +233,12 @@ scope.
 
 `setup` creates the first administrator (`secrets/ttk_admin_user.json`: every scope), copied into `users.json` on first
 start. Afterwards manage accounts on the **Users** screen or `/api/v1/users`. To recover a lost admin password,
-regenerate the record with the gateway down (`deno task setup --only admin --force`) and start it: a changed record
-replaces that account's credentials once ([secrets/README.md](../secrets/README.md#administrator-account)).
+regenerate the record with the stack down (`deno task setup --only admin --force`, or without Deno delete the file and
+run the start script) and start it: a changed record replaces that account's password and scopes once
+([secrets/README.md](../secrets/README.md#administrator-account)).
 
-- Passwords: 8–256 characters. Sign-ins last `TTK_LOGIN_TTL_S` (7 days); scope changes apply on the next request.
+- Passwords: 8–256 characters. Sign-ins last `TTK_LOGIN_TTL_S` (7 days) and survive restarts (`logins.json`); one
+  credential holds at most 32, the oldest dropped first; scope changes apply on the next request.
 - An account key holds any of its account's scopes and never one the account lacks; ≤25 keys per account.
 - The last enabled `admin` cannot be disabled, deleted or stripped of `admin`; nobody can disable or delete their own
   account or remove their own `admin`.
@@ -261,17 +269,11 @@ Both hold bare hostnames; setting one replaces its derived list.
 
 ### Browser secrets
 
-Values the browser types without the model seeing them, in `secrets/ttk_secrets.json` (`setup` writes `{}`):
-
-```json
-{ "github_password": { "value": "…", "domains": ["github.com"] } }
-```
-
-Fill it in and restart the gateway: it is sealed into `ttk.db` on first start; after later edits run
-`ttk seed --force --only secrets` ([in the container](reference/api.md#maintenance); `deno task seed` in a checkout) and
-restart. A model uses it as `<secret>github_password</secret>` in `browser_type` / `browser_fill`, or with
-`browser_fill_secret` (stricter: declared domains, fresh `state_token`, same-origin frames, audited). Values never
-appear in results, logs or errors.
+Values the browser types without the model seeing them, named with the domains each may be typed on, in
+`secrets/ttk_secrets.json` (`setup` writes `{}`; the format, sealing into `ttk.db` and re-seeding after an edit:
+[secrets/README.md](../secrets/README.md#browser-typed-secrets)). A model uses one as `<secret>github_pw</secret>` in
+`browser_type` / `browser_fill`, or with `browser_fill_secret` (stricter: declared domains, fresh `state_token`,
+same-origin frames, audited). Values never appear in results, logs or errors.
 
 ## Coding sandbox and agents
 
@@ -338,10 +340,12 @@ One owner-isolated runtime serves A2A, `/api/v1/agent/tasks`, the `agent_*` tool
 | Text       | A2A `text` part, `POST /api/v1/agent/tasks`, Agents screen | The built-in model agent (or SlopLord). |
 | Delegation | `agent_delegate`, or a peer chosen on the Agents screen    | A message to an A2A peer.               |
 
-States: `SUBMITTED` → `WORKING` → `COMPLETED` / `FAILED` / `CANCELED` / `REJECTED`. Limits: 256 tasks kept (32 per
-owner), 4 running (2 per owner), text and delegation tasks `TTK_AGENT_TASK_TIMEOUT_S` (600 s), finished tasks kept
-`TTK_AGENT_TASK_RETENTION_S` (24 h). With `TTK_DATA_DIR` tasks persist; unfinished ones come back failed after a
-restart.
+States: `SUBMITTED` → `WORKING` → `COMPLETED` / `FAILED` / `CANCELED` / `REJECTED`, with `INPUT_REQUIRED` while a task
+waits for its owner's [approval](#sloplord). Limits: 256 tasks kept (32 per owner), 4 running (2 per owner), text and
+delegation tasks `TTK_AGENT_TASK_TIMEOUT_S` (600 s), finished tasks kept `TTK_AGENT_TASK_RETENTION_S` (24 h). Each task
+keeps a bounded run log (`GET /api/v1/agent/tasks/{id}/log`, [shape](reference/api.md#agents-and-a2a)), and
+`GET /api/v1/agent/tasks?workspace_id=<id>` lists the tasks that name one workspace. With `TTK_DATA_DIR` tasks and their
+logs persist; unfinished ones come back failed after a restart, and a pending approval ends.
 
 ### Model providers
 
@@ -408,7 +412,7 @@ environment: the server does not read `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `
 The built-in coding agent: always present, nothing to configure. It runs on the built-in model agent with a fixed prompt
 (create or reuse a workspace, write files, run commands, iterate until tests pass) and a fixed tool list (sandbox,
 memory and file-share tools; `a2ui_*` too when its A2UI switch is on), each still filtered by your scopes. It may also
-remove a workspace with `sandbox_delete`, but only with your approval: the task pauses in `input-required` and the
+remove a workspace with `sandbox_delete`, but only with your approval: the task pauses in `INPUT_REQUIRED` and the
 Agents chat shows **Approve** / **Deny permission** (or `POST /api/v1/agent/tasks/{id}/permission`). A denial, five
 minutes without an answer, or a cancel leaves the workspace in place, and the agent is told so. It needs the coding
 sandbox, a reachable default model provider, and `agent:invoke`, `model:invoke`, `mcp:invoke` and `sandbox:execute`
@@ -422,8 +426,8 @@ An owner-scoped vector store in `ttk.db` (needs `TTK_DATA_DIR`): `memory_save` (
 `{ id?, text, metadata? }`, creates the collection), `memory_search` (best matches first, optional metadata filter),
 `memory_list` (your collections and the default embedder) and `memory_delete` (items, or the whole collection; asks).
 The default embedder `builtin:lexical-512` is offline and matches shared words. For semantic search, list an embedding
-model (e.g. `text-embedding-3-small`) on an `openai`-kind provider and make it the default with
-`PUT /api/v1/system/memory`. A collection keeps the embedder it was created with.
+model (e.g. `text-embedding-3-small`) on an `openai`-kind provider and make it the default in System › Agents › **Agent
+memory** (or `PUT /api/v1/system/memory`). A collection keeps the embedder it was created with.
 
 ### A2A
 
@@ -455,9 +459,11 @@ curl -s http://127.0.0.1:8787/a2a \
 
 ### A2UI surfaces
 
-Small declarative UIs owned by their publisher, shown on **Agents › Surfaces** and, with MCP Apps, under the tool call
-(**Follow live** keeps it current). Publish one A2UI v0.9 message at a time with `a2ui_publish`; `workspaceId`
-(optional, a `sandbox_create` workspace id) links the surface to a workspace:
+Small declarative UIs owned by their publisher, shown with their workspace (Sessions › Workspaces › **Surfaces**), in
+Resources › Surfaces and, with MCP Apps, under the tool call (**Follow live** keeps it current). Publish one A2UI v0.9
+message at a time with `a2ui_publish`; `workspaceId` (optional, a `sandbox_create` workspace id) links the surface to a
+workspace, and `PATCH /api/v1/a2ui/surfaces/{id}` with `{ "workspaceId": <id> | null }` attaches or detaches it later
+(what **Attach here** and **Detach from this workspace** send):
 
 ```json
 { "version": "v0.9", "createSurface": { "surfaceId": "build", "catalogId": "https://tykotech.eu/a2ui/catalog/v0.9" } }
@@ -490,16 +496,16 @@ field (`message.createSurface.catalogId: …`) or the cause.
 
 ### Troubleshooting
 
-| Symptom                                                                                   | Fix                                                                                                                                                                                                                                                                                                                                                                          |
-| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sandbox` never healthy; `sandbox_*` tools missing                                        | `docker compose logs sandbox`. The host must allow unprivileged user namespaces, or use the Docker backend.                                                                                                                                                                                                                                                                  |
-| `bwrap: Failed to make / slave: Permission denied`, or `unable to apply apparmor profile` | An AppArmor host (Ubuntu, Debian): `deno task setup --only apparmor`, or load the profile by hand ([how](reference/api.md#sandbox-apparmor-profile)).                                                                                                                                                                                                                        |
-| `sandbox_*` tools withheld                                                                | `tools_withheld` says why: grant `sandbox:execute`, or the sandbox is unreachable.                                                                                                                                                                                                                                                                                           |
-| `-32004 Text execution requires a model provider`                                         | Add a provider with a default and grant `model:invoke`.                                                                                                                                                                                                                                                                                                                      |
-| Saving a key: `409 conflict`                                                              | `TTK_DB_KEY_FILE` is not set: run `deno task setup` and restart.                                                                                                                                                                                                                                                                                                             |
-| Edited providers file has no effect                                                       | The database is the source: `ttk seed --force --only providers`, then restart.                                                                                                                                                                                                                                                                                               |
-| `memory_*` tools missing                                                                  | Set `TTK_DATA_DIR`; grant `files:read` / `files:write`.                                                                                                                                                                                                                                                                                                                      |
-| A LAN host (a model provider) unreachable from the stack                                  | Docker's address pool ran out and handed a network your LAN's range (`docker network inspect multi-mcp_sandbox-egress`). Pin `default` and `sandbox-egress` to free subnets in a `docker-compose.override.yml` (`networks: { default: { ipam: { config: [{ subnet: 10.231.16.0/24 }] } } }`, likewise `sandbox-egress`), then `docker compose down && docker compose up -d`. |
+| Symptom                                                                                   | Fix                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sandbox` never healthy; `sandbox_*` tools missing                                        | `docker compose logs sandbox`. The host must allow unprivileged user namespaces, or use the Docker backend.                                                                                                                                           |
+| `bwrap: Failed to make / slave: Permission denied`, or `unable to apply apparmor profile` | An AppArmor host (Ubuntu, Debian): `deno task setup --only apparmor`, or load the profile by hand ([how](reference/api.md#sandbox-apparmor-profile)).                                                                                                 |
+| `sandbox_*` tools withheld                                                                | `tools_withheld` says why: grant `sandbox:execute`, or the sandbox is unreachable.                                                                                                                                                                    |
+| `-32004 Text execution requires a model provider`                                         | Add a provider with a default and grant `model:invoke`.                                                                                                                                                                                               |
+| Saving a key: `409 conflict`                                                              | `TTK_DB_KEY_FILE` is not set: run `deno task setup` and restart.                                                                                                                                                                                      |
+| Edited providers file has no effect                                                       | The database is the source: `ttk seed --force --only providers`, then restart.                                                                                                                                                                        |
+| `memory_*` tools missing                                                                  | Set `TTK_DATA_DIR`; grant `files:read` / `files:write`.                                                                                                                                                                                               |
+| A LAN host (a model provider) unreachable from the stack                                  | Docker's address pool ran out and handed a network your LAN's range (`docker network inspect multi-mcp_sandbox-egress`). Pin `default` and `sandbox-egress` to free subnets in your `docker-compose.override.yml` ([how](reference/api.md#overlays)). |
 
 ## Production
 
@@ -528,7 +534,7 @@ flowchart LR
    `TTK_PUBLIC_URL` opens the Host and Origin allowlists; with `https` the sign-in cookie becomes `__Host-` and
    `Secure`, so serve the web app only there. Compose passes only the names it lists from `.env`
    ([Compose](reference/environment-variables.md#compose)); set the rest under the gateway's `environment:` in a
-   `docker-compose.override.yml`:
+   `docker-compose.override.yml` ([yours](reference/api.md#overlays)):
 
    | Setting                                                 | Default     | Set it to                                                       |
    | ------------------------------------------------------- | ----------- | --------------------------------------------------------------- |

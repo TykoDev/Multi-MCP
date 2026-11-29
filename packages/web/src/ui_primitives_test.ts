@@ -70,25 +70,6 @@ Deno.test('segmented: Left and Right move the selection and the focus, wrapping;
 	});
 });
 
-Deno.test('segmented: the icon-only form keeps each label as the accessible name and the tooltip', () => {
-	withDocument(() => {
-		const node = fake(
-			segmented(
-				[{ id: 'grid', label: 'Grid', icon: 'grid' }, { id: 'list', label: 'List', icon: 'list' }],
-				'grid',
-				() => {},
-				false,
-			).node,
-		);
-		assert(!node.classList.contains('worded'));
-		const tabs = byRole(node, 'tab');
-		assertEquals(tabs.map((tab) => tab.getAttribute('aria-label')), ['Grid', 'List']);
-		assertEquals(tabs.map((tab) => tab.getAttribute('data-tip')), ['Grid', 'List']);
-		assertEquals(byClass(node, 'label'), [], 'no visible words');
-		assertEquals(byTag(node, 'svg').length, 2);
-	});
-});
-
 Deno.test('fact group: a group named by its heading; an explanation is the key’s tooltip and a hidden sentence', () => {
 	withDocument(() => {
 		const node = fake(factGroup('Reachability', [

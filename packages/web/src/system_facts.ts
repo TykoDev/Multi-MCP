@@ -68,7 +68,7 @@ export interface RecommendationTile {
 }
 
 /**
- * The eight tiles of design §5, in its order, each a glyph already in the sprite. Session ownership is read by
+ * The seven tiles of design §5, in its order, each a glyph already in the sprite. Session ownership is read by
  * {@linkcode ownershipState}; the rest are opt-in features, read by {@linkcode featureState}.
  *
  * ERRATUM(E-113), review RV-3: four glyphs differ from design §5's table, because the System screen already draws those
@@ -101,7 +101,7 @@ export function recommendationState(tile: RecommendationTile, config: unknown, d
  * The dock is not part of the content area (it names the sections), and the context bar's own tools (search, the
  * theme switch) are listed in {@linkcode SYSTEM_BAR_GLYPHS} so nothing here repeats them either.
  *
- * D-149: the screen is three page tabs, and the table stays one table across them — a glyph means one thing
+ * D-149: the screen is four page tabs, and the table stays one table across them — a glyph means one thing
  * wherever the operator meets it on this screen, whichever tab is lit. The tabs' own glyphs are its first rows.
  *
  * Lists draw no glyph per entry (origins, transports, withheld tools), group labels draw none, configuration rows

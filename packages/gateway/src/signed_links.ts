@@ -87,14 +87,9 @@ export interface LinkRequest {
 	/** The account API key's public id, when the link is bound to one; becomes the `k` claim. */
 	readonly key?: string;
 	readonly ttlSeconds?: number;
-	/**
-	 * Unix seconds: the minting credential's own expiry. The link's expiry is `min(now + ttl, notAfter)`, and fewer
-	 * than {@linkcode LINK_TTL_MIN_S} seconds left refuses the mint ({@linkcode LinkMintError}).
-	 */
-	readonly notAfter?: number;
 }
 
-/** A minted link. `expiresAt` is ISO 8601 UTC; both it and `ttlSeconds` are the values after the cap. */
+/** A minted link. `expiresAt` is ISO 8601 UTC; both it and `ttlSeconds` are the values after the clamp. */
 export interface MintedLink {
 	readonly url: string;
 	readonly expiresAt: string;
@@ -113,13 +108,12 @@ export interface LinkSignerOptions {
 }
 
 /**
- * Why a mint was refused: the credential's own expiry leaves less than {@linkcode LINK_TTL_MIN_S}
- * (`credential-expiring`), or the token would be one {@linkcode LinkSigner.verify} refuses (`too-long`: an identifier
+ * Why a mint was refused: the token would be one {@linkcode LinkSigner.verify} refuses (`too-long`: an identifier
  * past its bound, or a body past the token shape's 1800 characters).
  */
 export class LinkMintError extends Error {
-	readonly reason: 'credential-expiring' | 'too-long';
-	constructor(reason: 'credential-expiring' | 'too-long', message: string) {
+	readonly reason: 'too-long';
+	constructor(reason: 'too-long', message: string) {
 		super(message);
 		this.name = 'LinkMintError';
 		this.reason = reason;
@@ -127,7 +121,7 @@ export class LinkMintError extends Error {
 }
 
 export interface LinkSigner {
-	/** Mints a link; the cap at `notAfter` is applied here, so no caller of the signer can bypass it. */
+	/** Mints a link; the life is clamped here, so no caller of the signer can bypass it. */
 	mint(input: LinkRequest): Promise<MintedLink>;
 	/** The claims of a token this key minted that has not expired, or `null` — never a reason. */
 	verify(token: string): Promise<LinkClaims | null>;
@@ -177,19 +171,8 @@ export function createLinkSigner(options: LinkSignerOptions): LinkSigner {
 			// request.
 			if (input.incarnation === '' || input.digest === '') throw new Error('a link needs an incarnation and a digest');
 			const seconds = Math.floor(now() / 1000);
-			let ttlSeconds = clampLinkTtl(input.ttlSeconds, options.ttlS);
-			if (input.notAfter !== undefined) {
-				// Never past the minting credential's own expiry. NaN is not "no expiry": it refuses like an expired
-				// one.
-				const remaining = Number.isFinite(input.notAfter) ? Math.floor(input.notAfter) - seconds : -1;
-				if (remaining < LINK_TTL_MIN_S) {
-					throw new LinkMintError(
-						'credential-expiring',
-						`the minting credential expires within ${LINK_TTL_MIN_S} s`,
-					);
-				}
-				ttlSeconds = Math.min(ttlSeconds, remaining);
-			}
+			// No credential the gateway accepts has an expiry of its own: a link dies with it through the epoch instead.
+			const ttlSeconds = clampLinkTtl(input.ttlSeconds, options.ttlS);
 			const exp = seconds + ttlSeconds;
 			const claims: LinkClaims = {
 				s: input.sessionId,
@@ -307,20 +290,13 @@ export function createLinkMinter(options: LinkMinterOptions): SignedLinkMinter {
 				digest: binding.digest,
 				...(binding.key === undefined ? {} : { key: binding.key }),
 				...(input.ttlSeconds === undefined ? {} : { ttlSeconds: input.ttlSeconds }),
-				...(input.notAfter === undefined ? {} : { notAfter: input.notAfter }),
 			});
 		} catch (cause) {
-			if (cause instanceof LinkMintError && cause.reason === 'too-long') {
+			if (cause instanceof LinkMintError) {
 				// The call's own identifiers cannot be carried; not a credential problem, so not scope-required.
 				throw new ToolError(
 					'invalid-arguments',
 					"this principal's identifier (or the session or file id) is too long for a signed link",
-				);
-			}
-			if (cause instanceof LinkMintError) {
-				throw new ToolError(
-					'scope-required',
-					`the access token this call ran under expires within ${LINK_TTL_MIN_S} s; refresh it and mint again`,
 				);
 			}
 			throw cause;

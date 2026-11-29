@@ -152,11 +152,8 @@ Add the MCP host's sandbox hostname to `TTK_ALLOWED_ORIGINS`, or its embeds cann
 | `TTK_SANDBOX_URL`        | none (off) | Origin of the sandbox service (http or https, no path, credentials, query or fragment).                        |
 | `TTK_SANDBOX_TOKEN_FILE` | none       | File holding the shared bearer token (at least 32 characters, no whitespace) the gateway and the sandbox read. |
 
-The gateway needs both or neither: one set alone refuses startup. Both services read `secrets/ttk_sandbox_token`, which
-`deno task setup` writes; `docker-compose.yml` mounts it read-only into the gateway and the sandbox as the
-`ttk_sandbox_token` secret and sets `TTK_SANDBOX_TOKEN_FILE` to `/run/secrets/ttk_sandbox_token` on both (the sandbox
-image's default). The sandbox reads it once, only as a regular file of at most 4096 bytes and never through a symlink,
-then gives up its read grant.
+The gateway needs both or neither: one set alone refuses startup. `docker-compose.yml` sets both, with the token `setup`
+writes ([secrets/README.md › Sandbox token](../../secrets/README.md#sandbox-token)).
 
 ## Sandbox service
 
@@ -194,7 +191,8 @@ beside `docker-compose.yml`, which `setup` (run by the start scripts) writes fro
 `TTK_PUBLIC_URL`, `TTK_ALLOWED_DOMAINS` and `TTK_GATEWAY_MEMORY`. Of the services' own variables, `.env` reaches only
 those the compose files pass on: `TTK_PUBLIC_URL`, `TTK_ALLOWED_HOSTS`, `TTK_ALLOWED_ORIGINS`, `TTK_ALLOWED_DOMAINS`
 and, with the Docker overlay, `TTK_SANDBOX_WORKSPACE_IMAGE`, `TTK_SANDBOX_DOCKER_VOLUME` and
-`TTK_SANDBOX_DOCKER_SOCK_VOLUME`. Set any other under `environment:` in a `docker-compose.override.yml`.
+`TTK_SANDBOX_DOCKER_SOCK_VOLUME`. Set any other under `environment:` in a `docker-compose.override.yml`
+([API › Overlays](api.md#overlays)).
 
 | Variable                 | Default   | Meaning                                                                              |
 | ------------------------ | --------- | ------------------------------------------------------------------------------------ |

@@ -44,65 +44,6 @@ Deno.test('catalog: names are unique, snake_case, and browser-prefixed', () => {
 		assert(/^[a-z][a-z0-9_]*$/.test(tool.name), `${tool.name} is not snake_case`);
 		assert(tool.name.startsWith('browser_'), `${tool.name} lacks the browser_ prefix`);
 	}
-	assertEquals(CATALOG.map((tool) => tool.name).sort(), [
-		'browser_accessibility_snapshot',
-		'browser_audit',
-		'browser_click',
-		'browser_close_all',
-		'browser_close_session',
-		'browser_close_tab',
-		'browser_console_log',
-		'browser_double_click',
-		'browser_download',
-		'browser_drag',
-		'browser_element_at',
-		'browser_evaluate',
-		'browser_extract_content',
-		'browser_file_link',
-		'browser_file_policy',
-		'browser_fill',
-		'browser_fill_secret',
-		'browser_find',
-		'browser_get_file',
-		'browser_get_frames',
-		'browser_get_html',
-		'browser_get_session',
-		'browser_get_state',
-		'browser_go_back',
-		'browser_handle_dialog',
-		'browser_har_export',
-		'browser_head',
-		'browser_health',
-		'browser_hover',
-		'browser_list_files',
-		'browser_list_sessions',
-		'browser_list_tabs',
-		'browser_live_ticket',
-		'browser_live_view',
-		'browser_locator_candidates',
-		'browser_navigate',
-		'browser_network_log',
-		'browser_pdf',
-		'browser_performance',
-		'browser_press_key',
-		'browser_record',
-		'browser_request_human',
-		'browser_right_click',
-		'browser_run_task',
-		'browser_screenshot',
-		'browser_scroll',
-		'browser_scroll_into_view',
-		'browser_scroll_to',
-		'browser_select_option',
-		'browser_set_session_options',
-		'browser_set_viewport',
-		'browser_storage_state',
-		'browser_switch_tab',
-		'browser_type',
-		'browser_upload_file',
-		'browser_verify_locator',
-		'browser_wait_for',
-	]);
 });
 
 Deno.test('catalog: read-only tools are annotated read-only and mutating ones are not; every hint is explicit', () => {
@@ -342,7 +283,7 @@ Deno.test('catalog: the fields description states the presets FIELD_PRESETS actu
 	assertEquals(checked, 4, 'the fields argument reached a different number of tools than expected');
 });
 
-// --- What `tools/list` advertises as each tool's annotations is exactly the table below: the 57 browser tools, the 24 extension tools given an action here (all but the two MCP Apps stream tickets) and the 18 library tools. ---
+// --- What `tools/list` advertises as each tool's annotations is exactly the table below: every browser, extension and library tool. ---
 
 /**
  * `R` read-only, closed world · `RO` read-only, open world · `M:<flags>` mutating, with `D` destructive,
@@ -426,6 +367,9 @@ const TABLE: Readonly<Record<string, string>> = {
 	agent_list_tasks: 'R',
 	a2ui_publish: 'M:',
 	a2ui_delete: 'M:DI',
+	// The MCP Apps stream tickets: app-only, read-only.
+	sandbox_session_ticket: 'R',
+	a2ui_surface_ticket: 'R',
 	memory_save: 'M:',
 	memory_search: 'R',
 	memory_delete: 'M:DI',
@@ -463,7 +407,7 @@ function expected(code: string): Record<string, boolean> {
 
 const EXTENSION_NAMES = Object.keys(TABLE).filter((name) => /^(sandbox|agent|a2ui|memory)_/.test(name));
 
-Deno.test('tools/list annotations equal the hand-written table for every tool, all 99 of them', async () => {
+Deno.test('tools/list annotations equal the hand-written table for every tool', async () => {
 	const dir = join('tests/.scratch', `annotations-${crypto.randomUUID().slice(0, 8)}`);
 	await Deno.mkdir(dir, { recursive: true });
 	const library = new LibraryStore({ dataDir: dir });

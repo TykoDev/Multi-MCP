@@ -9,6 +9,20 @@ import { assert, assertEquals, assertInstanceOf } from '@std/assert';
 
 type Call = { path: string; init: RequestInit };
 
+Deno.test('a download keeps its real name: the UTF-8 form first, the plain name verbatim, never a throw', async () => {
+	const { dispositionName } = await import('./api.ts');
+	// The share's header (gateway share.ts): an ASCII stand-in, then the real name percent-encoded.
+	assertEquals(
+		dispositionName(`attachment; filename="r_sum_.pdf"; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf`),
+		'résumé.pdf',
+	);
+	assertEquals(dispositionName(`attachment; filename="report 100%.txt"`), 'report 100%.txt');
+	assertEquals(dispositionName(`attachment; filename="a%41.txt"`), 'a%41.txt');
+	assertEquals(dispositionName(`attachment; filename="x.txt"; filename*=UTF-8''%E0%A4%A`), 'x.txt');
+	assertEquals(dispositionName('attachment; filename=plain.bin'), 'plain.bin');
+	assertEquals(dispositionName('attachment'), null);
+});
+
 /** Replaces `fetch` for the length of `run`, answering every call with `answer`. */
 async function withFetch(
 	answer: (call: Call) => Promise<Response>,

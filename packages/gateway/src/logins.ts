@@ -3,6 +3,7 @@ import * as z from 'zod';
 import { dirname, join } from '@std/path';
 import { encodeHex } from '@std/encoding/hex';
 import { SCOPES } from '@tykotech/mcp';
+import { replaceTextFile } from './atomic_file.ts';
 import type { Principal } from './auth.ts';
 
 const LOGINS_FILE = 'logins.json';
@@ -169,15 +170,8 @@ export class LoginStore {
 		if (path === null) return;
 		const file: z.infer<typeof LoginsFileSchema> = { version: 1, logins };
 		await Deno.mkdir(dirname(path), { recursive: true });
-		const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-		await Deno.writeTextFile(temporary, `${JSON.stringify(file, null, '\t')}\n`);
-		try {
-			await Deno.rename(temporary, path);
-			this.#status = 'ok';
-		} catch (cause) {
-			await Deno.remove(temporary).catch(() => {});
-			throw cause;
-		}
+		await replaceTextFile(path, `${JSON.stringify(file, null, '\t')}\n`);
+		this.#status = 'ok';
 	}
 
 	#load(): void {

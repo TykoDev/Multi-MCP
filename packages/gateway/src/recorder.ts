@@ -1,4 +1,5 @@
 /** Session recording. Why frames are repeated. Why not variable-rate timestamps. */
+import { decodeBase64 } from '@std/encoding/base64';
 import type { RecordingController, RecordingInfo, SessionAccess, SessionRegistry } from '@tykotech/mcp';
 import { childEnvOverrides, ToolError } from '@tykotech/mcp';
 import type { Logger } from './logger.ts';
@@ -278,7 +279,7 @@ export class Recorder implements RecordingController {
 
 		try {
 			record.detach = await this.#deps.subscribe(sessionId, (base64) => {
-				const bytes = decodeJpeg(base64);
+				const bytes = decodeBase64(base64);
 				record.last = bytes;
 				write(bytes);
 				sawFirstFrame?.();
@@ -458,12 +459,4 @@ export class Recorder implements RecordingController {
 		}
 		return this.#deps.dir;
 	}
-}
-
-/** Base64 → bytes, without going through a string of char codes. */
-function decodeJpeg(base64: string): Uint8Array {
-	const binary = atob(base64);
-	const bytes = new Uint8Array(binary.length);
-	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-	return bytes;
 }

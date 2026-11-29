@@ -1,4 +1,5 @@
 /** External secret providers — HashiCorp Vault KV v2 and 1Password Connect. */
+import { readCappedBody } from './body_cap.ts';
 
 /** A parsed reference: which provider holds the secret, and where. */
 export type SecretRef =
@@ -180,33 +181,10 @@ function apiUrl(base: URL, segments: readonly string[]): URL {
 
 /** Reads a body up to the limit, or refuses; a provider that streams forever is cut off by the read's own timer. */
 async function boundedJson(response: Response): Promise<unknown> {
-	const declared = Number(response.headers.get('content-length') ?? NaN);
-	if (Number.isFinite(declared) && declared > PROVIDER_BODY_LIMIT_BYTES) {
-		await response.body?.cancel().catch(() => {});
-		throw new ProviderReadError('answered more than 1 MiB');
-	}
-	const reader = response.body?.getReader();
-	const chunks: Uint8Array[] = [];
-	let size = 0;
+	const bytes = await readCappedBody(response, PROVIDER_BODY_LIMIT_BYTES);
+	if (bytes === 'too-large') throw new ProviderReadError('answered more than 1 MiB');
 	try {
-		while (reader !== undefined) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			size += value.byteLength;
-			if (size > PROVIDER_BODY_LIMIT_BYTES) throw new ProviderReadError('answered more than 1 MiB');
-			chunks.push(value);
-		}
-	} finally {
-		await reader?.cancel().catch(() => {});
-	}
-	const bytes = new Uint8Array(size);
-	let offset = 0;
-	for (const chunk of chunks) {
-		bytes.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	try {
-		return JSON.parse(new TextDecoder().decode(bytes));
+		return JSON.parse(new TextDecoder().decode(bytes ?? new Uint8Array()));
 	} catch {
 		throw new ProviderReadError('answered a body that is not JSON');
 	}

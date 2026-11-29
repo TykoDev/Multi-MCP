@@ -6,7 +6,8 @@
  */
 import { assertEquals } from '@std/assert';
 import { kindOfName } from './resources_drawer.ts';
-import { ancestorsOf, crumbsOf, forgetSubtree, keyOf, parentOf } from './resources_files.ts';
+import { ancestorsOf, crumbsOf, forgetSubtree, keyOf } from './resources_files.ts';
+import { parentOf } from './workspace_tree.ts';
 
 Deno.test('files: the crumbs of a path start at the share root and carry the path up to each segment', () => {
 	assertEquals(crumbsOf(''), [{ name: 'Files', path: '' }]);

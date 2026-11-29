@@ -13,6 +13,7 @@ import { encodeHex } from '@std/encoding/hex';
 import { dirname, join } from '@std/path';
 import { DEFAULT_SCOPES, type Scope, SCOPELESS_ACCOUNT_SCOPES, SCOPES } from '@tykotech/mcp';
 import { type AdminUserRecord, AdminUserRecordSchema, hashPassword, verifyPassword } from './admin_auth.ts';
+import { replaceTextFile, replaceTextFileSync } from './atomic_file.ts';
 
 /** What an unknown or disabled name is checked against; no password matches its hash. */
 const DECOY = {
@@ -625,14 +626,7 @@ export class UserStore {
 		const path = this.#path;
 		if (path === null) return;
 		await Deno.mkdir(dirname(path), { recursive: true });
-		const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-		await Deno.writeTextFile(temporary, this.#serialize(users));
-		try {
-			await Deno.rename(temporary, path);
-		} catch (cause) {
-			await Deno.remove(temporary).catch(() => {});
-			throw cause;
-		}
+		await replaceTextFile(path, this.#serialize(users));
 	}
 
 	#load(seed: AdminUserRecord | null): void {
@@ -667,9 +661,7 @@ export class UserStore {
 				seedUpgraded();
 				try {
 					Deno.mkdirSync(dirname(path), { recursive: true });
-					const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-					Deno.writeTextFileSync(temporary, this.#serialize(seeded));
-					Deno.renameSync(temporary, path);
+					replaceTextFileSync(path, this.#serialize(seeded));
 					this.#status = seeded.size > 0 ? 'seeded' : 'empty';
 				} catch (writeCause) {
 					this.#status = 'unreadable';
@@ -708,9 +700,7 @@ export class UserStore {
 			const upgraded = upgradeUsers(users);
 			users = upgraded.users;
 			try {
-				const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-				Deno.writeTextFileSync(temporary, serializeUsers(users, result.data.seed));
-				Deno.renameSync(temporary, path);
+				replaceTextFileSync(path, serializeUsers(users, result.data.seed));
 				this.#logger?.info?.(migratedMessage(upgraded.migrated));
 			} catch (cause) {
 				this.#logger?.warn(
@@ -759,9 +749,7 @@ export class UserStore {
 			});
 		}
 		try {
-			const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-			Deno.writeTextFileSync(temporary, serializeUsers([...next.values()], mark));
-			Deno.renameSync(temporary, path);
+			replaceTextFileSync(path, serializeUsers([...next.values()], mark));
 		} catch (cause) {
 			// Not applied rather than applied in memory only: restarts would otherwise disagree about the password.
 			this.#logger?.warn(
@@ -844,14 +832,7 @@ export async function grantScopesInFile(
 		: { users: result.data.users, migrated: 0 };
 	const users = new Map(upgraded.users.map((user) => [user.username, user]));
 	const user = applyGrant(users, username, scopes);
-	const temporary = `${path}.${crypto.randomUUID()}.tmp`;
-	await Deno.writeTextFile(temporary, serializeUsers([...users.values()]));
-	try {
-		await Deno.rename(temporary, path);
-	} catch (cause) {
-		await Deno.remove(temporary).catch(() => {});
-		throw cause;
-	}
+	await replaceTextFile(path, serializeUsers([...users.values()]));
 	return { user: publicView(user), migrated: upgraded.migrated, path };
 }
 

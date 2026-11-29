@@ -30,6 +30,7 @@ import {
 	dot,
 	empty,
 	formatBytes,
+	hueOf,
 	iconButton,
 	imageOf,
 	messageOf,
@@ -48,13 +49,6 @@ const PALETTE_SOURCE = 'sessions';
 /** A long id shortened for display (`01JD3K…7QXZ`); the full id stays in the card's text and tooltip. */
 function shortId(id: string): string {
 	return id.length > 16 ? `${id.slice(0, 7)}…${id.slice(-4)}` : id;
-}
-
-/** A stable tint for a session's card, derived from its id. */
-function hueOf(id: string): number {
-	let hash = 0;
-	for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-	return hash % 6;
 }
 
 /**

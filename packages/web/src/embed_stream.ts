@@ -9,10 +9,7 @@
  * server meant as final. Nothing opens until {@linkcode EmbedStream.start} is called, which the embeds do on a click.
  */
 import { type EmbedBridge, toolErrorOf } from './embed_bridge.ts';
-
-const RECONNECT_BASE_MS = 750;
-const RECONNECT_MAX_MS = 15_000;
-const RECOVERY_WINDOW_MS = 600_000;
+import { nextRetryDelayMs, RECOVERY_WINDOW_MS } from './reconnect.ts';
 
 /** One parsed server message; `type` says which. */
 export type StreamMessage = Readonly<Record<string, unknown>> & { readonly type: string };
@@ -191,7 +188,7 @@ export class EmbedStream {
 			return;
 		}
 		this.#attempt += 1;
-		const delay = Math.min(RECONNECT_BASE_MS * 2 ** (this.#attempt - 1), RECONNECT_MAX_MS, remaining);
+		const delay = nextRetryDelayMs(this.#attempt, remaining);
 		this.#options.handlers.onPhase('reconnecting', `${reason}; retrying in ${Math.max(1, Math.round(delay / 1000))} s`);
 		this.#timer = setTimeout(() => {
 			this.#timer = null;

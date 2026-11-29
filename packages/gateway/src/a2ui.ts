@@ -17,6 +17,7 @@ import {
 import { DurableJsonFile } from '@tykotech/agents';
 import type { Context, Hono } from 'hono';
 import type { AppVariables } from './app.ts';
+import { readCappedBody } from './body_cap.ts';
 import { HttpProblem, problemResponse } from './problem.ts';
 
 export type A2uiBinding =
@@ -112,8 +113,8 @@ interface SurfaceWatcher {
 /** Surface watchers in the whole store and per owner; the embed stream is also capped per principal upstream. */
 const A2UI_MAX_WATCHERS = 64;
 const A2UI_MAX_WATCHERS_PER_OWNER = 8;
-/** A workspace id as `sandbox_create` issues it: a UUID, checked for shape only (`attach`). */
-const WORKSPACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A workspace id as `sandbox_create` issues it: a UUID, checked for shape only (`attach`, `?workspace_id=`). */
+export const WORKSPACE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Owns surfaces, one-shot action registrations and bounded snapshot subscriptions. */
 export class A2uiStore {
@@ -618,30 +619,9 @@ export function attachA2uiRoutes(
 		}
 	}
 	async function read(request: Request): Promise<unknown> {
-		const reader = request.body?.getReader();
-		if (!reader) throw new HttpProblem('invalid-request');
-		let size = 0;
-		const chunks: Uint8Array[] = [];
-		try {
-			while (true) {
-				const { value, done } = await reader.read();
-				if (done) break;
-				size += value.byteLength;
-				if (size > A2UI_MAX_BYTES) {
-					await reader.cancel();
-					throw new HttpProblem('payload-too-large');
-				}
-				chunks.push(value);
-			}
-		} finally {
-			reader.releaseLock();
-		}
-		const bytes = new Uint8Array(size);
-		let offset = 0;
-		for (const chunk of chunks) {
-			bytes.set(chunk, offset);
-			offset += chunk.byteLength;
-		}
+		const bytes = await readCappedBody(request, A2UI_MAX_BYTES);
+		if (bytes === 'too-large') throw new HttpProblem('payload-too-large');
+		if (bytes === null) throw new HttpProblem('invalid-request');
 		return JSON.parse(new TextDecoder().decode(bytes));
 	}
 	app.get(

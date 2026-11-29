@@ -15,8 +15,6 @@
  * - **Bounded.** Directory walks never follow a link, stop at a fixed entry cap (`truncated: true` then, so the count
  *   reads as "at least"), and are cached for {@linkcode OVERVIEW_CACHE_MS} across callers — the trees are shared, not
  *   owned, so one walk answers everyone. The sandbox is asked once per read with a short deadline.
- *
- * Node-local in a cluster, like the providers and the memory: each node reports its own data directory and sessions.
  */
 import type { Hono } from 'hono';
 import { terminal } from '@tykotech/agents';

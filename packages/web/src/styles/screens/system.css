@@ -1654,9 +1654,6 @@ button.pv-fetched-chip:focus-visible {
 .ag-roster-mark.profile {
 	background: linear-gradient(135deg, var(--wa-color-green-50), var(--wa-color-cyan-50));
 }
-.ag-roster-mark.acp {
-	background: linear-gradient(135deg, var(--wa-color-purple-50), var(--wa-color-pink-50));
-}
 .ag-roster-mark.peer {
 	background: linear-gradient(135deg, var(--wa-color-gray-50), var(--wa-color-blue-50));
 }

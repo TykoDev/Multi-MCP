@@ -64,7 +64,9 @@ export function taskFacts(task: ChatTask, run: RunLog | null): Record<string, un
 		Kind: KIND_LOOK[taskKindOf(task)].label,
 	};
 	if (metadata?.agent !== undefined) facts.Agent = metadata.agent;
-	if (metadata?.backend !== undefined) facts.Backend = metadata.backend === 'acp' ? 'ACP agent' : 'Model provider';
+	if (metadata?.backend !== undefined) {
+		facts.Backend = metadata.backend === 'model' ? 'Model provider' : metadata.backend;
+	}
 	if (metadata?.provider !== undefined) facts.Provider = metadata.provider;
 	if (metadata?.model !== undefined) facts.Model = metadata.model;
 	if (created !== undefined) facts.Created = new Date(created).toLocaleString();
@@ -449,7 +451,10 @@ export function tasksView(navigate: Navigate, initial: string | null = null, wor
 		if (selected === null) overview();
 		else if (current !== undefined && !TERMINAL.includes(current.status.state)) await loadSelected();
 	}
-	const timer = setInterval(() => void tick(), 3000);
+	// A hidden tab asks nothing; the next tick after it shows again catches up.
+	const timer = setInterval(() => {
+		if (!document.hidden) void tick();
+	}, 3000);
 	onLeave(() => {
 		alive = false;
 		clearInterval(timer);

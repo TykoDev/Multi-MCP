@@ -283,7 +283,10 @@ export function workspaceSurfaces(workspaceId: string, options: WorkspaceSurface
 		}
 	}
 
-	const timer = setInterval(() => void load(), SURFACE_POLL_MS);
+	// A hidden tab asks nothing; the next tick after it shows again catches up.
+	const timer = setInterval(() => {
+		if (!document.hidden) void load();
+	}, SURFACE_POLL_MS);
 	void load();
 	return {
 		node,

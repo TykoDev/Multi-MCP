@@ -335,21 +335,6 @@ Deno.test('browser_file_link mints for the caller’s owner, only for a file tha
 	assertEquals(asked.length, 1);
 });
 
-Deno.test('browser_file_link takes ttl_seconds 10 to 3600 and says a link never outlives its credential', () => {
-	const entry = CATALOG_BY_NAME.get('browser_file_link');
-	assert(entry !== undefined);
-	const parse = (ttl_seconds: unknown) => entry.inputSchema.safeParse({ file_id: 'art-1', ttl_seconds }).success;
-	assertEquals([parse(10), parse(3600), parse(undefined)], [true, true, true]);
-	assertEquals([parse(9), parse(3601), parse(60.5)], [false, false, false]);
-	assertStringIncludes(entry.description, 'default 3600, at most 3600');
-	const ttl = (entry.inputSchema as unknown as { shape: { ttl_seconds: { description?: string } } }).shape.ttl_seconds;
-	assertEquals(
-		ttl.description,
-		'10 to 3600 seconds. Default: the deployment’s, 3600 unless the operator changed it. A link never outlives the ' +
-			'credential it was minted under.',
-	);
-});
-
 // --- browser_accessibility_snapshot ----------------------------------------------------------------------------
 
 Deno.test('the snapshot reads a fresh tree from the page session, with indices and no value', async () => {

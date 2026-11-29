@@ -56,7 +56,6 @@ export interface ButtonOptions {
 	readonly small?: boolean;
 	/** Where the tooltip of an icon-only button opens (default below). */
 	readonly tip?: 'top' | 'bottom' | 'left' | 'right';
-	readonly title?: string;
 	readonly type?: 'button' | 'submit';
 	readonly onClick?: (event: MouseEvent) => void;
 }
@@ -73,14 +72,12 @@ export function button(options: ButtonOptions): HTMLButtonElement {
 	const classes = [
 		'ttk-btn',
 		VARIANT_CLASSES[options.variant ?? ''],
-		options.variant ?? '',
 		options.iconOnly ? 'icon-only' : '',
 		options.small ? 'sm wa-size-s' : '',
 	].filter((name) => name !== undefined && name !== '').join(' ');
 	const node = el('button', {
 		class: classes,
 		type: options.type ?? 'button',
-		title: options.title,
 		'aria-label': options.iconOnly ? options.label : undefined,
 		'data-tip': options.iconOnly ? options.label : undefined,
 		'data-tip-placement': options.iconOnly ? options.tip : undefined,
@@ -389,7 +386,6 @@ export function panel(title: string, iconName: IconName, body: Node[], actions: 
 	return el('wa-card', { class: 'panel', 'with-header': true }, [header, el('div', { class: 'panel-body' }, body)]);
 }
 
-/** An illustration: a glyph inside orbit rings, for empty states and splash screens. */
 /** The Multi-MCP logo, served from `static/brand/` (CSP `img-src 'self'`). Decorative: its context names it. */
 export const BRAND_LOGO_URL = '/assets/brand/multi-mcp-logo.png';
 
@@ -407,6 +403,7 @@ export function brandIllustration(): HTMLElement {
 	]);
 }
 
+/** An illustration: a glyph inside orbit rings, for empty states and splash screens. */
 export function illustration(iconName: IconName, tone = ''): HTMLElement {
 	return el('div', { class: `illustration ${tone}`, 'aria-hidden': 'true' }, [
 		el('span', { class: 'ring r1' }),
@@ -450,30 +447,18 @@ export function dot(tone: Tone | string, meaning: string): HTMLElement {
 	return el('span', { class: `dot ${tone}`, role: 'img', 'aria-label': meaning, 'data-tip': meaning });
 }
 
-/** One key/value row with an icon, for the diagnostics panels. */
-export function kv(iconName: IconName, key: string, value: string | Node): HTMLElement {
-	return el('div', { class: 'kv' }, [
-		icon(iconName),
-		el('span', { class: 'kv-key', text: key }),
-		typeof value === 'string' ? el('span', { class: 'kv-val', text: value }) : value,
-	]);
-}
-
-/** An on/off indicator: a glyph and a colour, with the words as name and tooltip. */
-export function flag(on: boolean, yes = 'On', no = 'Off'): HTMLElement {
-	const text = on ? yes : no;
-	return el('span', { class: `flag ${on ? 'on' : 'off'}`, role: 'img', 'aria-label': text, 'data-tip': text }, [
-		icon(on ? 'circle-check' : 'circle-dashed'),
-	]);
+/** A stable tint (`hue-0` … `hue-5` in the stylesheet) derived from a name or an id. */
+export function hueOf(text: string): number {
+	let hash = 0;
+	for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+	return hash % 6;
 }
 
 /** Initials on a colour derived from the name (`wa-avatar`). */
 export function avatar(name: string, size: 'sm' | 'md' | 'lg' = 'md'): HTMLElement {
-	let hash = 0;
-	for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
 	const initials = name.split(/[\s._@-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') ||
 		'?';
-	return el('wa-avatar', { class: `ttk-avatar ${size} hue-${hash % 6}`, initials, label: name });
+	return el('wa-avatar', { class: `ttk-avatar ${size} hue-${hueOf(name)}`, initials, label: name });
 }
 
 /**
@@ -703,8 +688,7 @@ export interface SegmentedOption {
 
 /**
  * A segmented switch between a few named states — a `role=tablist` of `role=tab` buttons with `aria-selected`
- * on the active one. Worded by default (the Agents kind switch, the Resources Facts · Raw toggle); `worded=false`
- * keeps the icon-only form, where each label is the button's accessible name and tooltip.
+ * on the active one, each worded (the Agents kind switch, the Resources Facts · Raw toggle).
  *
  * Left/Right (and Home/End) move the selection and the focus together; only the active tab is in the Tab order.
  * `set` paints a selection without reporting it, for a caller that changed state by another route.
@@ -713,18 +697,10 @@ export function segmented(
 	options: ReadonlyArray<SegmentedOption>,
 	active: string,
 	onChange: (id: string) => void,
-	worded = true,
 ): { node: HTMLElement; set(id: string): void } {
 	let current = active;
 	const tabs = options.map((option) => {
-		const node = button({
-			label: option.label,
-			icon: option.icon,
-			variant: 'ghost',
-			small: true,
-			iconOnly: !worded,
-			tip: 'top',
-		});
+		const node = button({ label: option.label, icon: option.icon, variant: 'ghost', small: true });
 		node.setAttribute('role', 'tab');
 		node.setAttribute('data-id', option.id);
 		return node;
@@ -744,7 +720,7 @@ export function segmented(
 		onChange(id);
 	};
 	tabs.forEach((tab, index) => on(tab, 'click', () => choose(options[index]?.id ?? current, false)));
-	const node = el('div', { class: worded ? 'segmented worded' : 'segmented', role: 'tablist' }, tabs);
+	const node = el('div', { class: 'segmented worded', role: 'tablist' }, tabs);
 	on(node, 'keydown', (event) => {
 		const index = options.findIndex((option) => option.id === current);
 		const last = options.length - 1;

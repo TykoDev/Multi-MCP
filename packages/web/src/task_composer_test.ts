@@ -16,7 +16,6 @@ import { FakeTime } from '@std/testing/time';
 import type { McpTool } from './mcp.ts';
 import type { ProvidersResponse } from './api.ts';
 import {
-	ACP_TARGET,
 	AGENT_UNAVAILABLE,
 	defaultTarget,
 	delegateArgs,
@@ -54,7 +53,6 @@ async function withDocumentAsync<T>(fn: (document: FakeDocument) => Promise<T>):
 
 const PROVIDERS: ProvidersResponse = {
 	invocable: true,
-	acp: false,
 	default: 'openai-main',
 	providers: [
 		{
@@ -84,7 +82,7 @@ Deno.test('task_composer: the kind switch has the three kinds, worded, in metada
 	assertEquals(KIND_OPTIONS.map((option) => option.label), ['Ask agent', 'Run tool', 'Delegate']);
 });
 
-Deno.test('task_composer: target options — ACP only when reported, one per provider and model, unreachable disabled with its reason', () => {
+Deno.test('task_composer: target options — one per provider and model, unreachable disabled with its reason', () => {
 	const options = targetOptions(PROVIDERS);
 	assertEquals(options.map((option) => option.label), [
 		'OpenAI · gpt-4.1',
@@ -104,15 +102,11 @@ Deno.test('task_composer: target options — ACP only when reported, one per pro
 		provider: 'local',
 		model: 'llama3',
 	});
-	// The default provider's default model is chosen when no bridge is configured.
+	// The default provider's default model is chosen.
 	assertEquals(defaultTarget(options, PROVIDERS), 1);
-	// With a bridge, the coding agent comes first and is the default (§3.10: a bridge serves text without a selection).
-	const withAcp = targetOptions({ ...PROVIDERS, acp: true });
-	assertEquals(withAcp[0], { value: ACP_TARGET, label: 'Coding agent (ACP)', disabled: false, warn: false });
-	assertEquals(defaultTarget(withAcp, { ...PROVIDERS, acp: true }), 0); // D-158: an administrator's chosen model for the built-in agent comes before the default provider's default.
+	// D-158: an administrator's chosen model for the built-in agent comes before the default provider's default.
 	const chosen = { ...PROVIDERS, agent_default: { provider: 'openai-main', model: 'gpt-4.1' } };
 	assertEquals(options[defaultTarget(options, chosen)]?.model, 'gpt-4.1');
-	assertEquals(defaultTarget(withAcp, { ...chosen, acp: true }), 0);
 });
 
 Deno.test('task_composer: without model:invoke every provider option is disabled with "needs model:invoke" (F9)', () => {
@@ -123,13 +117,11 @@ Deno.test('task_composer: without model:invoke every provider option is disabled
 		assertEquals(option.warn, false, 'reachability is not shown to a caller who cannot use it');
 	}
 	assertEquals(defaultTarget(options, { ...PROVIDERS, invocable: false }), -1, 'nothing can be sent');
-	assertEquals(defaultTarget(targetOptions({ ...PROVIDERS, invocable: false, acp: true }), PROVIDERS), 0);
 });
 
 Deno.test('task_composer: a provider with no model list still gets one option', () => {
 	const options = targetOptions({
 		invocable: true,
-		acp: false,
 		default: null,
 		providers: [{ id: 'p', kind: 'anthropic', label: 'Anthropic', models: [], default_model: null, reachable: true }],
 	});
@@ -139,8 +131,6 @@ Deno.test('task_composer: a provider with no model list still gets one option', 
 Deno.test('task_composer: the three bodies — text with provider/model only when chosen; tool as one data part; delegate args', () => {
 	const options = targetOptions(PROVIDERS);
 	assertEquals(textTaskBody('hello', undefined), { message: 'hello' });
-	const acp = targetOptions({ ...PROVIDERS, acp: true })[0];
-	assertEquals(textTaskBody('hello', acp), { message: 'hello' }, 'the coding agent names no provider');
 	assertEquals(textTaskBody('hello', options[1]), { message: 'hello', provider: 'openai-main', model: 'gpt-4.1-mini' });
 	assertEquals(textTaskBody('hello', { value: 'p', label: 'P', disabled: false, warn: false, provider: 'p' }), {
 		message: 'hello',
@@ -152,7 +142,7 @@ Deno.test('task_composer: the three bodies — text with provider/model only whe
 	assertEquals(delegateArgs('reviewer', 'look at this'), { peer: 'reviewer', message: 'look at this' });
 });
 
-Deno.test('task_composer: D-156 — SlopLord follows the ACP agent, is gated on availability, scope and a default, sends agent', () => {
+Deno.test('task_composer: D-156 — SlopLord comes first, is gated on availability, scope and a default, sends agent', () => {
 	const agent = {
 		id: 'sloplord',
 		name: 'SlopLord',
@@ -169,8 +159,6 @@ Deno.test('task_composer: D-156 — SlopLord follows the ACP agent, is gated on 
 		agent: 'sloplord',
 	});
 	assertEquals(textTaskBody('fix it', options[0]), { message: 'fix it', agent: 'sloplord' });
-	// With a bridge reported, SlopLord follows the ACP agent.
-	assertEquals(targetOptions({ ...PROVIDERS, acp: true, agents: [agent] })[1]?.agent, 'sloplord');
 	// The default stays the default provider's default model: SlopLord is chosen, never imposed.
 	assertEquals(options[defaultTarget(options, PROVIDERS)]?.model, 'gpt-4.1-mini');
 	assertEquals(targetOptions({ ...PROVIDERS, agents: [{ ...agent, available: false }] })[0]?.reason, AGENT_UNAVAILABLE);

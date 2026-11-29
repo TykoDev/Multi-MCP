@@ -8,6 +8,7 @@ import { LIBRARY_OUTPUT, libraryTools, registerLibrary } from './library_tools.t
 import { createToolExecutor } from './server.ts';
 import { SessionRegistry } from './registry.ts';
 import { DEFAULT_SCOPES, type Scope, SCOPES } from './scopes.ts';
+import { decodeBase64 } from '@std/encoding/base64';
 import { encodeHex } from '@std/encoding/hex';
 import type { DownloadRecord } from '@tykotech/browser';
 import { captureSession, loadCapture } from '../fixtures/capture_session.ts';
@@ -157,6 +158,9 @@ Deno.test('library: resources and prompts are served over MCP to a files:read pr
 	const store = new LibraryStore({ dataDir: dir });
 	await store.initialize();
 	await store.writeBytes('readme.md', new TextEncoder().encode('# hi'));
+	// A binary file well past what spreading its bytes into one call could carry (about 64 KiB): it must still read.
+	const binary = new Uint8Array(512 * 1024).map((_, index) => (index * 7 + 1) % 256);
+	await store.writeBytes('blob.bin', binary);
 	await store.putSkill('plan', { 'SKILL.md': '---\nname: plan\ndescription: Plan work\n---\nPlan it.' });
 	await store.putPrompt('ask', { arguments: [{ name: 'q', required: true }], template: 'Q: {{q}}' });
 	const server = new McpServer({ name: 'test', version: 'test' });
@@ -171,6 +175,8 @@ Deno.test('library: resources and prompts are served over MCP to a files:read pr
 		assert(resources.resources.some((entry) => entry.uri === 'ttk://skill/plan'));
 		const read = await client.readResource({ uri: 'ttk://share/readme.md' });
 		assertEquals((read.contents[0] as { text: string }).text, '# hi');
+		const blob = await client.readResource({ uri: 'ttk://share/blob.bin' });
+		assertEquals(decodeBase64((blob.contents[0] as { blob: string }).blob), binary);
 		const prompts = await client.listPrompts();
 		assertEquals(prompts.prompts.map((entry) => entry.name).sort(), ['ask', 'skill:plan']);
 		const rendered = await client.getPrompt({ name: 'ask', arguments: { q: 'why' } });

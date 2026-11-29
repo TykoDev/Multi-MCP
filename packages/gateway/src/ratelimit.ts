@@ -34,23 +34,23 @@ export class RateLimiter {
 	}
 
 	/** Charges one request against a principal's bucket. */
-	charge(principal: string, cost = 1): RateDecision {
+	charge(principal: string): RateDecision {
 		const now = this.#now();
 		const bucket = this.#buckets.get(principal) ?? { tokens: this.#capacity, updatedAt: now };
 		const refill = (now - bucket.updatedAt) * this.#ratePerMs;
 		bucket.tokens = Math.min(this.#capacity, bucket.tokens + refill);
 		bucket.updatedAt = now;
 
-		if (bucket.tokens < cost) {
+		if (bucket.tokens < 1) {
 			this.#buckets.set(principal, bucket);
-			const deficit = cost - bucket.tokens;
+			const deficit = 1 - bucket.tokens;
 			return {
 				allowed: false,
 				retryAfter: Math.max(1, Math.ceil(deficit / this.#ratePerMs / 1000)),
 				remaining: 0,
 			};
 		}
-		bucket.tokens -= cost;
+		bucket.tokens -= 1;
 		this.#buckets.set(principal, bucket);
 		return { allowed: true, retryAfter: 0, remaining: Math.floor(bucket.tokens) };
 	}

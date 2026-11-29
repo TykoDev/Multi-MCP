@@ -69,14 +69,12 @@ const REGISTRY: Record<ProblemSlug, ProblemSpec> = {
 export class HttpProblem extends Error {
 	readonly slug: ProblemSlug;
 	readonly detail: string | undefined;
-	readonly headers: Record<string, string>;
 
-	constructor(slug: ProblemSlug, detail?: string, headers: Record<string, string> = {}) {
+	constructor(slug: ProblemSlug, detail?: string) {
 		super(detail ?? REGISTRY[slug].title);
 		this.name = 'HttpProblem';
 		this.slug = slug;
 		this.detail = detail;
-		this.headers = headers;
 	}
 
 	get status(): number {

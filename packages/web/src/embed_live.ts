@@ -36,12 +36,9 @@ import {
 	refusalWords,
 	toolErrorOf,
 } from './embed_bridge.ts';
+import { nextRetryDelayMs, RECOVERY_WINDOW_MS } from './reconnect.ts';
 import { LiveViewSocket } from './ws.ts';
 
-/** The control plane's reconnect policy (FRONTEND §2.3), restated because the viewer module brings the kit. */
-const RECONNECT_BASE_MS = 750;
-const RECONNECT_MAX_MS = 15_000;
-const RECOVERY_WINDOW_MS = 600_000;
 /** Reasons the server ends a view deliberately; retrying would argue with it. */
 const FINAL_REASONS = new Set(['session-closed', 'server-shutdown']);
 
@@ -395,7 +392,7 @@ function main(): void {
 			return;
 		}
 		attempt += 1;
-		const delay = Math.min(RECONNECT_BASE_MS * 2 ** (attempt - 1), RECONNECT_MAX_MS, remaining);
+		const delay = nextRetryDelayMs(attempt, remaining);
 		phase = 'reconnecting';
 		say(null, `Reconnecting in ${Math.max(1, Math.round(delay / 1000))} s — ${reason}`);
 		render();

@@ -15,7 +15,7 @@ export interface RunLogLine {
 	readonly title: string;
 	/** Short facts after the title (duration, tokens, stop reason), each a few words. */
 	readonly facts: readonly string[];
-	/** What the entry carries beyond its line (arguments, a result's text, a raw ACP update), or `null`. */
+	/** What the entry carries beyond its line (arguments, a result's text), or `null`. */
 	readonly detail: unknown;
 }
 
@@ -51,7 +51,7 @@ export function runLogLine(entry: RunLogEntry): RunLogLine {
 				glyph: 'inbox',
 				tone: '',
 				title: `Request received${str(entry.task_kind) === '' ? '' : ` · ${str(entry.task_kind)} task`}`,
-				facts: [backend, str(entry.backend) === 'acp' ? 'ACP agent' : '', via].filter(Boolean),
+				facts: [backend, via].filter(Boolean),
 				detail: null,
 			};
 		}

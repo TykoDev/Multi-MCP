@@ -15,56 +15,56 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **stdio and stateful-session clients see grouped tool lists by default.** A client that does not re-list on
   `tools/list_changed` sees only the `use_*` entry tools; set `TTK_MCP_TOOL_GROUPS=false` to keep the flat list. Tool
   names and parameters are unchanged.
-- **Secrets rest only encrypted, in `<TTK_DATA_DIR>/ttk.db` (D-154).** Set `TTK_DB_KEY_FILE` (32 bytes;
-  `deno task setup` or `doctor --new-db-key` writes one; Compose mounts `secrets/ttk_db_key`). With a data directory, a
-  providers file carrying a key or `TTK_SECRETS(_FILE)` refuses startup without it, and signed links default off without
-  it. The providers file and `TTK_SECRETS(_FILE)` are now seeds: copied into the database once, never re-read after that
-  unless `seed --force`.
-- **`admin` is no longer in the default grant (C7, D-098).** `DEFAULT_SCOPES` is `mcp:invoke`, `view:watch`,
-  `view:control`, `files:read`. API keys without `scopes`, the anonymous loopback principal and stdio clients (with
-  `TTK_ANON_SCOPES` unset) lose session, account and origin administration, diagnostics, `browser_close_all` and the
-  cross-principal audit read; name `admin` to keep them. Stored accounts keep it: the first start upgrades `users.json`
-  and a scope-less `TTK_ADMIN_USER` seed to version 2 with the previous grant written out. An account record without a
-  `scopes` array gets `DEFAULT_SCOPES`, never the explicit-only scopes (`evaluate`, `task`, `sandbox:execute`,
-  `agent:invoke`, `a2ui:publish`, …), which must be named (GW-2, D-065); `doctor --new-admin` takes `--scopes`.
-- **Every credential that names no scopes holds `files:read` (D-075),** the library's read scope; name an explicit
-  `scopes` array to withhold it. `files:write` is never implied.
-- **`TTK_ADMIN_USER` is a seed (D-074).** On the first start with `TTK_DATA_DIR` the record is copied into
+- **Secrets rest only encrypted, in `<TTK_DATA_DIR>/ttk.db`.** Set `TTK_DB_KEY_FILE` (32 bytes; `deno task setup` or
+  `doctor --new-db-key` writes one; Compose mounts `secrets/ttk_db_key`). With a data directory, a providers file
+  carrying a key or `TTK_SECRETS(_FILE)` refuses startup without it, and signed links default off without it. The
+  providers file and `TTK_SECRETS(_FILE)` are now seeds: copied into the database once, never re-read after that unless
+  `seed --force`.
+- **`admin` is no longer in the default grant.** `DEFAULT_SCOPES` is `mcp:invoke`, `view:watch`, `view:control`,
+  `files:read`. API keys without `scopes`, the anonymous loopback principal and stdio clients (with `TTK_ANON_SCOPES`
+  unset) lose session, account and origin administration, diagnostics, `browser_close_all` and the cross-principal audit
+  read; name `admin` to keep them. Stored accounts keep it: the first start upgrades `users.json` and a scope-less
+  `TTK_ADMIN_USER` seed to version 2 with the previous grant written out. An account record without a `scopes` array
+  gets `DEFAULT_SCOPES`, never the explicit-only scopes (`evaluate`, `task`, `sandbox:execute`, `agent:invoke`,
+  `a2ui:publish`, …), which must be named; `doctor --new-admin` takes `--scopes`.
+- **Every credential that names no scopes holds `files:read`,** the library's read scope; name an explicit `scopes`
+  array to withhold it. `files:write` is never implied.
+- **`TTK_ADMIN_USER` is a seed.** On the first start with `TTK_DATA_DIR` the record is copied into
   `<TTK_DATA_DIR>/users.json`, which is the authority from then on. An invalid `TTK_ADMIN_USER`/`TTK_ADMIN_USER_FILE`,
-  both forms set, or a present but invalid `secrets/ttk_admin_user.json` refuses startup (C6, D-099).
-  `doctor --new-admin` no longer overwrites `secrets/ttk_admin_user.json` without `--force` (D-154).
-- **The web UI signs in with an HttpOnly cookie (B4, D-097).** The `ttk.login` storage key is no longer read, so every
-  browser signs in once more. Cookie-authenticated changes need the `x-ttk-csrf` header and the server's own `Origin`.
-  Bearer clients are unchanged.
-- **`POST /api/v1/auth/login` with an API key answers with a `ttks_` session token, not the key (D-073),** bound to the
-  key and ended when it is rotated or removed; sessions live `TTK_LOGIN_TTL_S` (default seven days). A `ttks_` token
-  sent as `apiKey`/`token` is `400` (C14, D-099). Sign-in and password errors are `application/problem+json`: a failed
-  sign-in is `401 unauthenticated`, a missing credential `400 invalid-request`, repeated failures `429 rate-limited`
-  with `Retry-After`, a body over 16 KiB `413 payload-too-large` (D-078).
-- **API-key ids are constrained (GW-4):** at most 128 printable characters, never beginning `admin:`. A key file that
-  breaks the rule is refused at startup and on reload.
-- **`TTK_BROWSER_ARGS` is validated at startup (D-094).** An entry that is not a `--switch` refuses startup, as does a
+  both forms set, or a present but invalid `secrets/ttk_admin_user.json` refuses startup. `doctor --new-admin` no longer
+  overwrites `secrets/ttk_admin_user.json` without `--force`.
+- **The web UI signs in with an HttpOnly cookie.** The `ttk.login` storage key is no longer read, so every browser signs
+  in once more. Cookie-authenticated changes need the `x-ttk-csrf` header and the server's own `Origin`. Bearer clients
+  are unchanged.
+- **`POST /api/v1/auth/login` with an API key answers with a `ttks_` session token, not the key,** bound to the key and
+  ended when it is rotated or removed; sessions live `TTK_LOGIN_TTL_S` (default seven days). A `ttks_` token sent as
+  `apiKey`/`token` is `400`. Sign-in and password errors are `application/problem+json`: a failed sign-in is
+  `401 unauthenticated`, a missing credential `400 invalid-request`, repeated failures `429 rate-limited` with
+  `Retry-After`, a body over 16 KiB `413 payload-too-large`.
+- **API-key ids are constrained:** at most 128 printable characters, never beginning `admin:`. A key file that breaks
+  the rule is refused at startup and on reload.
+- **`TTK_BROWSER_ARGS` is validated at startup.** An entry that is not a `--switch` refuses startup, as does a
   sandbox-weakening switch (any `*sandbox*` switch, `--in-process-gpu`, `--disable-features` naming a sandbox or
   site-isolation feature), a site-isolation, web-security, file-access or unpacked-extension switch, `--js-flags` with
   V8 sandbox or `--allow-natives-syntax` flags, a launcher-owned switch (`--remote-debugging-*`,
   `--remote-allow-origins`, `--user-data-dir`) or a program-running switch (`*-cmd-prefix`, `*-launcher`,
   `--browser-subprocess-path`).
-- **With `TTK_ALLOWED_DOMAINS` set, the browser enforces it (D-095, D-115).** Every off-list document request — clicked
-  links, script and meta-refresh navigations, form posts, each redirect hop, pop-ups and iframes — is refused before it
-  is sent; the tab keeps its page and an unloaded pop-up is closed. `browser_navigate` and `browser_go_back` through a
-  refused redirect answer `navigation-blocked` naming the origin, only for their own request chain (R2-2). A page that
-  commits an off-list document anyway is parked on `about:blank`. `<secret>` in `browser_type`/`browser_fill` is checked
-  against the frame the keystrokes land in, and `browser_health`'s `browser_ok` counts browsers that answer a
-  `Browser.getVersion` probe, so a poll can take up to 2 s (D-096).
-- **Request bodies are capped before anything parses them (D-100, E-83):** over `TTK_MAX_BODY_KB` (default 256 KiB) on
-  `/api/v1/*` and `/a2a`, or over 4 MiB on `/mcp`, is `413 payload-too-large`.
-- **Live-view tickets (D-088):** a non-upgrade request to `/live/{id}/ws` answers `426` without consuming the ticket, an
-  unknown or wrong-session ticket answers `403 ticket-invalid` (was `401 unauthenticated`), and a foreign `Host` answers
+- **With `TTK_ALLOWED_DOMAINS` set, the browser enforces it.** Every off-list document request — clicked links, script
+  and meta-refresh navigations, form posts, each redirect hop, pop-ups and iframes — is refused before it is sent; the
+  tab keeps its page and an unloaded pop-up is closed. `browser_navigate` and `browser_go_back` through a refused
+  redirect answer `navigation-blocked` naming the origin, only for their own request chain. A page that commits an
+  off-list document anyway is parked on `about:blank`. `<secret>` in `browser_type`/`browser_fill` is checked against
+  the frame the keystrokes land in, and `browser_health`'s `browser_ok` counts browsers that answer a
+  `Browser.getVersion` probe, so a poll can take up to 2 s.
+- **Request bodies are capped before anything parses them:** over `TTK_MAX_BODY_KB` (default 256 KiB) on `/api/v1/*` and
+  `/a2a`, or over 4 MiB on `/mcp`, is `413 payload-too-large`.
+- **Live-view tickets:** a non-upgrade request to `/live/{id}/ws` answers `426` without consuming the ticket, an unknown
+  or wrong-session ticket answers `403 ticket-invalid` (was `401 unauthenticated`), and a foreign `Host` answers
   `400 host-forbidden` as problem+json.
-- **Agent tasks that wait more than 120 s to start fail (D-071),** and tasks and streams end when their submitting key
-  is rotated or removed, or the admin logs out. **A2A `SendMessage` is idempotent per principal (D-085):** a repeated
-  `messageId` returns the first task; a client that reused message ids must generate fresh ones.
-- **`deno task dev` no longer prompts (E-82):** it grants the resolved browser, `TTK_FFMPEG`, `tests/.scratch` and the
+- **Agent tasks that wait more than 120 s to start fail,** and tasks and streams end when their submitting key is
+  rotated or removed, or the admin logs out. **A2A `SendMessage` is idempotent per principal:** a repeated `messageId`
+  returns the first task; a client that reused message ids must generate fresh ones.
+- **`deno task dev` no longer prompts:** it grants the resolved browser, `TTK_FFMPEG`, `tests/.scratch` and the
   temporary directories and runs with `--no-prompt`, so a `TTK_DATA_DIR` outside those is refused.
 
 ### Security
@@ -73,21 +73,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   interfaces before its own script runs (child frames and pop-ups included), and Chromium launches with WebRTC's UDP off
   (`webrtc.ip_handling_policy = disable_non_proxied_udp`), leaving only TCP, which the resolver rules refuse for every
   off-list name and address. `<link rel=prefetch>` and `prerender` hints to off-list hosts are refused before they are
-  sent in every scope (D-139), and the launched profile starts with preloading off (R2-1).
+  sent in every scope, and the launched profile starts with preloading off.
 - **A stored browser secret never comes back out (Critical).** Every tool result, error and session resource has stored
   secret values replaced by `[secret]`, and a field a secret was filled into is masked like a password field (in the
   vendored DOM serializer).
 - **Docker sandbox backend: no cross-tenant file access after a session ends (Critical, `TTK_SANDBOX_BACKEND=docker`
   only).** A session ends only after its cleanup proves the container empty (otherwise the container is stopped), and
   file operations run inside a workspace's container while it runs. The backend holds the Engine socket, which is
-  root-equivalent (D-108): it is opt-in, mounted into the sandbox service only, warned about at every start, and every
-  container and exec body is validated. `/run/harbour` is read-only, only `/workspace` and `/home/sandbox` are writable,
-  and disk use is measured with the container paused and fails closed (E-90, E-91).
-- **A live sandbox shell cannot race the service's file operations out of its workspace (D-077).** While a workspace has
-  an open session, `sandbox_read`, `sandbox_write` and the listing run in a cage that sees only that checkout.
-  Workspaces enforce their disk budget while commands run, through unreadable directories, with a 6 GiB per-owner cap
-  (SB-1, D-072). The sandbox drops its read grant on its bearer after start-up and checks file identity on read and
-  write (SB-5).
+  root-equivalent: it is opt-in, mounted into the sandbox service only, warned about at every start, and every container
+  and exec body is validated. `/run/harbour` is read-only, only `/workspace` and `/home/sandbox` are writable, and disk
+  use is measured with the container paused and fails closed.
+- **A live sandbox shell cannot race the service's file operations out of its workspace.** While a workspace has an open
+  session, `sandbox_read`, `sandbox_write` and the listing run in a cage that sees only that checkout. Workspaces
+  enforce their disk budget while commands run, through unreadable directories, with a 6 GiB per-owner cap. The sandbox
+  drops its read grant on its bearer after start-up and checks file identity on read and write.
 - **`hono` 4.13.19** (was 4.13.14): GHSA-4m76-xfj5-7975, GHSA-46wx-v44x-9hh2, GHSA-3gg2-335m-rxc6, GHSA-h7mg-cq63-vhpq
   and GHSA-4h7h-rv7c-7m2v. None was reachable here; `deno audit` is clean.
 - **Live-view sockets end with their credential.** A socket re-checks the credential that minted its ticket every 300 s
@@ -95,35 +94,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   scopes or the credential closes it (4001 `unauthorized`). A viewer seat is reserved before the upgrade, so
   `TTK_MAX_VIEWERS` holds under concurrent upgrades; a client frame over 64 KiB closes the socket (1009). The socket
   never accepts the sign-in cookie.
-- **Agent tasks and A2UI and A2A streams are bound to the credential that started them (GW-1, GW-3, D-071, A6, D-106).**
-  They are re-authorized at start, before each tool call, and on key reload or sign-out; streams re-check every 300 s
-  and end at 1800 s. A2UI routes are gated by exact route (GW-6).
-- **The web UI's session token is out of page script's reach (B4, D-097):** an HttpOnly, `SameSite=Strict` cookie.
-  Cookie sign-in and cookie-authenticated changes must come from the server's exact origin, a cookie sign-in must be
-  `application/json`, and duplicate or malformed sign-in cookies are refused and cleared (E-88). The sign-in route has
+- **Agent tasks and A2UI and A2A streams are bound to the credential that started them.** They are re-authorized at
+  start, before each tool call, and on key reload or sign-out; streams re-check every 300 s and end at 1800 s. A2UI
+  routes are gated by exact route.
+- **The web UI's session token is out of page script's reach:** an HttpOnly, `SameSite=Strict` cookie. Cookie sign-in
+  and cookie-authenticated changes must come from the server's exact origin, a cookie sign-in must be
+  `application/json`, and duplicate or malformed sign-in cookies are refused and cleared. The sign-in route has
   per-source and per-username backoff with no hard lockout, equal failure timing for unknown and real accounts, and a
-  log line for every failed sign-in and account change (D-078); wrong current passwords on `POST /api/v1/auth/password`
-  count toward it.
+  log line for every failed sign-in and account change; wrong current passwords on `POST /api/v1/auth/password` count
+  toward it.
 - **The SPA document is not served from `/assets/`,** where it had no anti-framing headers; every asset now carries
   them. The SPA's CSP allows `connect-src 'self'` only.
 - **Request paths with dot segments, encoded slashes, empty segments or percent-encoded unreserved or control characters
-  are `400` (E-89),** so no spelling reaches a route past the body cap and the drain gate. Every JSON-typed body is
-  capped before it is parsed, on every path (D-100).
-- **`GET /api/v1/system/diagnostics` requires `admin` (D-070).**
-- **The sandbox token is a host-written, read-only secret in both containers (D-25),** so a compromised sandbox cannot
-  plant a link that makes the gateway send another secret file as its bearer.
+  are `400`,** so no spelling reaches a route past the body cap and the drain gate. Every JSON-typed body is capped
+  before it is parsed, on every path.
+- **`GET /api/v1/system/diagnostics` requires `admin`.**
+- **The sandbox token is a host-written, read-only secret in both containers,** so a compromised sandbox cannot plant a
+  link that makes the gateway send another secret file as its bearer.
 - **A stored provider key goes only to its own host.** A provider whose `base_url` is not its key's host is refused, as
   is keeping a key across a host or scheme change, a header named `host`, or a `base_url` with an empty `?` or `#`.
   Plain `http:` with a key is admitted to loopback, and with `allow_http` to a private address or a service name (an
   owner decision); that provider's start-up warning ends `its API key travels in plaintext`. `http:` to a public or
   link-local address is refused whatever the flag.
 - **`TTK_DB_KEY_FILE` inside `TTK_DATA_DIR` refuses start.**
-- **Chromium without its sandbox is one deliberate setting (D-094):** `TTK_CHROMIUM_NO_SANDBOX`, never set in the
-  images; it warns, shows in the diagnostics and is advertised to clients.
-- **Chromium and the recorder's ffmpeg receive secret-bearing environment names blank (D-127, D-143):** the `OTEL_*`
-  exporter settings, the inline `TTK_API_KEYS`, `TTK_SECRETS`, `TTK_ADMIN_USER` and `TTK_SANDBOX_TOKEN`,
-  `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `TTK_MODEL_API_KEY`, and the launcher's `CHROMIUM_FLAGS` and
-  `CHROMIUM_USER_FLAGS`. Proxy settings still pass through.
+- **Chromium without its sandbox is one deliberate setting:** `TTK_CHROMIUM_NO_SANDBOX`, never set in the images; it
+  warns, shows in the diagnostics and is advertised to clients.
+- **Chromium and the recorder's ffmpeg receive secret-bearing environment names blank:** the `OTEL_*` exporter settings,
+  the inline `TTK_API_KEYS`, `TTK_SECRETS`, `TTK_ADMIN_USER` and `TTK_SANDBOX_TOKEN`, `ANTHROPIC_API_KEY`,
+  `OPENAI_API_KEY`, `TTK_MODEL_API_KEY`, and the launcher's `CHROMIUM_FLAGS` and `CHROMIUM_USER_FLAGS`. Proxy settings
+  still pass through.
 - **Pages get no clipboard access** (it was granted to every origin without a prompt).
 - **Recording starts are reserved before the first await,** so two concurrent starts cannot orphan an encoder past the
   30-minute cap, nor two owners claim one name.
@@ -145,46 +144,45 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   every task** and the helpers shipped tasks run; the excused tooling tasks are listed with reasons. `dev` and `stdio`
   resolve their paths through the narrower `paths:serve` helper.
 - **CI** runs with `permissions: contents: read`, `persist-credentials: false`, and actions pinned to commit SHAs.
-- **Signed links (D-119, D-140)** are HMAC-SHA256 `v2` tokens. The route re-checks that the minting owner still holds
-  `mcp:invoke`, sends `Referrer-Policy: no-referrer` and `Cache-Control: no-store`, and never logs the URL. A link ends
-  early with its session (`404` once closed or recreated under the same id) and its credential (`401` once the API key
-  is removed or rotated, or the account's password changed or the account is disabled or removed); the token carries a
-  keyed credential epoch, never a credential.
-- **The inspection tools keep credentials out (D-116):** request-log values of credential-named headers are stored only
-  as `[redacted]`, and request bodies are never read. Without `network:read` every query and fragment in every header
-  value is cut, `path` drops `;matrix` parameters, and a `data:` URL shows only its media type; a `navigation` event's
-  `path` follows the same rules (NF-2). Every string the inspection tools return passes the server's secret redaction
-  before it is cut to its cap (R2-7). The accessibility snapshot never returns field values (D-120, R2-4).
-- **Every multi-round `requestState` is HMAC-sealed and bound to the method and the authenticated client (D-126).**
-- **No background task runs a tool that needs its caller, a person or the client in the loop (D-121, D-141).** Over MCP
+- **Signed links** are HMAC-SHA256 `v2` tokens. The route re-checks that the minting owner still holds `mcp:invoke`,
+  sends `Referrer-Policy: no-referrer` and `Cache-Control: no-store`, and never logs the URL. A link ends early with its
+  session (`404` once closed or recreated under the same id) and its credential (`401` once the API key is removed or
+  rotated, or the account's password changed or the account is disabled or removed); the token carries a keyed
+  credential epoch, never a credential.
+- **The inspection tools keep credentials out:** request-log values of credential-named headers are stored only as
+  `[redacted]`, and request bodies are never read. Without `network:read` every query and fragment in every header value
+  is cut, `path` drops `;matrix` parameters, and a `data:` URL shows only its media type; a `navigation` event's `path`
+  follows the same rules. Every string the inspection tools return passes the server's secret redaction before it is cut
+  to its cap. The accessibility snapshot never returns field values.
+- **Every multi-round `requestState` is HMAC-sealed and bound to the method and the authenticated client.**
+- **No background task runs a tool that needs its caller, a person or the client in the loop.** Over MCP
   (`agent_run_tool`), A2A, its HTTP+JSON binding, REST and A2UI buttons, a task naming the confirmation set, a sampling
   tool, `browser_request_human`, a live-view or MCP Apps ticket tool, `browser_file_link` or `agent_run_tool` fails
   before the tool runs, so no ticket or link URL is kept in `tasks.json` or push bodies; `TTK_A2UI_ACTIONS` naming one
   refuses startup.
-- **No refusal quotes a secret-bearing value (D-123, R1-1, E-109).** `TTK_API_KEYS` or `TTK_SECRETS` that is not valid
-  JSON is refused as `not valid JSON` (with the position), an invalid secret name is located by entry, a corrupt
-  storage-state file puts no cookie text into the log, and secret-provider failures never reveal the token, the value or
-  the reference path.
-- **The REST live-ticket mint narrows a body `origin` by the per-token origin overlay (D-040, R1-3);** outside it,
+- **No refusal quotes a secret-bearing value.** `TTK_API_KEYS` or `TTK_SECRETS` that is not valid JSON is refused as
+  `not valid JSON` (with the position), an invalid secret name is located by entry, a corrupt storage-state file puts no
+  cookie text into the log, and secret-provider failures never reveal the token, the value or the reference path.
+- **The REST live-ticket mint narrows a body `origin` by the per-token origin overlay;** outside it,
   `403 origin-forbidden`.
 - **`<secret>` typing at the focus follows focus into `<object>` and `<embed>` documents and refuses frames it cannot
-  name (D-096);** isolated-world context ids are not reused across navigations (E-93); an unbracketed IPv6 or `..` host
-  in `TTK_ALLOWED_DOMAINS` does not widen the browser's policy beyond the tools' (E-92).
-- **Git clones in the sandbox (D-131, D-132)** run a fixed script in the provisioning cage: https only, no redirects, no
-  hooks, every object checked, no submodules or tags. Every operation but `remove` on a provisioning workspace answers
-  `409 run_busy` (R3-1). Credentialed clones go through a service-side forwarder that serves upload-pack only, dials
-  checked public addresses and verifies TLS for the remote's name; the remotes file is read once and its grant revoked,
-  and credentials, JSON-escaped forms included, are cut from every log line (R3-8). The workspace diff runs git with
+  name;** isolated-world context ids are not reused across navigations; an unbracketed IPv6 or `..` host in
+  `TTK_ALLOWED_DOMAINS` does not widen the browser's policy beyond the tools'.
+- **Git clones in the sandbox** run a fixed script in the provisioning cage: https only, no redirects, no hooks, every
+  object checked, no submodules or tags. Every operation but `remove` on a provisioning workspace answers
+  `409 run_busy`. Credentialed clones go through a service-side forwarder that serves upload-pack only, dials checked
+  public addresses and verifies TLS for the remote's name; the remotes file is read once and its grant revoked, and
+  credentials, JSON-escaped forms included, are cut from every log line. The workspace diff runs git with
   `core.hooksPath=/dev/null`.
-- **MCP Apps embed tickets (D-134, D-135)** are origin-bound, single-use and live 30 s, limited to
-  `TTK_MCP_APPS_ORIGINS` narrowed by the per-token origin overlay. The embeds' inline code is pinned by hash in a
-  `default-src 'none'` CSP whose only connect source is the gateway's socket origin, and no spelling of
-  `/assets/embed_*` serves an embed as a page of the gateway origin (R1-2).
+- **MCP Apps embed tickets** are origin-bound, single-use and live 30 s, limited to `TTK_MCP_APPS_ORIGINS` narrowed by
+  the per-token origin overlay. The embeds' inline code is pinned by hash in a `default-src 'none'` CSP whose only
+  connect source is the gateway's socket origin, and no spelling of `/assets/embed_*` serves an embed as a page of the
+  gateway origin.
 - **A2A push notifications** are gated on `TTK_A2A_PUSH_ALLOWED_HOSTS`; private addresses are refused in configuration
-  and on every delivery; no redirects; bounded attempts; configs are re-validated on restore and before every delivery
-  (D-104, D-106). `agents/tasks.json` and `agents/surfaces.json` are mode 0600 and hold no scopes or credential
-  fingerprints; push tokens are sealed and never returned.
-- **Agent HTML is served under `sandbox; default-src 'none'` and framed with an empty sandbox attribute (D-111).**
+  and on every delivery; no redirects; bounded attempts; configs are re-validated on restore and before every delivery.
+  `agents/tasks.json` and `agents/surfaces.json` are mode 0600 and hold no scopes or credential fingerprints; push
+  tokens are sealed and never returned.
+- **Agent HTML is served under `sandbox; default-src 'none'` and framed with an empty sandbox attribute.**
 
 ### Added
 
@@ -196,23 +194,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   API key, the browser-secrets (`{}`) and git-remotes placeholders, the sandbox token — and `.env` from `.env.example`,
   and on an AppArmor host loads the sandbox's profile. `--only <names>` limits it to some files and, with `--force`,
   rotates exactly those. `secrets/` is `0700` and its files `0644`, so the containers read them without `sudo`. The
-  `client` key and the administrator hold the scopes the stack's features need (`mcp:invoke`, `view:watch`,
-  `view:control`, `files:read`, `files:write`, `sandbox:execute`, `agent:invoke`, `model:invoke`, `a2ui:publish`; the
-  administrator also `admin`); `DEFAULT_SCOPES` is unchanged. Every file is described in `secrets/README.md`.
-  **Upgrading:** run `deno task setup` before the next `docker compose up`; it adds the new files and keeps yours.
+  `client` key holds the scopes the stack's features need (`mcp:invoke`, `view:watch`, `view:control`, `files:read`,
+  `files:write`, `sandbox:execute`, `agent:invoke`, `model:invoke`, `a2ui:publish`), and the administrator account every
+  scope (`doctor --new-admin` too, `admin` always included); `DEFAULT_SCOPES` is unchanged. Every file is described in
+  `secrets/README.md`. **Upgrading:** run `deno task setup` before the next `docker compose up`; it adds the new files
+  and keeps yours.
+- **Admin recovery by regenerating the record.** An administrator record `setup --only admin --force` (or
+  `doctor --new-admin --force`) rewrites while the stack is down replaces that account's password and scopes at the next
+  start, re-enables it and ends its sign-ins; its API keys stay. `users.json` keeps a fingerprint of the record applied,
+  so an unchanged record never overrides what the web app changed since.
 - **The default Compose stack** runs the gateway and the coding sandbox, mounts browser-typed secrets
   (`TTK_SECRETS_FILE`) and credentialed git remotes (`TTK_SANDBOX_GIT_REMOTES_FILE`) from `setup`'s placeholders, reads
   `TTK_ALLOWED_DOMAINS` from `.env`, and gives the gateway `mem_limit: ${TTK_GATEWAY_MEMORY:-1536m}` and a heap of
   `${TTK_GATEWAY_HEAP_MB:-1024}` MiB.
-- **`ttk.db`, a SQLite database with sealed secrets (D-154).** It holds model providers, browser secrets and the
-  link-signing key (AES-256-GCM) and the agents' vector memory. New commands: `setup` and `seed` (both
-  `--force`/`-Force`), `doctor --new-db-key`, and `ttk` inside the gateway image; stdio opens the same database.
-  QUICK-START.md.
+- **`ttk.db`, a SQLite database with sealed secrets.** It holds model providers, browser secrets and the link-signing
+  key (AES-256-GCM) and the agents' vector memory. New commands: `setup` and `seed` (both `--force`/`-Force`),
+  `doctor --new-db-key`, and `ttk` inside the gateway image; stdio opens the same database. QUICK-START.md.
 - **Agent memory:** `memory_save`, `memory_search`, `memory_delete`, `memory_list` (built-in lexical embedder or a
   provider's `/embeddings`), `GET`/`PUT /api/v1/system/memory`.
 - **`doctor --new-key <id> --save`** adds (or replaces, by id) the record in `secrets/ttk_api_keys.json` in place, so
-  the running gateway admits the key without a restart. **`doctor --grant`** repairs an account's scopes offline
-  (D-098).
+  the running gateway admits the key without a restart. **`doctor --grant`** repairs an account's scopes offline.
 - **Every task has a description**, so `deno task` lists what each does.
 - **Grouped tool lists.** On stdio and on a 2025-era client's stateful session, `tools/list` starts with one entry tool
   per group — `use_browser`, `use_library`, `use_sandbox`, `use_agent`, `use_memory`, `use_a2ui`. Calling one adds that
@@ -223,87 +224,95 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   standalone stream carries `notifications/tools/list_changed`. Session records (no token or scope) survive a restart in
   `<TTK_DATA_DIR>/mcp/sessions.json`, so a reconnecting client is told to re-list. A scope change rebuilds that
   credential's sessions; a revoked credential closes them. A session answers only the principal that opened it.
-- **MCP protocol completeness (D-079–D-082, D-112–D-114, D-129).** A cancelled call stops the tool; calls past one
-  second send `notifications/progress` to a caller with a `progressToken`, with a total from `browser_run_task`,
-  `sandbox_exec`, `browser_wait_for` and `browser_download`; the stateful mount and stdio push `resources/list_changed`
-  and `resources/updated` (`resources/subscribe` is served); `completion/complete` completes session ids, resource
-  kinds, file ids, share paths and skill names; `tools_withheld` names every tool family; the sandbox is re-probed every
-  30 s, its tools appearing and disappearing with it. Every tool states `openWorldHint`, and mutating tools state
-  `destructiveHint` and `idempotentHint`. Every `sandbox_`, `agent_`, `a2ui_`, `file_`, `skill_` and `prompt_` tool has
-  a typed `outputSchema` inside `{ result }`.
-- **A library on the data volume (D-075):** `file_*` (list, stat, read, write, mkdir, delete, move), `skill_*` (list,
-  get, read_file, put, delete) and `prompt_*` (list, get, put, delete, render) tools; `ttk://share/{path}` and
+- **MCP protocol completeness.** A cancelled call stops the tool; calls past one second send `notifications/progress` to
+  a caller with a `progressToken`, with a total from `browser_run_task`, `sandbox_exec`, `browser_wait_for` and
+  `browser_download`; the stateful mount and stdio push `resources/list_changed` and `resources/updated`
+  (`resources/subscribe` is served); `completion/complete` completes session ids, resource kinds, file ids, share paths
+  and skill names; `tools_withheld` names every tool family; the sandbox is re-probed every 30 s, its tools appearing
+  and disappearing with it. Every tool states `openWorldHint`, and mutating tools state `destructiveHint` and
+  `idempotentHint`. Every `sandbox_`, `agent_`, `a2ui_`, `file_`, `skill_` and `prompt_` tool has a typed `outputSchema`
+  inside `{ result }`.
+- **A library on the data volume:** `file_*` (list, stat, read, write, mkdir, delete, move), `skill_*` (list, get,
+  read_file, put, delete) and `prompt_*` (list, get, put, delete, render) tools; `ttk://share/{path}` and
   `ttk://skill/{name}` resources; every stored prompt and skill served as a native MCP prompt; `/api/v1/share` routes
   for binary upload and download. New scopes `files:read` (default) and `files:write` (explicit).
-- **Browser tools.** `browser_network_log`, `browser_console_log` and `browser_har_export` (D-116; full URLs and
-  response bodies need the new explicit scope `network:read`); `browser_pdf` and server-made session artifacts (D-118,
-  D-119); `browser_save_to_share` (`files:write`); `browser_accessibility_snapshot` and `browser_performance` (D-120);
-  `browser_request_human` (D-124), which hands a session to a person through the live view, offered over HTTP while
-  `TTK_HUMAN_HANDOFF` is on (the default); `browser_file_link` and the public `GET`/`HEAD /api/v1/links/file` (D-119),
-  with `TTK_SIGNED_LINKS`, `TTK_SIGNED_LINK_TTL_S` (10–3600, default 3600) and `TTK_SIGNED_LINK_KEY_FILE`.
+- **Browser tools.** `browser_network_log`, `browser_console_log` and `browser_har_export` (full URLs and response
+  bodies need the new explicit scope `network:read`); `browser_pdf` and server-made session artifacts;
+  `browser_save_to_share` (`files:write`); `browser_accessibility_snapshot` and `browser_performance`;
+  `browser_request_human`, which hands a session to a person through the live view, offered over HTTP while
+  `TTK_HUMAN_HANDOFF` is on (the default); `browser_file_link` and the public `GET`/`HEAD /api/v1/links/file`, with
+  `TTK_SIGNED_LINKS`, `TTK_SIGNED_LINK_TTL_S` (10–3600, default 3600) and `TTK_SIGNED_LINK_KEY_FILE`.
   `browser_health.sessions.browser_unresponsive`; navigation events gain `blocked` and `containment`.
-- **Confirmations (D-125):** with `TTK_CONFIRM_DESTRUCTIVE` (default on), clients that declare form elicitation are
-  asked to confirm `browser_close_all`, `sandbox_delete`, `file_delete`, `skill_delete`, `prompt_delete`, `a2ui_delete`
-  and `memory_delete`; a refusal is the new tool error `user-declined`. `browser_fill_secret` lets a form-capable
-  client's human choose a permitted secret by name. `browser_run_task` hands its actions to clients that declare
-  `sampling.tools` (D-126).
-- **`TTK_ALLOWED_DOMAINS_SCOPE=all` (D-138):** with an allowlist, the browser refuses every off-list request before it
-  is sent — subresources, `fetch`/XHR (including `browser_evaluate`), beacons, workers and service workers — and a
-  resolver layer makes off-list names, IP literals and WebSockets unresolvable in a locally launched browser. Allowlist
-  entries a resolver rule cannot express are left out with a startup warning. The default, `documents`, is unchanged.
-- **`TTK_SESSION_OWNERSHIP=owner` (D-128)** binds each browser session to the principal that created it at every
-  surface; other principals get `unknown-session`, `admin` reaches everything, and `default` is per owner.
-- **External secret providers (D-123):** `TTK_API_KEYS_REF` and `TTK_SECRETS_REF` read API keys and browser secrets at
-  startup from HashiCorp Vault KV v2 or 1Password Connect (`TTK_VAULT_ADDR`, `TTK_VAULT_TOKEN_FILE`,
-  `TTK_VAULT_NAMESPACE`, `TTK_OP_CONNECT_URL`, `TTK_OP_CONNECT_TOKEN_FILE`, `TTK_SECRET_PROVIDER_CA_FILE`).
-- **Server identity (D-122):** a title, description, website and icon, plus per-credential `instructions`, on
-  `initialize` and `server/discover`; `server.json` (an MCP Registry entry, not published) and the
-  `io.modelcontextprotocol.server.name` image label.
-- **Accounts and sign-in (D-073, D-074, D-097):** user management over `/api/v1/users` and the Users screen (add,
-  scopes, account API keys, disable, password reset, sign-out everywhere; the last enabled administrator cannot be
-  removed); accounts and sign-ins persist in `TTK_DATA_DIR` (`users.json`, `logins.json` with token hashes only); cookie
-  sign-in with `"session": "cookie"` (`ttk_session`, or `__Host-ttk_session` on https) and the problem slug
-  `csrf-failed`; `TTK_LOGIN_TTL_S` (default 604800).
-- **`GET /metrics` (D-101)** with `TTK_METRICS=true`, readable with the new explicit scope `metrics:read` or `admin`.
-  Startup warns when no enabled account or key holds `admin`.
-- **The built-in model agent (D-143, D-144, D-158).** A text task runs inside the server on an OpenAI-compatible or
-  Anthropic provider: a bounded tool-calling loop over the caller's own taskable catalog, each call re-authorized and
-  passed through the scope, takeover-lock and confirmation checks (`max_steps` 24, `token_budget` 400 000, a 768 KiB
-  transcript), the key redacted from everything the task emits. Providers live in `ttk.db`, edited in System › Agents
-  (which can fetch a provider's model list) or seeded from `TTK_MODEL_PROVIDERS_FILE`; the gateway dials only their
-  `base_url`, with no redirects, and lists a host its `--allow-net` does not cover as `reachable: false`
-  (`no-net-grant`). The new `model:invoke` scope gates naming a provider, and is re-checked before every provider call.
-  `POST /api/v1/agent/tasks` and A2A take `provider` and `model` (a `model` without a `provider` is
-  `-32602 model requires provider`); every task carries `metadata` (`kind`, and for a text task `provider`, `model`,
-  `steps`, `usage`). `GET /api/v1/agent/providers`, `capabilities.tykotech.model`, per-agent settings at
-  `GET`/`PUT /api/v1/system/agents`, and `GET`/`PUT /api/v1/system/model-providers`
-  (`{ seed, store, default, providers }`). `gate:tasks` rule T6 refuses a shipped task that grants or sets a
-  provider-key variable.
-- **SlopLord, the built-in coding agent (D-156).** The model agent with a fixed coding prompt and tool list (sandbox,
-  memory and file-share tools, narrowed by the caller's scopes), served as its own A2A agent at `/a2a/agents/sloplord`
-  and as `agent: "sloplord"` on `/a2a` and `POST /api/v1/agent/tasks`. Needs the coding sandbox, a reachable default
-  provider, `agent:invoke`, `model:invoke`, `mcp:invoke` and `sandbox:execute`.
-- **Agent tasks and A2A (D-104–D-107, D-121).** `agent_run_tool` and `agent_list_tasks`; tasks and surfaces persist in
-  `agents/tasks.json` and `agents/surfaces.json` (unfinished work comes back `FAILED` "interrupted by restart" and is
-  never re-run); `TTK_AGENT_TASK_RETENTION_S` (default 86400) and `TTK_AGENT_TASK_TIMEOUT_S` (default 600); each owner
-  runs at most 2 of the 4 concurrent tasks. A2A push notifications with `TTK_A2A_PUSH_ALLOWED_HOSTS`,
-  `GetExtendedAgentCard` and `GET /a2a/v1/extendedAgentCard`, and the A2A HTTP+JSON binding at `/a2a/v1`.
-- **A2UI on the v0.9 basic catalog (D-111):** Image, Icon, List, Tabs, Modal, Slider, DateTimeInput, ChoicePicker,
-  Video, AudioPlayer and Text variants; `createSurface.theme` and an optional `workspaceId`; the `formatString` and
+- **Confirmations:** with `TTK_CONFIRM_DESTRUCTIVE` (default on), clients that declare form elicitation are asked to
+  confirm `browser_close_all`, `sandbox_delete`, `file_delete`, `skill_delete`, `prompt_delete`, `a2ui_delete` and
+  `memory_delete`; a refusal is the new tool error `user-declined`. `browser_fill_secret` lets a form-capable client's
+  human choose a permitted secret by name. `browser_run_task` hands its actions to clients that declare
+  `sampling.tools`.
+- **`TTK_ALLOWED_DOMAINS_SCOPE=all`:** with an allowlist, the browser refuses every off-list request before it is sent —
+  subresources, `fetch`/XHR (including `browser_evaluate`), beacons, workers and service workers — and a resolver layer
+  makes off-list names, IP literals and WebSockets unresolvable in a locally launched browser. Allowlist entries a
+  resolver rule cannot express are left out with a startup warning. The default, `documents`, is unchanged.
+- **`TTK_SESSION_OWNERSHIP=owner`** binds each browser session to the principal that created it at every surface; other
+  principals get `unknown-session`, `admin` reaches everything, and `default` is per owner.
+- **External secret providers:** `TTK_API_KEYS_REF` and `TTK_SECRETS_REF` read API keys and browser secrets at startup
+  from HashiCorp Vault KV v2 or 1Password Connect (`TTK_VAULT_ADDR`, `TTK_VAULT_TOKEN_FILE`, `TTK_VAULT_NAMESPACE`,
+  `TTK_OP_CONNECT_URL`, `TTK_OP_CONNECT_TOKEN_FILE`, `TTK_SECRET_PROVIDER_CA_FILE`).
+- **Server identity:** a title, description, website and icon, plus per-credential `instructions`, on `initialize` and
+  `server/discover`; `server.json` (an MCP Registry entry, not published) and the `io.modelcontextprotocol.server.name`
+  image label.
+- **Accounts and sign-in:** user management over `/api/v1/users` and the Users screen (add, scopes, account API keys,
+  disable, password reset, sign-out everywhere; the last enabled administrator cannot be removed); accounts and sign-ins
+  persist in `TTK_DATA_DIR` (`users.json`, `logins.json` with token hashes only); cookie sign-in with
+  `"session": "cookie"` (`ttk_session`, or `__Host-ttk_session` on https) and the problem slug `csrf-failed`;
+  `TTK_LOGIN_TTL_S` (default 604800).
+- **`GET /metrics`** with `TTK_METRICS=true`, readable with the new explicit scope `metrics:read` or `admin`. Startup
+  warns when no enabled account or key holds `admin`.
+- **The built-in model agent.** A text task runs inside the server on an OpenAI-compatible or Anthropic provider: a
+  bounded tool-calling loop over the caller's own taskable catalog, each call re-authorized and passed through the
+  scope, takeover-lock and confirmation checks (`max_steps` 24, `token_budget` 400 000, a 768 KiB transcript), the key
+  redacted from everything the task emits. Providers live in `ttk.db`, edited in System › Agents (which can fetch a
+  provider's model list) or seeded from `TTK_MODEL_PROVIDERS_FILE`; the gateway dials only their `base_url`, with no
+  redirects, and lists a host its `--allow-net` does not cover as `reachable: false` (`no-net-grant`). The new
+  `model:invoke` scope gates naming a provider, and is re-checked before every provider call. `POST /api/v1/agent/tasks`
+  and A2A take `provider` and `model` (a `model` without a `provider` is `-32602 model requires provider`); every task
+  carries `metadata` (`kind`, and for a text task `provider`, `model`, `steps`, `usage`). `GET /api/v1/agent/providers`,
+  `capabilities.tykotech.model`, per-agent settings at `GET`/`PUT /api/v1/system/agents`, and
+  `GET`/`PUT /api/v1/system/model-providers` (`{ seed, store, default, providers }`). `gate:tasks` rule T6 refuses a
+  shipped task that grants or sets a provider-key variable.
+- **SlopLord, the built-in coding agent.** The model agent with a fixed coding prompt and tool list (sandbox, memory and
+  file-share tools, narrowed by the caller's scopes), served as its own A2A agent at `/a2a/agents/sloplord` and as
+  `agent: "sloplord"` on `/a2a` and `POST /api/v1/agent/tasks`. Needs the coding sandbox, a reachable default provider,
+  `agent:invoke`, `model:invoke`, `mcp:invoke` and `sandbox:execute`. It may call `sandbox_delete` only with its owner's
+  approval: the task waits in `INPUT_REQUIRED`, the Agents chat shows **Approve** / **Deny permission**
+  (`POST /api/v1/agent/tasks/{id}/permission`), and the model is told whether the call was denied, timed out (five
+  minutes) or cancelled.
+- **Agent task run logs.** `GET /api/v1/agent/tasks/{id}/log` returns what happened inside a run — provider requests,
+  tool calls and results, approvals, peer requests, state changes — bounded (300 entries, 128 KiB) and kept with the
+  task in `agents/tasks.json`; Agents › Tasks shows it. `GET /api/v1/agent/tasks?workspace_id=<uuid>` lists the tasks
+  that name one coding workspace.
+- **Agent tasks and A2A.** `agent_run_tool` and `agent_list_tasks`; tasks and surfaces persist in `agents/tasks.json`
+  and `agents/surfaces.json` (unfinished work comes back `FAILED` "interrupted by restart" and is never re-run);
+  `TTK_AGENT_TASK_RETENTION_S` (default 86400) and `TTK_AGENT_TASK_TIMEOUT_S` (default 600); each owner runs at most 2
+  of the 4 concurrent tasks. A2A push notifications with `TTK_A2A_PUSH_ALLOWED_HOSTS`, `GetExtendedAgentCard` and
+  `GET /a2a/v1/extendedAgentCard`, and the A2A HTTP+JSON binding at `/a2a/v1`.
+- **A2UI on the v0.9 basic catalog:** Image, Icon, List, Tabs, Modal, Slider, DateTimeInput, ChoicePicker, Video,
+  AudioPlayer and Text variants; `createSurface.theme` and an optional `workspaceId`; the `formatString` and
   `formatNumber` functions, so a bound input drives computed text; a sandboxed `Html` component served by
   `GET /api/v1/a2ui/surfaces/{surfaceId}/html/{componentId}`; configured tool actions for buttons (`TTK_A2UI_ACTIONS`).
-  The current specification's basic catalog id is accepted like the older one.
-- **The coding sandbox:** live shell sessions (`sandbox_session_open`, `_input`, `_read`, `_close`; D-076) streamed over
+  The current specification's basic catalog id is accepted like the older one. `PATCH /api/v1/a2ui/surfaces/{id}` with
+  `{ workspaceId }` attaches a surface to a workspace (`null` detaches).
+- **The coding sandbox:** live shell sessions (`sandbox_session_open`, `_input`, `_read`, `_close`) streamed over
   `/api/v1/sandbox/sessions`; `sandbox_clone` from an `https://` URL on a host in `TTK_SANDBOX_GIT_HOSTS` or an operator
-  remote in `TTK_SANDBOX_GIT_REMOTES_FILE` (D-131, D-132); `sandbox_create` can seed from a share folder (`from_share`).
-  An opt-in Docker workspace backend (D-108–D-110): `TTK_SANDBOX_BACKEND=docker`, `docker-compose.sandbox-docker.yml`
-  and `docker/Dockerfile.sandbox-workspace` — a hardened container per workspace with `NetworkMode: none`; the sandbox's
+  remote in `TTK_SANDBOX_GIT_REMOTES_FILE`; `sandbox_create` can seed from a share folder (`from_share`). An opt-in
+  Docker workspace backend: `TTK_SANDBOX_BACKEND=docker`, `docker-compose.sandbox-docker.yml` and
+  `docker/Dockerfile.sandbox-workspace` — a hardened container per workspace with `NetworkMode: none`; the sandbox's
   `/healthz` answers `{ ok, backend, clone }`.
-- **MCP Apps, off by default (D-134–D-136).** With `TTK_MCP_APPS=watch|control`, `TTK_MCP_APPS_ORIGINS` and the optional
-  `TTK_MCP_APPS_DOMAIN`, the gateway serves the live-view, terminal and A2UI embeds and offers `browser_live_view`. The
-  terminal embed's **Attach** streams a shell session and the A2UI embed's **Follow live** renders every new revision,
-  over 30 s single-use tickets minted by the app-only `browser_live_ticket`, `sandbox_session_ticket` and
-  `a2ui_surface_ticket` and redeemed by `/live/{id}/ws`, `/live/terminal/{id}/ws` and `/live/surface/{id}/ws`.
+- **MCP Apps, on by default (`control`) wherever the embeds are built.** With `TTK_MCP_APPS`, `TTK_MCP_APPS_ORIGINS` and
+  the optional `TTK_MCP_APPS_DOMAIN`, the gateway serves the live-view, terminal and A2UI embeds and offers
+  `browser_live_view`. The terminal embed's **Attach** streams a shell session and the A2UI embed's **Follow live**
+  renders every new revision, over 30 s single-use tickets minted by the app-only `browser_live_ticket`,
+  `sandbox_session_ticket` and `a2ui_surface_ticket` and redeemed by `/live/{id}/ws`, `/live/terminal/{id}/ws` and
+  `/live/surface/{id}/ws`.
 - **Browser memory and usage.** `GET /api/v1/system/usage` reports each session's browser memory (Chromium's own dump
   over CDP); `TTK_MEMORY_LIMIT` is the limit the Sessions screen's meters use.
 - **Reporting:** `capabilities.tykotech` gains `sessions.ownership`, `browser.sandboxed`, `sandbox` and `model`; the
@@ -317,36 +326,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `Mcp-Name` where the method names a tool, resource or prompt), and `initialize` under a modern header is refused. The
   SDK's clients send them; nothing changes for the 2025 era or the web app.
 - **Brand: Multi-MCP.** The display name "TykoTech MCP" is now "Multi-MCP" (page title, `serverInfo.title`,
-  instructions, A2A card); the wire name `tykotech-mcp` is unchanged (E-117).
-- **The web app is redesigned (D-089–D-093, D-159).** It is built on Web Awesome 3.14 with Lucide icons, in dark and
-  light themes, with a rail of five sections: **Sessions** (session cards with memory, Watch and Close; admin memory
-  meters; the Live View; Workspaces with a file tree, an editor and a live shell), **Resources** (the file share),
-  **Agents** (a chat where every send starts its own task, `#/agents/chat/<task>`, with your tasks beside it, and the
-  A2UI **Surfaces**), **Users**, and **System** (Overview, Agents for model providers, Configuration). Destructive
-  actions confirm in a popover. The Live View's URL field also navigates while nobody holds the session. Every screen
-  but Connect, Sessions and the Live View is a lazy chunk with its own stylesheet; first paint stays under 160 KB of
-  gzip JavaScript and 50 KB of gzip CSS.
+  instructions, A2A card); the wire name `tykotech-mcp` is unchanged.
+- **The web app is redesigned.** It is built on Web Awesome 3.14 with Lucide icons, in dark and light themes, with a
+  rail of five sections: **Sessions** (session cards with memory, Watch and Close; admin memory meters; the Live View;
+  Workspaces with a file tree, an editor, a live shell and the workspace's A2UI surfaces), **Resources** (one tree of
+  everything the credential reaches, each group with its tools), **Agents** (a **Chat** where every send starts its own
+  task, `#/agents/chat/<task>`, and **Tasks** with each task's run log), **Users**, and **System** (Overview, MCP,
+  Agents, Configuration). Destructive actions confirm in a popover. The Live View's URL field also navigates while
+  nobody holds the session. Every screen but Connect, Sessions and the Live View is a lazy chunk with its own
+  stylesheet; first paint stays under 160 KB of gzip JavaScript and 50 KB of gzip CSS. After a redeploy an open tab
+  whose screen chunk is gone reloads itself once; an unknown route while signed in opens `#/sessions`.
 - **In the default scope an allowlisted browser briefly pauses fetch, XHR and EventSource requests for inspection (about
-  0.5 ms each, D-139).** A refused subresource or hint appears in `browser_network_log` as
+  0.5 ms each).** A refused subresource or hint appears in `browser_network_log` as
   `net::ERR_BLOCKED_BY_CLIENT.Inspector` and in the log at `info` (origin only, rate-limited).
-- **Every coding-sandbox tool names a failure by the sandbox's code in fixed words (FXC-N1).**
-- **Finished agent tasks are kept 24 h by default (was 1 h); execution bounds follow the task's kind (D-104, D-105):**
-  `sandbox_exec` timeout + 150 s, `browser_wait_for` timeout + 30 s, other tools 120 s, text and delegation
-  `TTK_AGENT_TASK_TIMEOUT_S`. The agent card says `extendedAgentCard: true` and lists the HTTP+JSON interface.
-- **`users.json` is schema version 2 with a one-time upgrade (D-098);** the bind policy counts user accounts as
-  credentials (C9, D-099). Traversal spellings of file ids answer `400` instead of `404` (E-89).
-- **`TTK_MAX_BODY_KB` is enforced (D-100).** Base images are pinned by digest, and every image and CI run Deno 2.9.7.
-- **`deno task dev`, `stdio` and `doctor` deny FFI first (E-103);** `dev` and `stdio` grant the resolved browser and
-  `TTK_FFMPEG`, pin `TTK_BROWSER_PATH` and run with `--no-prompt` (E-82). The task gate enforces `--deny-ffi` on each
-  Deno invocation's own flags (rule T4). `deno task test:unit` includes `packages/cli/`.
-- **`test:compose` requires `--tag <t>` and runs images built from this tree (E-112);** deployed tags are refused and
-  nothing is pulled.
-- **`deno task build:web` also writes the MCP Apps embeds (`dist/embed_*.html`, D-135);** `/assets/embed_*` is not
-  served (D-134).
-- **`accept_downloads` applies at run time (E-77);** the serializer no longer treats `pointer-events: none` layers as
-  covering (E-76); `browser_element_at` and the live view's hover resolve pseudo-element hits (D-096).
+- **Every coding-sandbox tool names a failure by the sandbox's code in fixed words.**
+- **Finished agent tasks are kept 24 h by default (was 1 h); execution bounds follow the task's kind:** `sandbox_exec`
+  timeout + 150 s, `browser_wait_for` timeout + 30 s, other tools 120 s, text and delegation `TTK_AGENT_TASK_TIMEOUT_S`.
+  The agent card says `extendedAgentCard: true` and lists the HTTP+JSON interface.
+- **`users.json` is schema version 2 with a one-time upgrade;** the bind policy counts user accounts as credentials.
+  Traversal spellings of file ids answer `400` instead of `404`.
+- **`TTK_MAX_BODY_KB` is enforced.** Base images are pinned by digest, and every image and CI run Deno 2.9.7.
+- **`deno task dev`, `stdio` and `doctor` deny FFI first;** `dev` and `stdio` grant the resolved browser and
+  `TTK_FFMPEG`, pin `TTK_BROWSER_PATH` and run with `--no-prompt`. The task gate enforces `--deny-ffi` on each Deno
+  invocation's own flags (rule T4). `deno task test:unit` includes `packages/cli/`.
+- **`test:compose` requires `--tag <t>` and runs images built from this tree;** deployed tags are refused and nothing is
+  pulled.
+- **`deno task build:web` also writes the MCP Apps embeds (`dist/embed_*.html`);** `/assets/embed_*` is not served.
+- **`accept_downloads` applies at run time;** the serializer no longer treats `pointer-events: none` layers as covering;
+  `browser_element_at` and the live view's hover resolve pseudo-element hits.
 - **The coverage gate is 60%** line coverage over `packages/mcp` and `packages/gateway` (was 80%).
-- **The documentation is five pages:** `docs/guide.md`, `docs/security.md`, `docs/development.md` and
+- **The documentation is six pages:** `docs/guide.md`, `docs/security.md`, `docs/development.md` and
   `docs/reference/{mcp,api,environment-variables}.md`.
 
 ### Removed
@@ -360,13 +369,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `build:image:slim`, `test:compile` and `test:container:slim` tasks are gone; one image ships.
 - **The ACP agent runner.** `docker-compose.agents.yml`, `docker/Dockerfile.agent-runner`, the `acp` command and task,
   the `agent_prompt` tool, the `TTK_AGENT_BRIDGE_*`, `TTK_AGENT_DEFAULT`, `TTK_AGENT_AUTH_METHOD` and
-  `TTK_AGENT_MCP_URL` variables, delegated `ttkd_` bearers and the task permission flow are gone. Text tasks run on the
-  built-in model agent.
+  `TTK_AGENT_MCP_URL` variables and delegated `ttkd_` bearers are gone. Text tasks run on the built-in model agent.
 - **`docker-compose.sandbox.yml`.** The coding sandbox runs in `docker-compose.yml`, which mounts
   `secrets/ttk_sandbox_token` read-only into the gateway and the sandbox. The gateway no longer `depends_on` the
-  sandbox: it starts without it and offers the sandbox tools while the sandbox answers (D-25). **Upgrading:** drop
+  sandbox: it starts without it and offers the sandbox tools while the sandbox answers. **Upgrading:** drop
   `-f docker-compose.sandbox.yml` from your command and run `deno task setup` once before `docker compose up -d`.
-- **`GET /api/v1/agent/tasks/{id}/events`.** Follow a task over A2A streaming or poll `GET /api/v1/agent/tasks/{id}`.
 - **The `admin:generate` task.** `setup` creates the administrator; `doctor --new-admin <user> --force` replaces one.
 - **The old documentation tree and the hand-maintained SBOM** (`docs/guides/`, `docs/concepts/`, `docs/design/`,
   `docs/index.md`, `docs/reference/sbom.md` and its CycloneDX file); `deno.lock` and the digest-pinned images are the
@@ -377,8 +384,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **A2A errors say the same thing on every binding, as A2A 1.0 specifies.** Cancelling a finished task answered `409`
   over HTTP+JSON but a bare `400` with no detail on `/api/v1/agent/tasks/{id}/cancel`. Now every binding takes its
   status from the spec's table (`400` here) and gives the runtime's message:
-  `Task cannot be canceled: it has already
-  ended (completed)`. HTTP+JSON errors are `google.rpc.Status` bodies with an
+  `Task cannot be canceled: it has already ended (completed)`. HTTP+JSON errors are `google.rpc.Status` bodies with an
   `ErrorInfo` reason, and JSON-RPC errors carry the same `ErrorInfo` in `data`. An unconfigured extended card is
   `-32007`, and a scope the runtime refuses is `403` over HTTP.
 - **The takeover lock is proven over the whole catalog.** A test now walks every mutating tool and requires
@@ -407,8 +413,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The coding sandbox starts on AppArmor hosts (Ubuntu, Debian; AppArmor 4 included).** Docker's `docker-default`
   profile denies every mount, so bubblewrap could not build a cage. The sandbox now runs under `tykotech-sandbox`
   (`docker/apparmor-sandbox`): `docker-default` with only that denial lifted, pinned to the 3.0 policy ABI.
-  `deno task
-  setup` installs and loads it through `sudo` on an AppArmor host, and when it cannot, exits 1 naming
+  `deno task setup` installs and loads it through `sudo` on an AppArmor host, and when it cannot, exits 1 naming
   AppArmor as the cause, with the commands to run by hand. **Upgrading:** on an AppArmor host, run
   `deno task setup --only apparmor` before the next `docker compose up`. Hosts without AppArmor need nothing.
 - **API-key reload works in the containers.** `docker/seccomp-chromium.json` lacked `inotify_init1`, so the key-file
@@ -425,26 +430,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   session is created by the first tool that opens a page (same `unknown-session` code).
 - **Every tool: a value sent as JSON text where the schema wants a number, boolean, object or array** (`{"limit": "5"}`)
   is read as the value it spells and validated again, instead of failing with `expected number, received string`.
-- **A late `browser_run_task` answer for a replaced run no longer drives the new run (F3, D-126).**
-- **A HEAD on `/api/v1/sessions/{id}/files/{fileId}` releases the file at once (K-2)**; it held the file lease until the
+- **A late `browser_run_task` answer for a replaced run no longer drives the new run.**
+- **A HEAD on `/api/v1/sessions/{id}/files/{fileId}` releases the file at once**; it held the file lease until the
   session closed.
-- **Live View: a ticket refused as `unknown-session` ends the view at once (RV-2)**, with one way back, instead of
-  retrying for ten minutes.
-- **The control plane runs Zod `jitless` from its entry (K-5)**, so the first Live View no longer reports a
-  `script-src eval` violation.
-- **`browser_head` reports refused, TLS and DNS failures as `refused`, `tls` and `dns` (K-8, D-042)** instead of
-  `protocol`.
-- **Diagnostics `hasAdminUser` is `true` only when an enabled account holds `admin` (RV-14).**
+- **Live View: a ticket refused as `unknown-session` ends the view at once**, with one way back, instead of retrying for
+  ten minutes.
+- **The control plane runs Zod `jitless` from its entry**, so the first Live View no longer reports a `script-src eval`
+  violation.
+- **`browser_head` reports refused, TLS and DNS failures as `refused`, `tls` and `dns`** instead of `protocol`.
+- **Diagnostics `hasAdminUser` is `true` only when an enabled account holds `admin`.**
 - **Sign-out clears the cookie even if the server cannot end the session and is never rate-limited;** share uploads keep
-  their content type, so binary files no longer fail as invalid JSON; `/api/v1/auth/me` is not cacheable (D-097, E-88).
-- **`browser_element_at` answered `none` under `pointer-events: none` covers, icon `::before` glyphs and stretched links
-  (A1, D-096); `browser_health` reported a wedged Chromium healthy (A4); `accept_downloads` was always unsupported (A3,
-  E-77).**
-- **A `sandbox_exec` submitted as an A2A or REST task is no longer cut at 120 s (C4, D-105).** The sandbox client keeps
-  `file_timeout` and `file_failed` instead of reporting `unavailable` (C15, D-110).
-- **`deno task stdio` can launch a browser when an MCP client starts it (E-82).**
-- **Finished agent tasks no longer hold the task caps for their retention (AG-1);** plus sandbox fixes SB-3, SB-4 and
-  SB-6 to SB-10.
+  their content type, so binary files no longer fail as invalid JSON; `/api/v1/auth/me` is not cacheable.
+- **`browser_element_at` answered `none` under `pointer-events: none` covers, icon `::before` glyphs and stretched
+  links; `browser_health` reported a wedged Chromium healthy; `accept_downloads` was always unsupported.**
+- **A `sandbox_exec` submitted as an A2A or REST task is no longer cut at 120 s.** The sandbox client keeps
+  `file_timeout` and `file_failed` instead of reporting `unavailable`.
+- **`deno task stdio` can launch a browser when an MCP client starts it.**
+- **Finished agent tasks no longer hold the task caps for their retention.**
+- **`browser_wait_for` with `until: { dialog: true }` arms dialog handling while it waits,** so the dialog it reports is
+  held and `browser_handle_dialog` can answer it by the returned `dialog_id`; before, the policy answered it first and
+  the event carried an empty id.
+- **The sign-in form sends the password exactly as typed** (leading and trailing spaces included) and asks for the
+  password instead of sending a bare username as an API key.
 
 ## [0.2.0] - 2026-09-10
 

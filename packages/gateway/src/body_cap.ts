@@ -40,20 +40,21 @@ export function bodyCapOf(
 }
 
 /**
- * The whole body of `request`, counted as it arrives: `'too-large'` past `max` (the stream is cancelled, never
- * drained), `null` when there is no body.
+ * The whole body of a request — or of an upstream response (a memory or secret provider's answer) — counted as it
+ * arrives: `'too-large'` past `max` (the stream is cancelled, never drained), `null` when there is no body. The one
+ * bounded reader of the gateway, so every cap behaves alike.
  */
 export async function readCappedBody(
-	request: Request,
+	message: Request | Response,
 	max: number,
 ): Promise<Uint8Array<ArrayBuffer> | 'too-large' | null> {
-	const declared = Number(request.headers.get('content-length') ?? '');
+	const declared = Number(message.headers.get('content-length') ?? '');
 	if (Number.isFinite(declared) && declared > max) {
-		await request.body?.cancel().catch(() => {});
+		await message.body?.cancel().catch(() => {});
 		return 'too-large';
 	}
-	if (request.body === null) return null;
-	const reader = request.body.getReader();
+	if (message.body === null) return null;
+	const reader = message.body.getReader();
 	const chunks: Uint8Array[] = [];
 	let size = 0;
 	for (;;) {

@@ -25,8 +25,8 @@ the live-view socket. REST routes, problem documents and the data model: [HTTP A
 
 `/mcp` is mounted only when a credential is configured or the bind is loopback. It takes one of this server's own bearer
 credentials; a missing or invalid one answers `401` with `WWW-Authenticate: Bearer`; one without `mcp:invoke` answers
-`403 forbidden-scope`. The server publishes no OAuth metadata, verifies no third-party tokens, issues no tokens and
-registers no clients. stdio has no live view, event streams, recorder, signed links, handoff or MCP Apps.
+`403 forbidden-scope`; there is no OAuth flow ([not implemented](#not-implemented)). stdio has no live view, event
+streams, recorder, signed links, handoff or MCP Apps.
 
 ## Capabilities
 
@@ -112,7 +112,7 @@ per group the credential holds an available tool in (`TTK_MCP_TOOL_GROUPS`, defa
 | `browser_scroll`           |            | ✎ | Scroll by viewport heights.                                                                                                                        |
 | `browser_scroll_to`        |            | ✎ | Scroll to absolute CSS-pixel coordinates.                                                                                                          |
 | `browser_scroll_into_view` |            | ✎ | Bring one element into view.                                                                                                                       |
-| `browser_handle_dialog`    |            | ✎ | Answer a held JavaScript dialog by `dialog_id` (needs a `dialog` event subscriber).                                                                |
+| `browser_handle_dialog`    |            | ✎ | Answer a held JavaScript dialog by `dialog_id` (needs a `dialog` subscriber: [Dialogs](#browser-sessions)).                                        |
 | `browser_fill_secret`      |            | ✎ | Fill a secret into a text or password field; checked against the frame's origin and audited.                                                       |
 | `browser_evaluate`         | `evaluate` | ✎ | Run a JavaScript expression in a frame (1 s, 64 KiB result, audited by size and digest).                                                           |
 | `browser_run_task`         | `task`     | ✎ | Complete a task autonomously with **your** model via MCP sampling; `resume` continues a paused run.                                                |
@@ -523,9 +523,10 @@ Records are `{ kind, seq, at, tab_id, payload }`, the same as the SSE stream at 
 | `focus`, `input`, `console`                                                                                                     | no     | yes |
 
 The ring holds 512 records or 256 KiB; a reader that falls behind gets a `gap` record. Cursors are `<epoch>:<seq>`.
-Subscribing to `dialog` switches dialogs to manual handling so `browser_handle_dialog` can answer them.
+Subscribing to `dialog` holds dialogs for `browser_handle_dialog` ([Dialogs](#browser-sessions)).
 
 ## Not implemented
 
 MCP tasks (`tasks/*`; use `agent_run_tool`), prompt-argument completions, roots, `logging/setLevel`, OAuth 2.1
-authorization and its step-up challenges.
+authorization and its step-up challenges: the server publishes no OAuth metadata, verifies no third-party tokens, issues
+no tokens and registers no clients; it takes only its own bearer credentials.

@@ -87,7 +87,7 @@ export class ApiKeyFileWatcher {
 	 * Re-reads the file and applies it. Exposed so a test can drive the reload without a filesystem event, and so
 	 * `start` and the debounce have one body between them rather than two.
 	 */
-	async reload(): Promise<'applied' | 'unchanged' | 'refused' | 'failed'> {
+	async reload(): Promise<'applied' | 'refused' | 'failed'> {
 		const read = this.#options.readFile ?? ((path: string) => Deno.readTextFile(path));
 		let records: readonly ApiKeyRecord[];
 		try {

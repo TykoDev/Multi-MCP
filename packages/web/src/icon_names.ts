@@ -216,7 +216,8 @@ export const ICONS = {
 	model: 'bot-message-square',
 	delegate: 'arrow-right-left',
 	// D-152: the agent surfaces in the Resources tree and System's Agents tab — A2A (a tower that answers peers),
-	// peers (a route between points), the ACP bridge (a cable to a local agent), a provider's settings, a tool leaf.
+	// peers (a route between points), the agent runtime (a cable to the sandbox; the key's name is historical and
+	// stays, since A2UI surfaces may name it), a provider's settings, a tool leaf.
 	a2a: 'radio-tower',
 	peers: 'waypoints',
 	acp: 'cable',

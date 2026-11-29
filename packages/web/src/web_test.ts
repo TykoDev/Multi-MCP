@@ -18,7 +18,7 @@ import { CUSTOM_ICONS, ICONS, SCOPE_GLYPHS, scopeIcon, SYSTEM_ICONS } from './ic
 import { fuzzyScore } from './palette.ts';
 import { SECTIONS } from './shell.ts';
 import { variantOf } from './ui.ts';
-import { nextRetryDelayMs, RECOVERY_WINDOW_MS } from './views.ts';
+import { nextRetryDelayMs, RECOVERY_WINDOW_MS } from './reconnect.ts';
 import { EmbedBridge, safeStyleValue, toolErrorOf } from './embed_bridge.ts';
 import { EMBED_ICONS } from './embed_icons.ts';
 import { appOnly } from './tool_visibility.ts';
@@ -171,13 +171,13 @@ Deno.test('web: requests ride the cookie same-origin and carry the CSRF value on
 		return Promise.resolve(reply(200, {}));
 	}) as typeof fetch;
 	try {
-		const { api, clearSession, hasSession, isSignedIn, send, setSession } = await import('./api.ts');
+		const { api, clearSession, isSignedIn, send, setSession } = await import('./api.ts');
 		const login = await api.login({ username: 'a', password: 'b' });
 		const sent = JSON.parse(String(calls[0]?.init.body)) as Record<string, unknown>;
 		assertEquals(sent.session, 'cookie', 'the SPA always asks for a cookie sign-in');
 		assertEquals('token' in (login as unknown as Record<string, unknown>), false);
 		setSession({ csrf: login.csrf ?? '', user: login.user });
-		assertEquals([isSignedIn(), hasSession()], [true, true]);
+		assertEquals(isSignedIn(), true);
 
 		await send('/api/v1/sessions');
 		await send('/api/v1/sessions', { method: 'POST', body: '{}' });
@@ -743,7 +743,7 @@ Deno.test('web (AC40, F17): build:web bundles the embeds in the task, chained wi
 	// The embed step holds what the icon step holds, and no more.
 	assertStringIncludes(
 		build,
-		'deno run --allow-read=packages/web --allow-write=packages/web/dist scripts/build_embed.ts',
+		'deno run --deny-ffi --allow-read=packages/web --allow-write=packages/web/dist scripts/build_embed.ts',
 	);
 });
 

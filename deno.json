@@ -102,7 +102,7 @@
 		},
 		"build:web": {
 			"description": "Bundle the web app and the MCP Apps embeds into packages/web/dist",
-			"command": "rm -rf packages/web/dist && deno bundle --platform browser --minify --code-splitting --outdir packages/web/dist packages/web/src/app.ts && deno bundle --platform browser --minify --outdir packages/web/dist packages/web/src/styles/app.css && deno bundle --platform browser --minify --outdir packages/web/dist/screens packages/web/src/styles/screens/tools.css packages/web/src/styles/screens/resources.css packages/web/src/styles/screens/agents.css packages/web/src/styles/screens/users.css packages/web/src/styles/screens/system.css && deno run --allow-read=packages/web --allow-write=packages/web/dist scripts/build_icons.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/embed_live.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/embed_a2ui.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/embed_terminal.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/styles/embed.css && deno run --allow-read=packages/web --allow-write=packages/web/dist scripts/build_embed.ts"
+			"command": "rm -rf packages/web/dist && deno bundle --platform browser --minify --code-splitting --outdir packages/web/dist packages/web/src/app.ts && deno bundle --platform browser --minify --outdir packages/web/dist packages/web/src/styles/app.css && deno bundle --platform browser --minify --outdir packages/web/dist/screens packages/web/src/styles/screens/tools.css packages/web/src/styles/screens/resources.css packages/web/src/styles/screens/agents.css packages/web/src/styles/screens/users.css packages/web/src/styles/screens/system.css && deno run --deny-ffi --allow-read=packages/web --allow-write=packages/web/dist scripts/build_icons.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/embed_live.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/embed_a2ui.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/embed_terminal.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/styles/embed.css && deno run --deny-ffi --allow-read=packages/web --allow-write=packages/web/dist scripts/build_embed.ts"
 		},
 		"build:image": {
 			"description": "Build the bundled image tykotech-mcp:0.2.0 (docker compose build builds the whole stack)",
@@ -141,8 +141,8 @@
 			"command": "deno audit"
 		},
 		"test:unit": {
-			"description": "Unit tier: every package and tests/unit (bare read/write: Deno.symlink refuses path-scoped grants); packages/cdp/tests run in the browser tier",
-			"command": "deno test --deny-ffi --parallel --allow-net=127.0.0.1,localhost --allow-read --allow-write --allow-env=TTK_*,BUA_*,BROWSER_USE_*,TIMEOUT_*,ANTHROPIC_API_KEY --ignore=packages/cdp/tests/ packages/bus/ packages/cdp/ packages/browser/ packages/wire/ packages/sandbox/ packages/agents/ packages/mcp/ packages/gateway/ packages/web/ packages/cli/ tests/unit/ tests/agents/a2a_test.ts tests/agents/runtime_test.ts"
+			"description": "Unit tier: every package, tests/unit and tests/agents (bare read/write: Deno.symlink refuses path-scoped grants); packages/cdp/tests run in the browser tier",
+			"command": "deno test --deny-ffi --parallel --allow-net=127.0.0.1,localhost --allow-read --allow-write --allow-env=TTK_*,BUA_*,BROWSER_USE_*,TIMEOUT_*,ANTHROPIC_API_KEY --ignore=packages/cdp/tests/ packages/bus/ packages/cdp/ packages/browser/ packages/wire/ packages/sandbox/ packages/agents/ packages/mcp/ packages/gateway/ packages/web/ packages/cli/ tests/unit/ tests/agents/"
 		},
 		"test:browser": {
 			"description": "Real-browser tier (tests/e2e, packages/cdp/tests); resolves Chromium, ffmpeg and a model endpoint",
@@ -164,21 +164,13 @@
 			"description": "Compose proof of the default stack, from images built under --tag <t>",
 			"command": "deno run --deny-ffi \"--allow-run=$(deno task -q resolve:docker || echo ttk-tier/no-docker-resolved)\" --allow-read=. --allow-write=tests/.scratch --allow-net=127.0.0.1,localhost --allow-env=TTK_*,PATH tests/sandbox/verify_compose.ts"
 		},
-		"test:agents": {
-			"description": "Agents tier: A2A, peers, the runtime and the model loop",
-			"command": "deno test --deny-ffi --allow-read=. --allow-write=tests/.scratch --allow-net=127.0.0.1,localhost tests/agents/"
-		},
 		"cov": {
-			"description": "Coverage gate: unit, agents and browser tiers merged; 60% lines over packages/mcp and packages/gateway",
-			"command": "deno task cov:unit && deno task cov:agents && deno task cov:browser && deno run --deny-ffi -A scripts/coverage.ts coverage/unit coverage/agents coverage/browser"
+			"description": "Coverage gate: unit and browser tiers merged; 60% lines over packages/mcp and packages/gateway",
+			"command": "deno task cov:unit && deno task cov:browser && deno run --deny-ffi -A scripts/coverage.ts coverage/unit coverage/browser"
 		},
 		"cov:unit": {
 			"description": "test:unit with coverage",
 			"command": "deno task test:unit --coverage=coverage/unit"
-		},
-		"cov:agents": {
-			"description": "test:agents with coverage",
-			"command": "deno task test:agents --coverage=coverage/agents"
 		},
 		"cov:browser": {
 			"description": "test:browser with coverage",

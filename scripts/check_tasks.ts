@@ -28,18 +28,13 @@ export interface Violation {
 }
 
 /**
- * Tooling tasks excused from the named matrix rules (T3, T4, T7), each for its reason. An entry for a task in the
+ * Tooling tasks excused from the named matrix rules (T3, T7), each for its reason. An entry for a task in the
  * shipped closure is ignored; `tests/unit/check_tasks_test.ts` fails on an excuse that is not needed.
  */
 export const MATRIX_EXEMPTIONS: Readonly<Record<string, { readonly rules: readonly Rule[]; readonly why: string }>> = {
-	'build:web': {
-		rules: ['T4'],
-		why: 'its two script steps grant only packages/web reads and dist writes, and packages/web/src/web_test.ts pins ' +
-			'that text; add --deny-ffi to both steps and to that pin together, then drop this entry',
-	},
 	cov: {
 		rules: ['T3'],
-		why: "-A on scripts/coverage.ts: runs `deno coverage` through Deno.execPath() over three tiers' profiles",
+		why: "-A on scripts/coverage.ts: runs `deno coverage` through Deno.execPath() over two tiers' profiles",
 	},
 	'test:unit': {
 		rules: ['T3'],

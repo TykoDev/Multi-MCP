@@ -75,7 +75,17 @@ if (import.meta.main) {
 	const linePct = percent(hit, lines);
 	console.log(`${'TOTAL'.padEnd(width)}  ${linePct.toFixed(1).padStart(6)}\n\nmerged from ${dirs.join(', ')}`);
 
+	// A gate that cannot fail is no gate: no measured line (the include pattern matched nothing) and a threshold that
+	// is not a number both fail rather than pass by comparison.
 	const threshold = Number(args.threshold);
+	if (!Number.isFinite(threshold)) {
+		console.error(`\nFAIL: --threshold ${JSON.stringify(args.threshold)} is not a number`);
+		Deno.exit(1);
+	}
+	if (lines === 0) {
+		console.error('\nFAIL: no source line was measured; the include pattern matched no covered file');
+		Deno.exit(1);
+	}
 	if (linePct < threshold) {
 		console.error(`\nFAIL: line coverage ${linePct.toFixed(1)}% is below the ${threshold}% gate`);
 		Deno.exit(1);

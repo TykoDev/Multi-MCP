@@ -94,7 +94,7 @@
 				},
 				{
 					"name": "TTK_MODEL_PROVIDERS_FILE",
-					"description": "File naming the model providers the built-in agent may run text tasks on (D-143); it may hold provider keys, which are never returned.",
+					"description": "File naming the model providers the built-in agents may run text tasks on; it may hold provider keys, which are never returned.",
 					"isRequired": false,
 					"isSecret": true
 				},
@@ -206,7 +206,7 @@
 				},
 				{
 					"name": "TTK_SESSION_OWNERSHIP",
-					"description": "shared (default) or owner: in owner mode each principal reaches only its own browser sessions.",
+					"description": "owner (default) or shared: in owner mode each principal reaches only its own browser sessions; admin reaches all.",
 					"isRequired": false,
 					"isSecret": false
 				},
@@ -224,7 +224,7 @@
 				},
 				{
 					"name": "TTK_HUMAN_HANDOFF",
-					"description": "true offers browser_request_human, which hands a session to a person through the live view.",
+					"description": "Offer browser_request_human, which hands a session to a person through the live view (default true).",
 					"isRequired": false,
 					"isSecret": false
 				},
@@ -236,7 +236,7 @@
 				},
 				{
 					"name": "TTK_SIGNED_LINKS",
-					"description": "true offers browser_file_link: short-lived signed download links for session files.",
+					"description": "Offer browser_file_link: short-lived signed download links for session files. Unset, on whenever a signing key is available.",
 					"isRequired": false,
 					"isSecret": false
 				},
@@ -260,7 +260,7 @@
 				},
 				{
 					"name": "TTK_MCP_APPS",
-					"description": "off (default), watch or control: serve the live view as an MCP Apps embed.",
+					"description": "off, watch or control (default control): serve the live view, A2UI surfaces and the terminal as MCP Apps embeds.",
 					"isRequired": false,
 					"isSecret": false
 				},

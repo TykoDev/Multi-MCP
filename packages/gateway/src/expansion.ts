@@ -54,9 +54,10 @@ import * as z from 'zod';
 import type { AppVariables } from './app.ts';
 import { expansionOwner, type Principal } from './auth.ts';
 import type { ExpansionConfig } from './expansion_config.ts';
-import { a2aStreamFarewell, A2uiStore, attachA2uiRoutes, StreamGuard } from './a2ui.ts';
+import { a2aStreamFarewell, A2uiStore, attachA2uiRoutes, StreamGuard, WORKSPACE_ID } from './a2ui.ts';
 import { type EmbedStreamCaller, EmbedStreams, type EmbedStreamsOptions } from './embed_streams.ts';
 import type { ModelProvidersConfig, ModelProviderSettings, ProviderView } from './model_providers.ts';
+import { readCappedBody } from './body_cap.ts';
 import { HttpProblem, problemResponse, type ProblemSlug } from './problem.ts';
 import { MODEL_EXCLUDED, NOT_TASKABLE, notTaskable } from './taskable.ts';
 import type { MemoryStore } from './memory.ts';
@@ -793,7 +794,7 @@ export function attachExpansionRoutes(
 			// artifacts (a structured tool task's arguments, a reply that reports the id). A workspace id is a UUID, so a
 			// textual match names that workspace and no other.
 			const workspace = c.req.query('workspace_id');
-			if (workspace !== undefined && !WORKSPACE_UUID.test(workspace)) {
+			if (workspace !== undefined && !WORKSPACE_ID.test(workspace)) {
 				throw new HttpProblem('invalid-request', 'workspace_id must be a workspace id (a UUID)');
 			}
 			const needle = workspace?.toLowerCase();
@@ -1062,9 +1063,6 @@ function taskRefusal<T>(run: () => T): T {
 	}
 }
 
-/** A coding workspace id as `sandbox_create` issues it; `?workspace_id=` is checked for this shape only. */
-const WORKSPACE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * A failure on the web app's task routes as problem+json: the status the A2A bindings give the same error
  * (`a2aHttpStatus`), and the runtime's public message as `detail`, so all three surfaces say the same thing.
@@ -1086,28 +1084,10 @@ const TASK_PROBLEMS: Readonly<Record<number, ProblemSlug>> = {
 
 /** Bounded non-stream operation reader. Long-lived stream cleanup is handled by stream.cancel(). */
 async function boundedBody(request: Request, limit = 256 * 1024): Promise<Record<string, unknown>> {
-	const reader = request.body?.getReader();
-	let size = 0;
-	const chunks: Uint8Array[] = [];
+	const bytes = await readCappedBody(request, limit);
+	if (bytes === 'too-large') throw new HttpProblem('payload-too-large');
 	try {
-		while (reader) {
-			const chunk = await reader.read();
-			if (chunk.done) break;
-			size += chunk.value.length;
-			if (size > limit) throw new HttpProblem('payload-too-large');
-			chunks.push(chunk.value);
-		}
-	} finally {
-		await reader?.cancel().catch(() => {});
-	}
-	const bytes = new Uint8Array(size);
-	let offset = 0;
-	for (const chunk of chunks) {
-		bytes.set(chunk, offset);
-		offset += chunk.length;
-	}
-	try {
-		const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
+		const value: unknown = JSON.parse(new TextDecoder().decode(bytes ?? new Uint8Array()));
 		if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new Error('object required');
 		return value as Record<string, unknown>;
 	} catch {

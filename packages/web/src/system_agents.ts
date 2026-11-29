@@ -688,8 +688,6 @@ export function agentRoster(onSaved?: () => void): { node: HTMLElement; load(): 
 								'top',
 							),
 						]
-						: agent.kind === 'acp'
-						? [tag('Own model')]
 						: []),
 					...tags.map((label) => tag(label, undefined, 'accent')),
 					...(memoryOn ? [tag('Memory', undefined, 'ok')] : []),

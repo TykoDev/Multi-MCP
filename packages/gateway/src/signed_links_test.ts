@@ -156,24 +156,16 @@ Deno.test('signed links: verify accepts exp = now + 3630 and refuses now + 3631,
 	assertEquals(await verifier.verify(`v2.${v1Body}.${v1Mac}`), null, 'nor relabelled as v2');
 });
 
-Deno.test('signed links: LinkSigner.mint caps at notAfter by itself, and refuses under 10 s left', async () => {
+Deno.test('signed links: LinkSigner.mint gives the requested life, clamped, or the default', async () => {
 	const now = Date.UTC(2026, 9, 5, 12, 0, 0);
 	const signer = createLinkSigner({ key: KEY, ttlS: 3600, publicUrl: PUBLIC, now: () => now });
 	const seconds = now / 1000;
 	const request = { sessionId: 's', fileId: 'f', owner: 'api-key:e2e', ...BOUND };
-	const capped = await signer.mint({ ...request, notAfter: seconds + 120 });
-	assertEquals([capped.ttlSeconds, capped.expiresAt], [120, new Date((seconds + 120) * 1000).toISOString()]);
-	assertEquals(bodyOf(tokenOf(capped.url)).exp, seconds + 120);
-	// A requested life shorter than the cap is kept; the cap never lengthens a link.
-	assertEquals((await signer.mint({ ...request, ttlSeconds: 30, notAfter: seconds + 120 })).ttlSeconds, 30);
-	// Exactly the floor is still a link; one second under it, an expired credential or a non-number is not.
-	assertEquals((await signer.mint({ ...request, notAfter: seconds + 10 })).ttlSeconds, 10);
-	for (const notAfter of [seconds + 9, seconds + 5, seconds - 1, Number.NaN]) {
-		const refused = await assertRejects(() => signer.mint({ ...request, notAfter }), LinkMintError);
-		assertEquals(refused.reason, 'credential-expiring');
-	}
-	// No notAfter (an API key, an account): the requested or default life, as before.
-	assertEquals((await signer.mint({ ...request, owner: 'api-key:e2e' })).ttlSeconds, 3600);
+	const short = await signer.mint({ ...request, ttlSeconds: 120 });
+	assertEquals([short.ttlSeconds, short.expiresAt], [120, new Date((seconds + 120) * 1000).toISOString()]);
+	assertEquals(bodyOf(tokenOf(short.url)).exp, seconds + 120);
+	assertEquals((await signer.mint({ ...request, ttlSeconds: 5 })).ttlSeconds, 10, 'never under the floor');
+	assertEquals((await signer.mint(request)).ttlSeconds, 3600);
 });
 
 Deno.test('signed links: the body carries no stored hash, salt or password hash — only a keyed 22-character epoch', async () => {
@@ -290,7 +282,6 @@ Deno.test('signed links: mint refuses a token verify would refuse — the owner 
 				fileId: 'f',
 				owner: at513,
 				incarnation: INC,
-				notAfter: Math.floor(Date.now() / 1000) + 600,
 			}),
 		ToolError,
 	);
@@ -317,7 +308,6 @@ Deno.test('signed links: the minter refuses an unbound link as scope-required, n
 		signer: counting,
 		bindingOf: (owner, credential) => verifier.linkBinding(owner, credential),
 	});
-	const seconds = Math.floor(Date.now() / 1000);
 	const base = { sessionId: 's', fileId: 'f', incarnation: INC };
 	const refusals: Array<[string, Parameters<typeof mint>[0], string]> = [
 		['no incarnation', { sessionId: 's', fileId: 'f', owner: 'api-key:e2e' }, 'no longer in force'],
@@ -330,13 +320,9 @@ Deno.test('signed links: the minter refuses an unbound link as scope-required, n
 		assertStringIncludes(refused.message, text, what);
 	}
 	assertEquals(minted, 0, 'nothing reached the signer');
-	// Under 10 s left: the signer's own refusal, turned into the same result-level code.
-	const expiring = await assertRejects(() => mint({ ...base, owner: 'api-key:e2e', notAfter: seconds + 5 }), ToolError);
-	assertEquals(expiring.code, 'scope-required');
-	assertStringIncludes(expiring.message, 'expires within 10 s; refresh it and mint again');
-	// With an expiry, the link is capped by it.
-	const ok = await mint({ ...base, owner: 'api-key:e2e', notAfter: seconds + 600 });
-	assert(ok.ttlSeconds <= 600 && ok.ttlSeconds >= 599, String(ok.ttlSeconds));
+	// A credential in force mints a link with the requested life.
+	const ok = await mint({ ...base, owner: 'api-key:e2e', ttlSeconds: 600 });
+	assertEquals(ok.ttlSeconds, 600);
 });
 
 Deno.test('signed links: a requested life is clamped to 10..3600 s, and a short key is refused', () => {

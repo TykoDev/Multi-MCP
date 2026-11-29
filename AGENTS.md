@@ -93,8 +93,8 @@ tools (`packages/mcp/src/tool_groups.ts`, `TTK_MCP_TOOL_GROUPS`) until opened, a
 ## Testing
 
 - Unit tests sit beside the code (`foo_test.ts`); `deno task test:unit` includes `packages/cli/`.
-- Choose the lowest tier that proves the claim: unit, `test:browser`, `test:stdio`, container, sandbox, Compose, agents
-  ([tiers](docs/development.md#test-tiers)).
+- Choose the lowest tier that proves the claim: unit (which includes `tests/agents/`), `test:browser`, `test:stdio`,
+  container, sandbox, Compose ([tiers](docs/development.md#test-tiers)).
 - Anything touching a Dockerfile, `docker/ttk`, the compose files, the start scripts or a tool's availability must pass
   `test:container`.
 - Coverage gate: 60% line coverage over `packages/mcp/src` and `packages/gateway/src` (`deno task cov`).
