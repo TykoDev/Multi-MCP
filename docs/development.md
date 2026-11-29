@@ -168,10 +168,11 @@ Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe' OR Name = 'chrome.exe
 	ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 ```
 
-CI (`.github/workflows/ci.yml`) runs the gate on Linux, Windows and macOS; one job for the coverage gate, whose
-`cov:browser` is the browser tier's only run, and the stdio tier; the container and sandbox tiers; and `deno audit`. The
-sandbox job loads `docker/apparmor-sandbox` first, as `setup` does on an AppArmor host. The Docker backend and Compose
-tiers run by hand.
+CI (`.github/workflows/ci.yml`) is paused while the project is in development: it runs only when started by hand
+(`workflow_dispatch`), never on a push or pull request, so `deno task ok` and the tiers below are the gate. When run, it
+runs the gate on Linux, Windows and macOS; one job for the coverage gate, whose `cov:browser` is the browser tier's only
+run, and the stdio tier; the container and sandbox tiers; and `deno audit`. The sandbox job loads
+`docker/apparmor-sandbox` first, as `setup` does on an AppArmor host. The Docker backend and Compose tiers run by hand.
 
 ## Commands
 

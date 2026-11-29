@@ -390,6 +390,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **A button's accessible name no longer comes from the last tooltip shown on it.** The shared tooltip stayed linked
+  through `aria-labelledby`, which outranks `aria-label`, so the Agents send button was announced as "Loading the
+  targets…" after the targets had loaded. The tooltip still shows; names come from the elements themselves.
 - **The agent run log's bounds count UTF-8 bytes.** Its 128 KiB per task and 4 KiB per value were measured in UTF-16
   code units, so non-ASCII text could pass them up to three times over. Clipped text, there and in the model loop, no
   longer splits a character.

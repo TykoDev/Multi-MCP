@@ -1,9 +1,12 @@
 name: CI
 
+# Paused while the project is in development: no push or pull request starts a run; a run starts only by hand
+# (Actions > CI > Run workflow). To resume, restore the triggers:
+#   push:
+#     branches: [master, main]
+#   pull_request:
 on:
-  push:
-    branches: [master, main]
-  pull_request:
+  workflow_dispatch:
 
 # Read-only by default. No job pushes, comments or publishes, so none needs a writable token; actions are
 # pinned by commit (a tag can be re-pointed, as base images are pinned by digest) and checkout keeps no credential

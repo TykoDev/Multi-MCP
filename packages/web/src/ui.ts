@@ -156,6 +156,26 @@ function showTip(target: HTMLElement): void {
 	tipHost.placement = (target.getAttribute('data-tip-placement') as WaTooltip['placement'] | null) ?? 'bottom';
 	tipHost.setAttribute('for', anchorId(target));
 	tipHost.open = true;
+	// The kit names its anchor by the tooltip (`aria-labelledby`, which outranks `aria-label`) and unlinks it only when
+	// `for` moves on, so the last target kept this shared tip's text as its name, stale once the target relabelled
+	// itself: the composer's submit was announced as "Loading the targets…" while it read "Send to agent". Every tip
+	// owner names itself (an icon-only button's `aria-label` is its tip text), so the link goes once the kit adds it.
+	const host = tipHost;
+	void host.updateComplete.then(() => unlinkTipLabel(target, host.id));
+}
+
+/** `aria-labelledby` without the reference `id`; `null` when no reference is left (the attribute then goes). */
+export function labelledByWithout(value: string | null, id: string): string | null {
+	const rest = (value ?? '').split(/\s+/).filter((ref) => ref !== '' && ref !== id);
+	return rest.length > 0 ? rest.join(' ') : null;
+}
+
+function unlinkTipLabel(target: HTMLElement, id: string): void {
+	const current = target.getAttribute('aria-labelledby');
+	if (current === null) return;
+	const next = labelledByWithout(current, id);
+	if (next === null) target.removeAttribute('aria-labelledby');
+	else target.setAttribute('aria-labelledby', next);
 }
 
 function hideTip(): void {
