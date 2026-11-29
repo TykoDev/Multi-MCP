@@ -9,16 +9,29 @@
  * leaf's row action or the card, never inside the drawer: the drawer is modal, and a popover outside it would be
  * inert.
  *
- * The small form helpers and the file-kind glyphs at the top are shared with the groups (`resources_files.ts`,
- * `resources_skills.ts`, `resources_prompts.ts`): the skill chips and the share tiles draw the same glyph for a kind.
+ * The small form helpers at the top are shared with the groups (`resources_files.ts`, `resources_skills.ts`,
+ * `resources_prompts.ts`); the skill chips and the share tiles draw the same glyph for a kind (`file_kinds.ts`).
  */
 import type WaDrawer from '@awesome.me/webawesome/dist/components/drawer/drawer.js';
 import type WaSwitch from '@awesome.me/webawesome/dist/components/switch/switch.js';
 import { getUser } from './api.ts';
 import { clear, el, on } from './dom.ts';
+import { KIND_GLYPHS, kindOfName } from './file_kinds.ts';
 import { icon, type IconName } from './icons.ts';
 import { invoke } from './mcp.ts';
-import { busy, button, copyButton, empty, iconButton, messageOf, openModal, skeleton, toast } from './ui.ts';
+import {
+	busy,
+	button,
+	copyButton,
+	empty,
+	glyphMark,
+	iconButton,
+	messageOf,
+	openModal,
+	skeleton,
+	toast,
+	when,
+} from './ui.ts';
 
 export interface SkillSummary {
 	name: string;
@@ -91,22 +104,17 @@ export function formActions(...nodes: Node[]): HTMLElement {
 	return el('div', { class: 'lib-form-actions' }, nodes);
 }
 
-/** A glyph that means something: its meaning is the accessible name and the tooltip. */
+/** A glyph that means something, in the Resources style (`lib-glyph-tip`); `extra` adds a class. */
 export function glyphTip(glyph: IconName, meaning: string, extra = ''): HTMLElement {
-	return el('span', {
-		class: `lib-glyph-tip ${extra}`.trim(),
-		role: 'img',
-		'aria-label': meaning,
-		'data-tip': meaning,
-	}, [icon(glyph)]);
+	return glyphMark(glyph, meaning, `lib-glyph-tip ${extra}`.trim());
 }
 
-/** A number beside a glyph (files in a skill, arguments of a prompt); the words are the tooltip. */
-export function fact(glyph: IconName, value: string, meaning: string): HTMLElement {
-	return el('span', { class: 'lib-fact', role: 'img', 'aria-label': meaning, 'data-tip': meaning }, [
-		icon(glyph),
-		el('span', { text: value }),
-	]);
+/**
+ * A figure beside a glyph (files in a skill, arguments of a prompt, when it was updated), in the Resources style
+ * (`lib-fact`); the words are the tooltip.
+ */
+export function fact(glyph: IconName, value: string | HTMLElement, meaning: string): HTMLElement {
+	return glyphMark(glyph, meaning, 'lib-fact', value);
 }
 
 export function readOnlyMark(): HTMLElement {
@@ -117,56 +125,6 @@ export function readOnlyMark(): HTMLElement {
 export function gate<T extends HTMLButtonElement>(control: T, reason: string): HTMLElement {
 	control.disabled = true;
 	return el('span', { class: 'rx-gate', 'data-tip': reason }, [control]);
-}
-
-// --- file kinds ---------------------------------------------------------------------
-
-export type FileKind =
-	| 'folder'
-	| 'code'
-	| 'json'
-	| 'sheet'
-	| 'image'
-	| 'audio'
-	| 'video'
-	| 'archive'
-	| 'text'
-	| 'other';
-
-export const KIND_GLYPHS: Readonly<Record<FileKind, IconName>> = {
-	folder: 'folder',
-	code: 'file-code',
-	json: 'file-json',
-	sheet: 'file-spreadsheet',
-	image: 'file-image',
-	audio: 'file-audio',
-	video: 'file-video',
-	archive: 'file-archive',
-	text: 'file-text',
-	other: 'file',
-};
-
-const EXTENSIONS: ReadonlyMap<string, FileKind> = new Map(
-	([
-		[
-			'code',
-			'ts tsx js jsx mjs cjs py rb go rs java kt kts c h cc cpp hpp cs php swift sh bash zsh fish ps1 sql html htm css ' +
-			'scss sass less vue svelte lua r pl dart scala ex exs erl hs ml clj toml yaml yml ini cfg conf xml gradle mk',
-		],
-		['json', 'json jsonl ndjson json5 geojson ipynb'],
-		['sheet', 'csv tsv xlsx xls ods'],
-		['image', 'png jpg jpeg gif svg webp bmp ico avif tif tiff heic'],
-		['audio', 'mp3 wav ogg oga flac m4a aac opus'],
-		['video', 'mp4 webm mov mkv avi m4v ogv'],
-		['archive', 'zip tar gz tgz bz2 xz 7z rar zst jar'],
-		['text', 'md markdown txt log rst adoc org tex pdf rtf env lock'],
-	] as Array<[FileKind, string]>).flatMap(([kind, list]) => list.split(' ').map((ext) => [ext, kind] as const)),
-);
-
-/** The kind of a file from its extension; no extension, or an unknown one, is `other`. */
-export function kindOfName(name: string): FileKind {
-	const dot = name.lastIndexOf('.');
-	return dot <= 0 ? 'other' : EXTENSIONS.get(name.slice(dot + 1).toLowerCase()) ?? 'other';
 }
 
 // --- the drawer ---------------------------------------------------------------------
@@ -570,16 +528,12 @@ function renderPrompt(panel: Drawer, prompt: Prompt, editor: EditorContext): voi
 	template.readOnly = !writable;
 	for (const control of [save, addArgBtn]) control.disabled = !writable;
 
-	const updated = el('wa-relative-time', { date: prompt.updated_at, format: 'narrow' });
 	panel.body.replaceChildren(
 		el('div', { class: 'lib-ident' }, [
 			glyphTip('message', 'Served as an MCP prompt'),
 			el('code', { class: 'mono grow', text: prompt.name }),
 			copyButton(() => prompt.name, 'Copy prompt name'),
-			el('span', { class: 'lib-when', 'data-tip': `Updated ${new Date(prompt.updated_at).toLocaleString()}` }, [
-				icon('clock'),
-				updated,
-			]),
+			when(prompt.updated_at, 'Updated', 'lib-when', 'clock'),
 		]),
 		el('div', { class: 'lib-grid2' }, [
 			field('prompt-title', 'Title', title, 'tag'),

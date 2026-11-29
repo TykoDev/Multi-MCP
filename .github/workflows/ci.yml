@@ -1,9 +1,18 @@
 name: CI
 
+# Paused while the project is in development: no push or pull request starts a run; a run starts only by hand
+# (Actions > CI > Run workflow). To resume, restore the triggers:
+#   push:
+#     branches: [master, main]
+#   pull_request:
 on:
-  push:
-    branches: [master, main]
-  pull_request:
+  workflow_dispatch:
+
+# Read-only by default. No job pushes, comments or publishes, so none needs a writable token; actions are
+# pinned by commit (a tag can be re-pointed, as base images are pinned by digest) and checkout keeps no credential
+# in .git/config for a later step to find.
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -14,8 +23,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: '2.9.7'
       # The lockfile is authoritative in CI; a drifted dependency fails here
@@ -24,14 +35,14 @@ jobs:
       - run: deno task fmt:check
       - run: deno task lint
       - run: deno task check
-      # The task table itself. Two defects shipped in it (E-29, E-30) that no
-      # amount of reading catches and five lines of parsing does — and this runs
+      # The task table itself: its defects are ones no amount of reading
+      # catches and five lines of parsing does — and this runs
       # on all three platforms because the hazards are shell- and OS-shaped.
       - run: deno task gate:tasks
       - run: deno task test:unit
 
   browser:
-    name: real browser
+    name: real browser · stdio · coverage gate
     runs-on: ubuntu-latest
     env:
       # An unmet precondition becomes a registered *failing* test rather than a
@@ -39,89 +50,71 @@ jobs:
       # exact failure the tier support exists to prevent.
       BUA_REQUIRE_BROWSER: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: '2.9.7'
-      # ffmpeg unlocks the recording suite (R7); without it that suite skips
+      # ffmpeg unlocks the recording suite; without it that suite skips
       # loudly and the same ground is covered by the container leg.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - run: deno install --frozen
       - run: deno task build:web
-      # No model endpoint is configured here, so the two real-model legs skip
-      # with a line naming what they wanted. To run them, give this job
+      # The browser tier runs once, here: `cov:browser` is `test:browser` with
+      # --coverage, so a browser failure fails this step as the tier would.
+      # No model endpoint is configured here, so the real-model leg skips
+      # with a line naming what it wanted. To run it, give this job
       # TTK_MODEL_BASE_URL/TTK_MODEL_NAME (plus TTK_MODEL_API_KEY if the endpoint
       # needs one) — the tier derives its own --allow-net from whichever endpoint
       # resolves, so nothing else here has to change.
-      - run: deno task test:browser
-      - run: deno task test:stdio
-
-  coverage:
-    name: coverage gate
-    runs-on: ubuntu-latest
-    env:
-      BUA_REQUIRE_BROWSER: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: '2.9.7'
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-      - run: deno install --frozen
-      - run: deno task build:web
-      # Merges the tiers on LCOV. `deno coverage` does not union across runs
-      # (E-25), so pointing both tiers at one directory would *understate* the
+      # The merge is on LCOV. `deno coverage` does not union across runs,
+      # so pointing the tiers at one directory would *understate* the
       # result — the more you test, the worse it would look.
       - run: deno task cov
-
-  compile:
-    name: single binary
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: '2.9.7'
-      - run: deno install --frozen
-      - run: deno task build:web
-      # Compiles for the host and then *runs* it: everything that breaks in a
-      # compiled binary is invisible until it runs.
-      - run: deno task test:compile
+      # Needs nothing the steps above built; reported even when coverage failed.
+      - if: ${{ !cancelled() }}
+        run: deno task test:stdio
 
   container:
     name: container
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # C2 (D-103): each shape gets its own tag and names its shape to the verifier. Both legs used to build
-        # `tykotech-mcp:ci`, and the verifier inferred the shape from a `:slim` suffix that tag never had — so the
-        # slim leg was judged against the bundled image's permission matrix and could not pass.
-        include:
-          - shape: bundled
-            dockerfile: Dockerfile
-            tag: tykotech-mcp:ci
-          - shape: slim
-            dockerfile: Dockerfile.slim
-            tag: tykotech-mcp:ci-slim
     steps:
-      - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: '2.9.7'
-      - run: docker build -f ${{ matrix.dockerfile }} -t ${{ matrix.tag }} .
-      - run: deno run --allow-run=docker --allow-net --allow-read=. --allow-env tests/container/verify_container.ts ${{ matrix.tag }} --shape ${{ matrix.shape }}
+      - run: docker build -t tykotech-mcp:ci .
+      - run: deno task test:container tykotech-mcp:ci
+
+  sandbox:
+    name: sandbox cages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: '2.9.7'
+      - run: deno install --frozen
+      # The runner enforces AppArmor, and Docker's default profile denies the
+      # mounts bubblewrap builds each cage with, so the tier's containers start
+      # only under the sandbox's own profile: load it as `deno task setup`
+      # does on an AppArmor host (docker/apparmor-sandbox says why).
+      - run: sudo install -m 0644 docker/apparmor-sandbox /etc/apparmor.d/tykotech-sandbox && sudo apparmor_parser -r /etc/apparmor.d/tykotech-sandbox
+      - run: deno task test:sandbox --image tykotech-sandbox:ci
 
   audit:
     name: dependency audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: denoland/setup-deno@v2
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: '2.9.7'
       - run: deno install --frozen

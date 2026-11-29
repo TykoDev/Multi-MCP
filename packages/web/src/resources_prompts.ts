@@ -27,7 +27,7 @@ import {
 	tool,
 } from './resources_drawer.ts';
 import { type Group, type GroupContext, setBranchCount, treeBranch, treeLeaf, viewerHead } from './resources_view.ts';
-import { button, confirmButton, empty, iconButton, messageOf, relativeTime, tag, tip, toast } from './ui.ts';
+import { ago, button, confirmButton, empty, iconButton, messageOf, tag, tip, toast } from './ui.ts';
 
 const SERVED_ONLY = 'Served by the server: read-only';
 
@@ -163,7 +163,7 @@ export function promptsGroup(ctx: GroupContext): Group {
 			...(entry.stored === undefined ? [] : [
 				fact(
 					'clock',
-					relativeTime(entry.stored.updated_at),
+					ago(entry.stored.updated_at),
 					`Updated ${new Date(entry.stored.updated_at).toLocaleString()}`,
 				),
 			]),

@@ -1,6 +1,6 @@
 /**
  * The agent-facing groups of the Resources tree (D-152): **Agents** (the A2A agent card and endpoints, the model
- * providers, the ACP coding-agent bridge and the A2A peers), **Surfaces** (the A2UI surfaces agents published, and
+ * providers, SlopLord and the A2A peers), **Surfaces** (the A2UI surfaces agents published, and
  * the actions their buttons may bind) and **Sandbox** (the coding workspaces). Each lists itself from the routes and
  * tools the server already serves; nothing here writes. Managing what they show lives in one place each — providers
  * on System › Agents, surfaces and tasks on the Agents screen, workspaces on Sessions › Workspaces — and the viewer
@@ -10,21 +10,28 @@
  * screen like every other group's.
  */
 import type { A2uiSurface } from '@tykotech/wire';
-import { type AgentCard, api, ApiError, getUser, type ProviderInfo, type ProvidersResponse, send } from './api.ts';
+import { type AgentCard, api, getUser, isForbidden, type ProviderInfo, type ProvidersResponse, send } from './api.ts';
 import { el, on } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
-import { jsonFacts } from './json_facts.ts';
 import { mcp } from './mcp.ts';
 import { tool } from './resources_drawer.ts';
 import { AGENT_TARGET_PREFIX, preferTarget } from './task_composer.ts';
-import { type Group, type GroupContext, setBranchCount, treeBranch, treeLeaf, viewerHead } from './resources_view.ts';
-import { button, copyButton, dot, empty, jsonView, messageOf, segmented, skeleton, tag, tip } from './ui.ts';
+import {
+	type Group,
+	type GroupContext,
+	jsonSwitch,
+	setBranchCount,
+	treeBranch,
+	treeLeaf,
+	viewerHead,
+} from './resources_view.ts';
+import { button, copyButton, dot, empty, messageOf, skeleton, tag, tip } from './ui.ts';
 
 const AGENT_SCOPE = 'agent:invoke';
 
 /** Why an agent route refused, in words a person can act on. */
 function refusal(cause: unknown): string {
-	if (cause instanceof ApiError && cause.status === 403) {
+	if (isForbidden(cause)) {
 		return `This credential lacks ${AGENT_SCOPE}. An administrator grants it on the Users screen.`;
 	}
 	return messageOf(cause);
@@ -57,26 +64,14 @@ function section(title: string, body: Node[], actions: Node[] = []): HTMLElement
 	]);
 }
 
-/** A JSON value as facts, or raw on the switch. */
-function factsOrRaw(value: unknown): HTMLElement {
-	const body = el('div', { class: 'rx-json-body' });
-	const paint = (mode: string): void => {
-		body.replaceChildren(mode === 'raw' ? jsonView(value) : jsonFacts(value));
-	};
-	const toggle = segmented([{ id: 'facts', label: 'Facts' }, { id: 'raw', label: 'Raw' }], 'facts', paint);
-	toggle.node.setAttribute('aria-label', 'JSON view');
-	paint('facts');
-	return el('div', { class: 'rx-json' }, [el('div', { class: 'rx-json-tools' }, [toggle.node]), body]);
-}
-
 // --- Agents ----------------------------------------------------------------------------------------------------------
 
 /**
- * The Agents group: A2A (the public card and the two bindings), the model providers this credential may see, the ACP
- * bridge and the configured peers. The card is public, so it always lists; the rest needs `agent:invoke`.
+ * The Agents group: A2A (the public card and the two bindings), SlopLord, the model providers this credential may see
+ * and the configured peers. The card is public, so it always lists; the rest needs `agent:invoke`.
  */
 export function agentsGroup(ctx: GroupContext): Group {
-	const node = treeBranch('group:agents', 'Agents', 'agents', 'A2A, model providers, the ACP bridge and peers');
+	const node = treeBranch('group:agents', 'Agents', 'agents', 'A2A, SlopLord, model providers and peers');
 	const a2a = treeBranch('agent:a2a', 'A2A', 'a2a', 'The A2A agent card and its JSON-RPC and HTTP+JSON bindings');
 	const providersBranch = treeBranch(
 		'agent:providers',
@@ -84,7 +79,6 @@ export function agentsGroup(ctx: GroupContext): Group {
 		'model',
 		'The model providers the built-in agent runs on',
 	);
-	const acp = treeLeaf('agent:acp', 'Coding agent (ACP)', 'acp', 'The ACP bridge to a coding agent');
 	// D-156: the built-in coding agent, its own A2A agent.
 	const sloplord = treeLeaf('agent:sloplord', 'SlopLord', 'code', 'The built-in coding agent, served over A2A');
 	const peersLeaf = treeLeaf('agent:peers', 'Peers', 'peers', 'A2A peers this server may delegate to');
@@ -164,7 +158,7 @@ export function agentsGroup(ctx: GroupContext): Group {
 						),
 					]),
 				]),
-				section('Card', [cardError === null ? factsOrRaw(card ?? {}) : empty('lock', 'Card unavailable', cardError)]),
+				section('Card', [cardError === null ? jsonSwitch(card ?? {}) : empty('lock', 'Card unavailable', cardError)]),
 			]),
 		]);
 	}
@@ -311,34 +305,7 @@ export function agentsGroup(ctx: GroupContext): Group {
 						),
 					),
 				]),
-				section('Facts', [factsOrRaw(provider)]),
-			]),
-		]);
-	}
-
-	function showAcp(): void {
-		const configured = providers?.acp === true;
-		ctx.show('agent:acp', [
-			viewerHead({
-				glyph: 'acp',
-				kind: 'Agent Client Protocol bridge',
-				title: 'Coding agent (ACP)',
-				mono: false,
-				tags: [configured ? tag('configured', 'check', 'ok') : tag('not configured', 'circle-dashed')],
-			}),
-			el('div', { class: 'rx-body' }, [
-				providersError !== null
-					? empty('lock', 'Bridge state unavailable', providersError)
-					: section(configured ? 'Configured' : 'Not configured', [
-						el('p', {
-							class: 'rx-lede',
-							text: configured
-								? 'A text task sent without a provider runs on the coding agent behind the bridge; agent_prompt ' +
-									'is served. Editors connect through `tykotech-mcp acp`, which relays ACP over stdio to the bridge.'
-								: 'Set TTK_AGENT_BRIDGE_URL and TTK_AGENT_BRIDGE_TOKEN_FILE (and run the agent runner) to give ' +
-									'text tasks a coding agent. System › Configuration lists every agent setting.',
-						}),
-					]),
+				section('Facts', [jsonSwitch(provider)]),
 			]),
 		]);
 	}
@@ -404,7 +371,7 @@ export function agentsGroup(ctx: GroupContext): Group {
 			);
 			setBranchCount(providersBranch, providersError === null ? String(list.length) : null);
 			setBranchCount(a2a, String(card?.skills?.length ?? 0));
-			setBranchCount(node, String(list.length + (peers?.length ?? 0) + (providers?.acp ? 1 : 0)));
+			setBranchCount(node, String(list.length + (peers?.length ?? 0)));
 			ctx.commands('agents', [
 				{ id: 'agent:a2a', label: 'A2A agent card', icon: 'a2a', group: 'Agents', run: showA2a },
 				{ id: 'agent:sloplord', label: 'SlopLord', icon: 'code', group: 'Agents', run: showSlopLord },
@@ -422,7 +389,7 @@ export function agentsGroup(ctx: GroupContext): Group {
 		return listing;
 	}
 
-	node.append(a2a, sloplord, providersBranch, acp, peersLeaf);
+	node.append(a2a, sloplord, providersBranch, peersLeaf);
 	return {
 		node,
 		load,
@@ -432,7 +399,6 @@ export function agentsGroup(ctx: GroupContext): Group {
 			if (rest === undefined || rest === '' || rest === 'a2a') showA2a();
 			else if (rest === 'providers') showProviders();
 			else if (rest.startsWith('provider/')) showProvider(rest.slice('provider/'.length));
-			else if (rest === 'acp') showAcp();
 			else if (rest === 'sloplord') showSlopLord();
 			else if (rest === 'peers') showPeers();
 			else showA2a();
@@ -539,7 +505,7 @@ export function surfacesGroup(ctx: GroupContext): Group {
 			}),
 			el('div', { class: 'rx-body' }, [
 				section('Preview', [preview]),
-				section('Definition', [factsOrRaw(surface)]),
+				section('Definition', [jsonSwitch(surface)]),
 			]),
 		]);
 	}
@@ -661,7 +627,7 @@ export function sandboxGroup(ctx: GroupContext): Group {
 				error !== null
 					? empty('lock', 'Workspaces unavailable', error)
 					: chosen !== undefined
-					? factsOrRaw(chosen)
+					? jsonSwitch(chosen)
 					: workspaces.length === 0
 					? empty('workspace', 'No workspaces', 'Create one on Sessions › Workspaces, or with sandbox_create.')
 					: el(

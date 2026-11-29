@@ -44,7 +44,7 @@
 .tile-sub {
 	flex-basis: 100%;
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
@@ -303,7 +303,7 @@ wa-skeleton.sc-skeleton {
 }
 .sc-name {
 	overflow: hidden;
-	font-size: 14px;
+	font-size: 15px;
 	font-weight: 650;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -314,7 +314,7 @@ wa-skeleton.sc-skeleton {
 	align-items: center;
 	gap: 2px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 }
 .sc-id .mono {
 	overflow: hidden;
@@ -336,7 +336,7 @@ wa-skeleton.sc-skeleton {
 	gap: 12px;
 	margin-top: 6px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 }
 .sc-fact {
 	display: inline-flex;
@@ -464,12 +464,12 @@ wa-skeleton.sc-skeleton {
 	gap: 8px;
 	min-width: 0;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 }
 .sc-meter-figure {
 	color: var(--wa-color-text-normal);
-	font-size: 12px;
+	font-size: 13px;
 	white-space: nowrap;
 }
 .sc-meter-bar {
@@ -517,7 +517,7 @@ wa-skeleton.sc-skeleton {
 .sc-group-title {
 	margin: 0;
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 700;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
@@ -527,13 +527,13 @@ wa-skeleton.sc-skeleton {
 	border-radius: 999px;
 	background: var(--ttk-hairline);
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 650;
 }
 .sc-group-empty {
 	margin: 0;
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .sc-mem-row {
 	display: flex;
@@ -545,7 +545,7 @@ wa-skeleton.sc-skeleton {
 	display: none;
 }
 .sc-mem-figure {
-	font-size: 11.5px;
+	font-size: 12.5px;
 	white-space: nowrap;
 }
 .sc-card-foot {
@@ -559,7 +559,7 @@ wa-skeleton.sc-skeleton {
 	min-width: 0;
 	overflow: hidden;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }

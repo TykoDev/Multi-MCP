@@ -174,7 +174,13 @@ export function openSurfaceBuilder(deps: SurfaceBuilderDeps): { node: HTMLElemen
 	const radios: HTMLInputElement[] = [];
 	for (const entry of SURFACE_TEMPLATES) {
 		const id = `ag-template-${entry.id}`;
-		const radio = el('input', { type: 'radio', name: 'ag-template', id, value: entry.id, class: 'ag-template-pick' });
+		const radio = el('input', {
+			type: 'radio',
+			name: 'ag-template',
+			id,
+			value: entry.id,
+			class: 'ag-template-pick sr-only',
+		});
 		radios.push(radio);
 		const card = el('label', { class: 'ag-template', for: id, 'data-template': entry.id }, [
 			radio,

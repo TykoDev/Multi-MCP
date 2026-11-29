@@ -138,8 +138,9 @@
 	background: var(--wa-color-text-normal);
 	color: var(--wa-color-surface-raised);
 }
-/* The group toggles: one even row of glyphs, each count a badge in its corner. The 30px column floor keeps all eight
-   on one row at the pane's narrowest (296px); the toggle grows in height and glyph instead, and in width when wider. */
+/* The group toggles: one even row of glyphs; each group's count is on its row in the tree (.rx-group-entries). The 30px
+   column floor keeps all eight on one row at the pane's narrowest (296px); the toggle grows in height and glyph
+   instead, and in width when wider. */
 .rx-group-toggles {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(30px, 1fr));
@@ -152,16 +153,6 @@
 .rx-group-toggles .rx-toggle .icon {
 	width: 21px;
 	height: 21px;
-}
-.rx-group-toggles .rx-chip-count {
-	position: absolute;
-	top: -8px;
-	right: -6px;
-	min-width: 19px;
-	padding: 2px 5px;
-	border: 1.5px solid var(--wa-color-surface-raised);
-	font-size: 12px;
-	pointer-events: none;
 }
 .rx-kinds button.ttk-btn.icon-only {
 	--wa-form-control-height: 39px;
@@ -232,7 +223,7 @@
 }
 .tc-waiting-hint {
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .tc-status-text {
 	font-weight: 650;
@@ -347,7 +338,7 @@
 	gap: 4px;
 	min-width: 0;
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .tc-id code {
 	overflow-wrap: anywhere;
@@ -394,7 +385,7 @@
 	flex: 1;
 	min-width: 0;
 	color: var(--wa-color-text-quiet);
-	font-size: 13px;
+	font-size: 14px;
 	line-height: 1.5;
 	white-space: pre-line;
 	overflow-wrap: anywhere;
@@ -410,7 +401,7 @@
 	cursor: help;
 }
 .tc-note::part(message) {
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 
 /* --- tools: the argument form --- */
@@ -450,7 +441,7 @@
 	gap: 7px;
 	min-width: 0;
 	color: var(--wa-color-text-normal);
-	font-size: 12.5px;
+	font-size: 13.5px;
 	font-weight: 600;
 }
 .tc-label .icon {
@@ -632,7 +623,7 @@ fieldset.tc-nested {
 }
 .tc-link code {
 	overflow-wrap: anywhere;
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .tc-link-glyph {
 	display: inline-grid;
@@ -700,13 +691,13 @@ fieldset.tc-nested {
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
-	font-size: 12px;
+	font-size: 13px;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
 .tc-history-meta {
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
@@ -741,7 +732,7 @@ fieldset.tc-nested {
 	flex: 1;
 	min-width: 0;
 	gap: 8px;
-	font-size: 13px;
+	font-size: 14px;
 }
 .rx-tree wa-tree-item::part(expand-button) {
 	color: var(--wa-color-text-quiet);
@@ -783,7 +774,7 @@ fieldset.tc-nested {
 }
 .rx-tools > .rx-branch-head .rx-name {
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
 }
@@ -809,12 +800,15 @@ fieldset.tc-nested {
 	color: var(--wa-color-text-link);
 	font-weight: 600;
 }
-.rx-branch-count {
+/* A branch's, a group's and a section's count are one pill. */
+.rx-branch-count,
+.rx-group-count,
+.rx-section-count {
 	padding: 1px 6px;
 	border-radius: 999px;
 	background: var(--ttk-hairline);
 	color: var(--wa-color-text-quiet);
-	font-size: 10.5px;
+	font-size: 11.5px;
 	font-weight: 650;
 	font-variant-numeric: tabular-nums;
 }
@@ -822,16 +816,22 @@ fieldset.tc-nested {
 .rx-group > .rx-branch-head > .rx-branch-count {
 	display: none;
 }
-.rx-group-count {
-	padding: 1px 6px;
-	border-radius: 999px;
-	background: var(--ttk-hairline);
-	color: var(--wa-color-text-quiet);
-	font-size: 10.5px;
-	font-weight: 650;
-	font-variant-numeric: tabular-nums;
-}
 .rx-group-count:empty {
+	display: none;
+}
+/* A group's entries (its resources and tools): the inverted bubble the worded filter chips use, so it reads apart from
+   the quiet count of what was added beside it. */
+.rx-group-entries {
+	min-width: 22px;
+	padding: 2px 6px;
+	border-radius: 999px;
+	background: var(--wa-color-text-normal);
+	color: var(--wa-color-surface-raised);
+	font: 750 12.5px/1.2 var(--wa-font-family-body);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+.rx-group-entries:empty {
 	display: none;
 }
 .rx-leaf > .dot {
@@ -876,7 +876,7 @@ fieldset.tc-nested {
 }
 .rx-tpl-uri {
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	overflow-wrap: anywhere;
 }
 .rx-tpl-vars {
@@ -936,7 +936,7 @@ fieldset.tc-nested {
 }
 .rx-lede {
 	color: var(--wa-color-text-quiet);
-	font-size: 13px;
+	font-size: 14px;
 	line-height: 1.55;
 	max-width: 78ch;
 }
@@ -992,19 +992,10 @@ fieldset.tc-nested {
 .rx-section-title {
 	margin: 0;
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 700;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
-}
-.rx-section-count {
-	padding: 1px 6px;
-	border-radius: 999px;
-	background: var(--ttk-hairline);
-	color: var(--wa-color-text-quiet);
-	font-size: 10.5px;
-	font-weight: 650;
-	font-variant-numeric: tabular-nums;
 }
 
 /* Cards: tools, sessions and skills in a responsive grid. */
@@ -1080,14 +1071,14 @@ button.rx-card:focus-visible {
 }
 .rx-card-id {
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
 .rx-card-hint {
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	line-height: 1.4;
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
@@ -1146,12 +1137,12 @@ button.rx-card:focus-visible {
 .rx-domain-name {
 	grid-area: name;
 	font-weight: 650;
-	font-size: 14px;
+	font-size: 15px;
 }
 .rx-domain-hint {
 	grid-area: hint;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -1164,7 +1155,7 @@ button.rx-card:focus-visible {
 	padding-top: 10px;
 	border-top: 1px solid var(--ttk-hairline);
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 }
@@ -1186,7 +1177,7 @@ button.rx-card:focus-visible {
 	border: 1px solid var(--ttk-hairline);
 	border-radius: 999px;
 	background: var(--ttk-sunken);
-	font-size: 12px;
+	font-size: 13px;
 	overflow-wrap: anywhere;
 }
 .rx-chip.on {
@@ -1230,13 +1221,13 @@ button.rx-chip:hover {
 }
 .rx-endpoint-name {
 	font-weight: 600;
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .rx-endpoint-url {
 	padding: 0;
 	background: none;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	overflow-wrap: anywhere;
 }
 .rx-surface-preview {

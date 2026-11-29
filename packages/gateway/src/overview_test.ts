@@ -54,8 +54,8 @@ Deno.test('D-155: measureTree counts files, folders and bytes, and stops at its 
 
 Deno.test({
 	name: 'D-155: measureTree neither follows nor counts a symbolic link',
-	// `Deno.symlink` needs the unscoped read and write grants, which the unit tier does not hold.
-	ignore: Deno.permissions.querySync({ name: 'write' }).state !== 'granted',
+	// `Deno.symlink` needs the unscoped read and write grants, and on Windows a privilege most accounts lack.
+	ignore: Deno.permissions.querySync({ name: 'write' }).state !== 'granted' || Deno.build.os === 'windows',
 	fn: async () => {
 		const dir = await scratch('overview-link');
 		const outside = await scratch('overview-outside');

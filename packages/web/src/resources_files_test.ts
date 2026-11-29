@@ -5,8 +5,9 @@
  * of a folder, the kind a file name reads as, and the listing cache's subtree purge (BUG-1).
  */
 import { assertEquals } from '@std/assert';
-import { kindOfName } from './resources_drawer.ts';
-import { ancestorsOf, crumbsOf, forgetSubtree, keyOf, parentOf } from './resources_files.ts';
+import { kindOfName } from './file_kinds.ts';
+import { ancestorsOf, crumbsOf, forgetSubtree, keyOf } from './resources_files.ts';
+import { parentOf } from './workspace_tree.ts';
 
 Deno.test('files: the crumbs of a path start at the share root and carry the path up to each segment', () => {
 	assertEquals(crumbsOf(''), [{ name: 'Files', path: '' }]);

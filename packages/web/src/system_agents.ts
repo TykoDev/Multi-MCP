@@ -7,11 +7,11 @@
  *   A key typed here is sent once and sealed (AES-256-GCM) in the database; the page never receives it back. Without a
  *   data directory the file is used as is and the panel says why nothing can change; without `TTK_DB_KEY_FILE` no key
  *   can be stored.
- * - **Agents** (D-158) — every agent the gateway runs or routes to (the built-in model agent, SlopLord, the ACP coding
- *   agent, the A2A peers), each with its default model, its protocols (A2A, ACP, A2UI) and its memory switch, held in
+ * - **Agents** (D-158) — every agent the gateway runs or routes to (the built-in model agent, SlopLord and the A2A
+ *   peers), each with its default model, its protocols (A2A, A2UI) and its memory switch, held in
  *   the database and applied to the next task. The Agents screen's side panel shows this same tab.
  * - **A2A** — the public agent card and the two bindings, with the card's skills (what the gateway advertises).
- * - **Agent runtime** — the ACP bridge, the built-in agent, the peers and the A2UI actions, read from the card and the
+ * - **Agent runtime** — the built-in agent, the peers and the A2UI actions, read from the card and the
  *   agent routes; their settings are environment variables, which the Configuration tab lists.
  *
  * The tab reads its routes once per visit and after every save; the diagnostics poll of the screen is untouched.
@@ -21,7 +21,7 @@ import {
 	type AgentsConfig,
 	type AgentSetting,
 	api,
-	ApiError,
+	isForbidden,
 	type ManagedAgent,
 	type ManagedProvider,
 	type MemoryConfig,
@@ -138,6 +138,17 @@ export function keyWords(key: ManagedProvider['key']): string {
 }
 
 // --- form pieces ---------------------------------------------------------------------------------------------------
+
+/**
+ * A panel's empty or failed state: a title and a visible hint under it. Not the shared empty state of `ui.ts`: its
+ * illustration would be a glyph this tab draws once per panel, and the tab repeats no glyph (FXD-N1).
+ */
+function panelNote(title: string, hint: string): HTMLElement {
+	return el('div', { class: 'pv-empty' }, [
+		el('span', { class: 'pv-empty-title', text: title }),
+		el('span', { class: 'pv-empty-hint', text: hint }),
+	]);
+}
 
 /** A labelled field: the label, the control, and an optional hint under it. */
 function field(id: string, label: string, control: HTMLElement, hint?: string, wide = false): HTMLElement {
@@ -507,14 +518,8 @@ function openEditor(
 // --- the agents (D-158) -------------------------------------------------------------------------------------------
 
 /** The protocols an agent may be offered over, in the order the dialog shows them, with why one does not apply. */
-const PROTOCOLS: ReadonlyArray<readonly ['a2a' | 'acp' | 'a2ui', string, string, string]> = [
+const PROTOCOLS: ReadonlyArray<readonly ['a2a' | 'a2ui', string, string, string]> = [
 	['a2a', 'A2A', 'Offered to A2A clients: its skill on the agent card, its tasks accepted over A2A.', ''],
-	[
-		'acp',
-		'ACP',
-		'Text tasks that name no provider go to the coding agent over the ACP bridge.',
-		'Only the coding agent is reached over ACP.',
-	],
 	[
 		'a2ui',
 		'A2UI',
@@ -648,7 +653,7 @@ function openAgentEditor(
 }
 
 /**
- * D-158: every agent this gateway runs or routes to — the built-in model agent, SlopLord, the ACP coding agent and
+ * D-158: every agent this gateway runs or routes to — the built-in model agent, SlopLord and
  * the A2A peers — one row each: its mark, whether it can run here, its default model, its protocols and its memory,
  * and Edit (the settings dialog). A peer is configured where it runs, so it has no Edit. Used by this tab and by the
  * Agents screen's side panel; `onSaved` lets the host refresh what depends on the settings.
@@ -694,8 +699,6 @@ export function agentRoster(onSaved?: () => void): { node: HTMLElement; load(): 
 								'top',
 							),
 						]
-						: agent.kind === 'acp'
-						? [tag('Own model')]
 						: []),
 					...tags.map((label) => tag(label, undefined, 'accent')),
 					...(memoryOn ? [tag('Memory', undefined, 'ok')] : []),
@@ -720,15 +723,12 @@ export function agentRoster(onSaved?: () => void): { node: HTMLElement; load(): 
 			config = await api.agentsConfig();
 			paint();
 		} catch (cause) {
-			const forbidden = cause instanceof ApiError && cause.status === 403;
+			const forbidden = isForbidden(cause);
 			node.replaceChildren(
-				el('div', { class: 'pv-empty' }, [
-					el('span', { class: 'pv-empty-title', text: forbidden ? 'Needs the admin scope' : 'Agents unavailable' }),
-					el('span', {
-						class: 'pv-empty-hint',
-						text: forbidden ? 'Managing agents is an administrator task.' : messageOf(cause),
-					}),
-				]),
+				panelNote(
+					forbidden ? 'Needs the admin scope' : 'Agents unavailable',
+					forbidden ? 'Managing agents is an administrator task.' : messageOf(cause),
+				),
 			);
 		}
 	}
@@ -948,15 +948,12 @@ export function agentsTab(navigate: Navigate, onChange?: () => void): { node: HT
 		providersBody.replaceChildren(
 			sources,
 			list.length === 0
-				? el('div', { class: 'pv-empty' }, [
-					el('span', { class: 'pv-empty-title', text: 'No model providers yet' }),
-					el('span', {
-						class: 'pv-empty-hint',
-						text: manageable
-							? 'Add one — OpenAI, Anthropic, Ollama, vLLM, OpenRouter or any OpenAI-compatible endpoint.'
-							: 'Set TTK_DATA_DIR to add providers here, or mount a providers file.',
-					}),
-				])
+				? panelNote(
+					'No model providers yet',
+					manageable
+						? 'Add one — OpenAI, Anthropic, Ollama, vLLM, OpenRouter or any OpenAI-compatible endpoint.'
+						: 'Set TTK_DATA_DIR to add providers here, or mount a providers file.',
+				)
 				: el('div', { class: 'pv-list' }, list.map((provider) => providerCard(provider, manageable))),
 		);
 	}
@@ -1046,10 +1043,6 @@ export function agentsTab(navigate: Navigate, onChange?: () => void): { node: HT
 	): void {
 		const skills = new Set((card?.skills ?? []).map((skill) => skill.id));
 		runtimeBody.replaceChildren(
-			factRow(
-				'Coding agent (ACP)',
-				onOff(skills.has('external-agent'), 'Bridge configured', 'Off — TTK_AGENT_BRIDGE_URL'),
-			),
 			factRow('Built-in model agent', onOff(skills.has('builtin-model'), 'On', 'Off — no reachable provider')),
 			factRow(
 				'A2A peers',
@@ -1084,16 +1077,13 @@ export function agentsTab(navigate: Navigate, onChange?: () => void): { node: HT
 			config = providers.value;
 			paintProviders();
 		} else {
-			const forbidden = providers.reason instanceof ApiError && providers.reason.status === 403;
+			const forbidden = isForbidden(providers.reason);
 			providersActions.replaceChildren();
 			providersBody.replaceChildren(
-				el('div', { class: 'pv-empty' }, [
-					el('span', { class: 'pv-empty-title', text: forbidden ? 'Needs the admin scope' : 'Providers unavailable' }),
-					el('span', {
-						class: 'pv-empty-hint',
-						text: forbidden ? 'Managing model providers is an administrator task.' : messageOf(providers.reason),
-					}),
-				]),
+				panelNote(
+					forbidden ? 'Needs the admin scope' : 'Providers unavailable',
+					forbidden ? 'Managing model providers is an administrator task.' : messageOf(providers.reason),
+				),
 			);
 		}
 		const cardValue = card.status === 'fulfilled' ? card.value : null;

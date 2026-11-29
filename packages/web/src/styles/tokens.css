@@ -12,9 +12,9 @@
  * the eleven steps rather than every surface. */
 
 :root {
-	/* Kit scale: an operator console, denser than the kit's 16 px default. */
-	--wa-font-size-scale: 0.875;
-	--wa-space-scale: 0.9;
+	/* Kit scale: the kit's 16 px type (body text 14 px) for legibility; spacing stays a touch denser for a console. */
+	--wa-font-size-scale: 1;
+	--wa-space-scale: 0.95;
 	--wa-border-radius-scale: 1.15;
 	--wa-font-family-body: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue',
 		sans-serif;

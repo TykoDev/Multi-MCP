@@ -76,8 +76,8 @@ export const KIND_LOOK: Readonly<Record<TaskKind, { readonly glyph: IconName; re
 };
 
 /**
- * The words of a card's backend chip, or `null` for none: `provider · model` when the built-in agent runs the task,
- * `Coding agent` when an ACP bridge does. A task that carries neither (a tool task, an older task) shows no chip.
+ * The words of a card's backend chip, or `null` for none: `provider · model` when the built-in agent runs the task.
+ * A task that names no provider (a tool task, an older task) shows no chip.
  */
 export function backendChip(
 	metadata:
@@ -93,6 +93,5 @@ export function backendChip(
 		// D-156: a built-in profile's task names the profile first, then what it ran on.
 		return metadata.agent === 'sloplord' ? `SlopLord · ${on}` : on;
 	}
-	if (metadata.backend === 'acp') return 'Coding agent';
 	return null;
 }

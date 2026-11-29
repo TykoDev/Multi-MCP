@@ -1,30 +1,18 @@
 /**
- * R12 (design §2.19, D-132): the credentialed clone's transport, and the operator's remotes it serves.
+ * The credentialed clone's transport. The clone step's git talks plain http to `http://127.0.0.1:3128/r` (socat to
+ * this per-run socket); the forwarder dials the remote itself (resolved, public addresses only, TLS verified for its
+ * name) and adds `Authorization` service-side, so no credential is ever in the cage, and every token is registered
+ * with `guardSecret` as it is read. Only `GET /r/info/refs?service=git-upload-pack` and `POST /r/git-upload-pack` are
+ * served (no push; 403 otherwise), with bounded heads and bodies, a header allowlist each way, and no redirect.
  *
- * With the CONNECT proxy, TLS runs end to end from the cage, so any credential would have to be inside the cage. The
- * forwarder keeps it out: the clone step's git talks plain http to `http://127.0.0.1:3128/r` (the cage's socat to this
- * per-run unix socket), and the forwarder makes its own TLS connection to the remote, adding `Authorization`
- * service-side. Nothing secret is ever in the cage's environment, files, `/proc` or output, and nothing secret is
- * logged: every token and header value is registered with `guardSecret` the moment it is read.
- *
- * What it serves, and nothing else (403 otherwise — `git-receive-pack`, so no push, and every other path):
- *
- * - `GET /r/info/refs?service=git-upload-pack` and `POST /r/git-upload-pack`, mapped onto the remote's own path;
- * - request heads up to 16 KiB and bodies up to 64 MiB (by length or chunked, re-sent chunked);
- * - `Git-Protocol`, `Content-Type`, `Content-Encoding` and `Accept` passed on; `Host`, a fixed `User-Agent`, the
- *   credential and `Connection: close` set by the forwarder;
- * - the remote is dialled at an address the forwarder resolved and checked itself (`isPublicAddress`, as the
- *   registry proxy does), then TLS is run with the remote's host name, verified and sent as SNI (M8, measured on Deno
- *   2.9.7); a redirect (3xx) is refused, never followed; the answer is streamed back with a small header allowlist.
- *
- * The remotes come from one operator file (`TTK_SANDBOX_GIT_REMOTES_FILE`, `/run/secrets/ttk_git_remotes`), read once
- * at start-up, after which the service gives up its read grant on it — the token.ts (SB-5) pattern, copied rather
- * than imported, since token.ts is kept import-free for the Linux tier.
+ * The remotes come from `TTK_SANDBOX_GIT_REMOTES_FILE`, read once at start-up, after which the read grant is revoked
+ * (token.ts's pattern, copied: token.ts stays import-free).
  */
 import { type GitOrigin, gitOrigin } from './clone.ts';
 import { LIMITS } from './limits.ts';
 import { guardSecret } from './log.ts';
-import { headEnd, isPublicAddress, type ProxyDeps, type ProxyHandle } from './proxy.ts';
+import { ConnReader, type ReadFailure } from './conn_reader.ts';
+import { isPublicAddress, type ProxyDeps, type ProxyHandle } from './proxy.ts';
 
 /** The only path `TTK_SANDBOX_GIT_REMOTES_FILE` may name (a compose secret); the matrices grant it alone. */
 export const GIT_REMOTES_FILE = '/run/secrets/ttk_git_remotes';
@@ -60,9 +48,8 @@ function base64(text: string): string {
 }
 
 /**
- * Parses the remotes file: a JSON list of `{id, url, username?, token?}`, ids unique, every URL of the shape §2.19
- * fixes for a clone URL (its host need not be on `TTK_SANDBOX_GIT_HOSTS`: a remote is operator-fixed and reached only
- * through the forwarder). Throws naming the file and the rule broken, never a value from it.
+ * Parses the remotes file: a JSON list of `{id, url, username?, token?}`, ids unique, URLs of a clone URL's shape
+ * (the host need not be on `TTK_SANDBOX_GIT_HOSTS`). Throws naming the file and the rule, never a value.
  */
 export function parseGitRemotes(text: string): ParsedRemotes {
 	const refuse = (why: string): never => {
@@ -115,13 +102,12 @@ export function parseGitRemotes(text: string): ParsedRemotes {
 }
 
 /**
- * Reads the remotes file once, gives up the grant to read it again, registers every credential with the log guard,
- * and checks the folders the service still needs are readable after the revoke (a file kept inside one of them is
- * refused, as SB-5 refuses the token there). Throws, naming the file only, on anything it cannot use.
+ * Reads the remotes file once, revokes the read grant, guards every credential from the log, and checks the kept
+ * folders are still readable (a file inside one is refused). Throws naming the file only.
  */
 export async function loadGitRemotes(path: string, keep: readonly string[]): Promise<GitRemote[]> {
 	const info = await Deno.lstat(path).catch((error) => {
-		// The matrices grant this one path (D-131); an overlay that does not cannot start with the remotes set.
+		// The matrices grant this one path; an overlay that does not cannot start with the remotes set.
 		if (error instanceof Deno.errors.NotCapable) {
 			throw new Error(`TTK_SANDBOX_GIT_REMOTES_FILE is set, but this process holds no read grant for ${path}.`);
 		}
@@ -181,79 +167,21 @@ class Refusal extends Error {
 	}
 }
 
-/** Buffered reads over one connection: the head, lines, and bytes as they come. */
-class Reader {
-	#buffer = new Uint8Array(0);
-	#start = 0;
-	#eof = false;
-
-	constructor(readonly conn: Deno.Conn) {}
-
-	get buffered(): number {
-		return this.#buffer.length - this.#start;
-	}
-
-	async #fill(): Promise<boolean> {
-		if (this.#eof) return false;
-		const chunk = new Uint8Array(READ_CHUNK);
-		const n = await this.conn.read(chunk);
-		if (n === null) {
-			this.#eof = true;
-			return false;
-		}
-		const next = new Uint8Array(this.buffered + n);
-		next.set(this.#buffer.subarray(this.#start));
-		next.set(chunk.subarray(0, n), this.buffered);
-		this.#buffer = next;
-		this.#start = 0;
-		return true;
-	}
-
-	/** The head up to its blank line (not included), as Latin-1 text; null when it does not fit or never ends. */
-	async head(max: number): Promise<string | null> {
-		for (;;) {
-			const view = this.#buffer.subarray(this.#start);
-			const end = headEnd(view);
-			if (end >= 0) {
-				if (end > max) return null;
-				this.#start += end + 4;
-				return new TextDecoder('latin1').decode(view.subarray(0, end));
-			}
-			if (view.length > max) return null;
-			if (!(await this.#fill())) return null;
-		}
-	}
-
-	/** One CRLF-terminated line (a chunk size or trailer), without its CRLF. */
-	async line(max: number): Promise<string> {
-		for (;;) {
-			const view = this.#buffer.subarray(this.#start);
-			for (let i = 0; i + 1 < view.length; i++) {
-				if (view[i] === 13 && view[i + 1] === 10) {
-					this.#start += i + 2;
-					return new TextDecoder('latin1').decode(view.subarray(0, i));
-				}
-			}
-			if (view.length > max) throw new Refusal(400, 'Bad Request', 'a body line is too long');
-			if (!(await this.#fill())) throw new Refusal(400, 'Bad Request', 'the body ended early');
-		}
-	}
-
-	/** Up to `max` bytes, whatever is buffered first; null at the end of the stream. */
-	async some(max: number): Promise<Uint8Array | null> {
-		if (this.buffered === 0 && !(await this.#fill())) return null;
-		const n = Math.min(max, this.buffered);
-		const out = this.#buffer.slice(this.#start, this.#start + n);
-		this.#start += n;
-		return out;
-	}
-
-	/** Whatever is buffered and not yet read, handed over. */
-	take(): Uint8Array {
-		const rest = this.#buffer.slice(this.#start);
-		this.#buffer = new Uint8Array(0);
-		this.#start = 0;
-		return rest;
+/**
+ * The forwarder's refusal for each way a request body can be malformed or cut short. The forwarder never asks for
+ * an exact frame or the rest of a stream, but every failure gets an answer.
+ */
+function bodyRefusal(failure: ReadFailure): Refusal {
+	switch (failure) {
+		case 'line-too-long':
+			return new Refusal(400, 'Bad Request', 'a body line is too long');
+		case 'bad-chunk':
+			return new Refusal(400, 'Bad Request', 'a bad chunk');
+		case 'too-large':
+			return new Refusal(413, 'Payload Too Large', 'the request is over 64 MiB');
+		case 'ended-early':
+		case 'ended-inside-frame':
+			return new Refusal(400, 'Bad Request', 'the body ended early');
 	}
 }
 
@@ -382,7 +310,7 @@ export class GitForwarder implements ProxyHandle {
 			if (this.#clients > LIMITS.proxyTunnels) {
 				return await reply(client, 429, 'Too Many Requests', 'Too many connections at once.');
 			}
-			const reader = new Reader(client);
+			const reader = new ConnReader(client, bodyRefusal, 'latin1');
 			const text = await bounded(client, HEAD_TIMEOUT_MS, () => reader.head(HEAD_BYTES));
 			const head = text === null ? null : parseHead(text);
 			if (head === null || head.first.length !== 3 || head.first[2] !== 'HTTP/1.1') {
@@ -440,7 +368,7 @@ export class GitForwarder implements ProxyHandle {
 				if (chunked) await forwardChunked(reader, upstream);
 				else await forwardLength(reader, upstream, size);
 			}
-			const answer = new Reader(upstream);
+			const answer = new ConnReader(upstream, bodyRefusal, 'latin1');
 			const answerText = await bounded(upstream, UPSTREAM_HEAD_TIMEOUT_MS, () => answer.head(HEAD_BYTES));
 			const answered = answerText === null ? null : parseHead(answerText);
 			const status = Number(answered?.first[1]);
@@ -484,9 +412,8 @@ export class GitForwarder implements ProxyHandle {
 	}
 
 	/**
-	 * A TLS connection to the remote: its name resolved here, only public addresses dialled (IPv4 first), then TLS with
-	 * the remote's host name verified and sent as SNI. A certificate that does not verify ends the attempt: another
-	 * address of the same name is not tried. Null when nothing could be reached.
+	 * A TLS connection to the remote: public addresses only (IPv4 first), its name verified and sent as SNI. A bad
+	 * certificate ends the attempt (no other address is tried). Null when nothing could be reached.
 	 */
 	async #dial(): Promise<Deno.Conn | null> {
 		const host = this.#origin.origin.host;
@@ -538,7 +465,7 @@ export class GitForwarder implements ProxyHandle {
 }
 
 /** A body of known length, `size` bytes, passed on as it arrives. */
-async function forwardLength(reader: Reader, upstream: Deno.Conn, size: number): Promise<void> {
+async function forwardLength(reader: ConnReader, upstream: Deno.Conn, size: number): Promise<void> {
 	let left = size;
 	while (left > 0) {
 		const chunk = await reader.some(Math.min(left, READ_CHUNK));
@@ -549,22 +476,20 @@ async function forwardLength(reader: Reader, upstream: Deno.Conn, size: number):
 }
 
 /** A chunked body, decoded and re-sent chunked, refused past 64 MiB in all. */
-async function forwardChunked(reader: Reader, upstream: Deno.Conn): Promise<void> {
+async function forwardChunked(reader: ConnReader, upstream: Deno.Conn): Promise<void> {
 	let total = 0;
 	for (;;) {
-		const sizeLine = (await reader.line(1024)).split(';')[0]!.trim();
-		if (!/^[0-9a-fA-F]{1,8}$/.test(sizeLine)) throw new Refusal(400, 'Bad Request', 'a bad chunk');
-		const size = parseInt(sizeLine, 16);
+		const size = await reader.chunkSize();
 		if (size === 0) {
-			while ((await reader.line(HEAD_BYTES)) !== '');
+			await reader.skipTrailers(HEAD_BYTES);
 			await writeAll(upstream, encoder.encode('0\r\n\r\n'));
 			return;
 		}
 		total += size;
-		if (total > BODY_BYTES) throw new Refusal(413, 'Payload Too Large', 'the request is over 64 MiB');
+		if (total > BODY_BYTES) throw bodyRefusal('too-large');
 		await writeAll(upstream, encoder.encode(`${size.toString(16)}\r\n`));
 		await forwardLength(reader, upstream, size);
-		if ((await reader.line(2)) !== '') throw new Refusal(400, 'Bad Request', 'a bad chunk');
+		await reader.chunkEnd();
 		await writeAll(upstream, encoder.encode('\r\n'));
 	}
 }

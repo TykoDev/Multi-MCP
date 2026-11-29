@@ -171,31 +171,13 @@ export const PRESETS: readonly ConfigPreset[] = [
 		},
 	},
 	{
-		id: 'cluster-edge',
-		label: 'Cluster edge',
-		explain: 'An edge node that forwards to browser nodes over a shared KV.',
-		// D-150: a running single node reports owner, control and links on, and a cluster refuses each of them once it
-		// is named — so the preset names the values a cluster runs instead of carrying the seed's into a refusal.
-		values: {
-			TTK_ROLE: 'edge',
-			TTK_CLUSTER_KV: 'http://kv:4512',
-			TTK_NODE_ID: 'edge-1',
-			TTK_SESSION_OWNERSHIP: 'shared',
-			TTK_MCP_APPS: 'off',
-			TTK_SIGNED_LINKS: 'false',
-		},
-	},
-	{
 		id: 'agents-sandbox',
 		label: 'Agents + sandbox',
-		explain: 'The coding sandbox and the ACP agent runner, with persistent data.',
+		explain: 'The coding sandbox for SlopLord and the sandbox tools, with persistent data.',
 		values: {
 			TTK_SANDBOX_URL: 'http://sandbox:8080',
-			// D-151: the token the sandbox service generates, as docker-compose.yml mounts it; naming the operator's
-			// /run/secrets/ttk_sandbox_token here would point the gateway away from the sandbox's own copy.
-			TTK_SANDBOX_TOKEN_FILE: '/run/secrets/ttk-sandbox-token/token',
-			TTK_AGENT_BRIDGE_URL: 'http://agent-runner:8789',
-			TTK_AGENT_BRIDGE_TOKEN_FILE: '/run/secrets/ttk_agent_bridge_token',
+			// The token setup writes and docker-compose.yml mounts for both services.
+			TTK_SANDBOX_TOKEN_FILE: '/run/secrets/ttk_sandbox_token',
 			TTK_DATA_DIR: '/data',
 		},
 	},
@@ -259,6 +241,14 @@ function secretNameOf(path: string): string | undefined {
 	return match?.[1];
 }
 
+/** The secrets `setup` writes as bare files (docker-compose.yml names them without `.json`). */
+const BARE_SECRET_FILES: ReadonlySet<string> = new Set(['ttk_db_key', 'ttk_sandbox_token', 'ttk_git_remotes']);
+
+/** The file extension `setup` gives a compose secret's source file. */
+function secretFileSuffix(name: string): string {
+	return BARE_SECRET_FILES.has(name) ? '' : '.json';
+}
+
 /**
  * The Compose override: the server's `environment:` and the `secrets:` its `/run/secrets/*` paths mount.
  *
@@ -297,7 +287,7 @@ export function composeCompose(values: ConfigValues, hosts: readonly string[]): 
 	const extra = [...secrets].filter((name) => name !== 'ttk_api_keys' && name !== 'ttk_admin_user');
 	if (extra.length > 0) {
 		lines.push('secrets:');
-		for (const name of extra) lines.push(`  ${name}:`, `    file: ./secrets/${name}.json`);
+		for (const name of extra) lines.push(`  ${name}:`, `    file: ./secrets/${name}${secretFileSuffix(name)}`);
 	}
 	return lines.join('\n') + '\n';
 }

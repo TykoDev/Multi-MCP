@@ -3,6 +3,7 @@
  * when the reaper closes it, and the share of a limit a figure takes. Pure — the screen reads it, the tests pin it.
  */
 import type { SessionSummary, SystemMemory } from './api.ts';
+import { formatDuration } from './ui.ts';
 
 /** A session used within this many seconds is active, however nobody watches it. */
 export const ACTIVE_WINDOW_S = 300;
@@ -36,16 +37,7 @@ export function activityOf(
 	if (idleSeconds < ACTIVE_WINDOW_S) {
 		return { active: true, idleSeconds, closesIn, reason: 'Used in the last 5 minutes' };
 	}
-	return { active: false, idleSeconds, closesIn, reason: `Idle for ${duration(idleSeconds)}` };
-}
-
-/** A span of seconds as people read it: `45 s`, `12 min`, `2 h 5 min`. */
-export function duration(seconds: number): string {
-	if (seconds < 60) return `${Math.max(0, Math.round(seconds))} s`;
-	if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
-	const hours = Math.floor(seconds / 3600);
-	const minutes = Math.round((seconds % 3600) / 60);
-	return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+	return { active: false, idleSeconds, closesIn, reason: `Idle for ${formatDuration(idleSeconds * 1000)}` };
 }
 
 /** `part` as a share of `whole`, clamped to 0–1; `0` when either is unknown. */

@@ -1,11 +1,11 @@
 /**
- * The System screen (admin), as three page tabs in the context bar (D-149), each its own route:
+ * The System screen (admin), as four page tabs in the context bar (D-149), each its own route:
  *
  * - **Overview** (`#/system`): the metrics strip; the capabilities, grouped, each tile saying what it does and — while
  *   off — the setting that turns it on; the network facts; the process memory.
  * - **MCP** (`#/system/mcp`): what this credential is served and, grouped by reason, what it is not; the event
  *   stream; the rest of the capabilities document as a grid of facts; the live-view origins and the token's overlay.
- * - **Agents** (`#/system/agents`, D-152): the model providers, managed in place, and the A2A, ACP, peer and A2UI
+ * - **Agents** (`#/system/agents`, D-152): the model providers, managed in place, and the A2A, agent runtime, peer and A2UI
  *   configuration (`system_agents.ts`).
  * - **Configuration** (`#/system/config`): the settings catalogue's rows as one card per section, with a filter.
  *
@@ -14,7 +14,7 @@
  * request: it reads a form and runs the pure generators in `config_composer.ts`; the screen's only network effects are
  * the 5 s diagnostics poll and one read of the MCP documents per visit (design §4).
  */
-import { api, ApiError, type OriginsInfo, type SystemDiagnostics } from './api.ts';
+import { api, isForbidden, type OriginsInfo, type SystemDiagnostics } from './api.ts';
 import {
 	readingSource,
 	reportedSettings,
@@ -47,6 +47,8 @@ import {
 	factGroup,
 	type FactRow,
 	formatBytes,
+	formatDuration,
+	glyphMark,
 	iconButton,
 	jsonView,
 	messageOf,
@@ -71,7 +73,6 @@ import {
 	CAPABILITY_INFO,
 	type CapabilityGroup,
 	capabilityGroupOf,
-	collectorsFact,
 	configRowMatches,
 	FACT_NOT_REPORTED,
 	RECOMMENDATION_TILES,
@@ -101,31 +102,10 @@ function systemTabs(active: SystemTab): NonNullable<ShellOptions['tabs']> {
 
 // --- system diagnostics -------------------------------------------------------
 
-function uptime(seconds: number): string {
-	const d = Math.floor(seconds / 86_400);
-	const h = Math.floor((seconds % 86_400) / 3600);
-	const m = Math.floor((seconds % 3600) / 60);
-	if (d > 0) return `${d}d ${h}h`;
-	return h > 0 ? `${h}h ${m}m` : `${m}m ${Math.floor(seconds % 60)}s`;
-}
-
 /** Marks a panel with its place in its tab's grid (`system.css` places the panels by these). */
 function withClass(name: string, node: HTMLElement): HTMLElement {
 	node.classList.add(name);
 	return node;
-}
-
-/** A glyph tile whose meaning is its tooltip and accessible name. */
-function glyphTile(glyph: IconName, meaning: string, className = 'sys-glyph'): HTMLElement {
-	return el('span', { class: className, role: 'img', 'aria-label': meaning, 'data-tip': meaning }, [icon(glyph)]);
-}
-
-/** A number, with a glyph when one names it, the meaning in the tooltip. */
-function countChip(glyph: IconName | undefined, value: number, meaning: string, tone = ''): HTMLElement {
-	return el('span', { class: `sys-chip ${tone}`, role: 'img', 'aria-label': meaning, 'data-tip': meaning }, [
-		...(glyph === undefined ? [] : [icon(glyph)]),
-		el('span', { text: String(value) }),
-	]);
 }
 
 /** One fact: a glyph, its name, its value in mono, and optionally a copy button. */
@@ -215,7 +195,7 @@ function capability(
 		const tipText = state.detail === undefined
 			? `${name} · ${state.value}`
 			: `${name} · ${state.value} · ${state.detail}`;
-		return el('li', { class: 'sys-cap value', tabindex: 0, 'data-tip': tipText }, [
+		return el('li', { class: 'sys-cap value', tabindex: 0, 'data-name': name, 'data-tip': tipText }, [
 			el('span', { class: 'sys-cap-head' }, [
 				glyphNode,
 				el('span', { class: 'sys-cap-text' }, [
@@ -230,7 +210,8 @@ function capability(
 	}
 	if ('unknown' in state) {
 		// The server did not report this fact (an older gateway): say so rather than guess either way.
-		return el('li', { class: 'sys-cap unknown', tabindex: 0, 'data-tip': `${name} · ${state.unknown}` }, [
+		const tipText = `${name} · ${state.unknown}`;
+		return el('li', { class: 'sys-cap unknown', tabindex: 0, 'data-name': name, 'data-tip': tipText }, [
 			el('span', { class: 'sys-cap-head' }, [
 				glyphNode,
 				el('span', { class: 'sys-cap-text' }, [
@@ -245,7 +226,8 @@ function capability(
 	const words = state.on ? state.yes ?? 'On' : state.no ?? 'Off';
 	const tone = state.on ? 'on' : state.warnOff === true ? 'off warn' : 'off';
 	const tipText = state.detail === undefined ? `${name} · ${words}` : `${name} · ${words} · ${state.detail}`;
-	return el('li', { class: `sys-cap ${tone}`, tabindex: 0, 'data-tip': tipText }, [
+	// `data-name` is the tile's stable hook: the browser tier reads each tile's state by it.
+	return el('li', { class: `sys-cap ${tone}`, tabindex: 0, 'data-name': name, 'data-tip': tipText }, [
 		el('span', { class: 'sys-cap-head' }, [
 			glyphNode,
 			el('span', { class: 'sys-cap-text' }, [
@@ -277,7 +259,6 @@ type DiagnosticsConfig = SystemDiagnostics['config'] & {
 	readonly confirmations?: unknown;
 	readonly humanHandoff?: unknown;
 	readonly secretProvider?: unknown;
-	readonly telemetry?: unknown;
 	readonly sandboxClone?: unknown;
 };
 
@@ -356,7 +337,6 @@ function capabilityGrid(config: DiagnosticsConfig, diag?: SystemDiagnostics): HT
 	const backend = sandboxBackend(config, diag);
 	const tiles = [
 		capability(G.adminUser, 'Admin user', { on: config.hasAdminUser, yes: 'Configured', no: 'Not set' }),
-		capability(G.oauth, 'OAuth 2.1', { on: config.oauthEnabled, yes: 'Enabled', no: 'Disabled' }),
 		// Chromium's own sandbox; off only when TTK_CHROMIUM_NO_SANDBOX was set, which is worth a warning tone.
 		capability(
 			G.chromium,
@@ -377,7 +357,6 @@ function capabilityGrid(config: DiagnosticsConfig, diag?: SystemDiagnostics): HT
 		capability(G.persistence, 'Persistence', { on: config.persistenceEnabled }),
 		capability(G.recording, 'Screencast recording', { on: config.recordingEnabled }),
 		capability(G.apiKeys, 'API keys', apiKeysState(config)),
-		capability(G.cluster, 'Cluster mode', { value: config.clusterMode }),
 		...recommendationTiles(config, diag),
 	];
 	const byGroup = new Map<CapabilityGroup, HTMLElement[]>();
@@ -423,8 +402,6 @@ function networkPanel(diag: SystemDiagnostics): HTMLElement {
 	// D-149: an empty allowlist is every site, said in words; the D-138 scope tag only qualifies an allowlist.
 	const reach = browserReach(c.allowedDomains, c.allowedDomainsScope);
 	const scopeTag = reach.scopeTag === null ? [] : [tip(tag(reach.scopeTag), `The allowlist judges: ${reach.scopeTag}`)];
-	// D-137: the collectors `TTK_OTEL_ENDPOINTS` allowlists. On/off stays the OpenTelemetry tile's (D-092).
-	const collectors = collectorsFact(c, diag);
 	return withClass(
 		'sys-network-panel',
 		panel('Network', G.network, [
@@ -434,11 +411,6 @@ function networkPanel(diag: SystemDiagnostics): HTMLElement {
 				fact(G.publicUrl, 'Public URL', c.publicUrl, true),
 				entryFact(G.browserReach, 'Browser reach', reach.entries, reach.none, scopeTag, true),
 				entryFact(G.allowedOrigins, 'Allowed origins', c.allowedOrigins, 'Host bind'),
-				...(collectors === null ? [] : [
-					'entries' in collectors
-						? entryFact(G.collectors, 'Telemetry collectors', collectors.entries, '—')
-						: entryFact(G.collectors, 'Telemetry collectors', [], collectors.none),
-				]),
 			]),
 		]),
 	);
@@ -446,6 +418,8 @@ function networkPanel(diag: SystemDiagnostics): HTMLElement {
 
 /** The process memory as meter bars — no glyph each, so a column of them repeats nothing (D-092 amended). */
 function memoryBars(memory: { rss: number; heapTotal: number; heapUsed: number; external: number }): HTMLElement[] {
+	// Unclamped: meterBar clamps the bar, and the words say the real share (heap reserved may exceed what is resident).
+	// Clamped here, not only in `meterBar`: the share words below read it too, and never say more than 100 %.
 	const of = (part: number, whole: number): number => whole > 0 ? Math.min(1, Math.max(0, part / whole)) : 0;
 	const share = (part: number): string =>
 		`${formatBytes(part)}, ${Math.round(of(part, memory.rss) * 100)}% of resident`;
@@ -562,7 +536,7 @@ function providerRows(config: DiagnosticsConfig): Array<FactRow & RowFacts> {
 			key: 'Built-in agent',
 			value: builtinText,
 			explain: builtin === false
-				? 'No provider is reachable, so text tasks need an ACP agent.'
+				? 'No provider is reachable, so text tasks cannot run until one is.'
 				: 'Runs text tasks itself while at least one provider is reachable.',
 			text: builtinText,
 			source: undefined,
@@ -700,7 +674,7 @@ function originsPanel(info: OriginsInfo, reload: () => void): HTMLElement {
 			list.append(el('li', { class: 'sys-origin none' }, [el('span', { text: 'No per-token narrowing' })]));
 		}
 		for (const entry of entries) {
-			// A row action, like copy: one per origin it removes (`REPEATABLE_GLYPHS`).
+			// A row action, like copy: one per origin it removes (the repeatable glyphs `system_facts_test.ts` allows).
 			const remove = iconButton('x', `Remove ${entry}`, undefined, { small: true });
 			remove.disabled = !info.writable;
 			on(remove, 'click', () => {
@@ -733,7 +707,7 @@ function originsPanel(info: OriginsInfo, reload: () => void): HTMLElement {
 	const overlayTone = info.overlay_status === 'ok' ? 'ok' : info.overlay_status === 'unreadable' ? 'warn' : '';
 	const readOnly = info.writable
 		? []
-		: [glyphTile(G.readOnly, 'Read-only: the overlay needs TTK_DATA_DIR.', 'sys-glyph locked')];
+		: [glyphMark(G.readOnly, 'Read-only: the overlay needs TTK_DATA_DIR.', 'sys-glyph locked')];
 	return withClass(
 		'sys-origins-panel',
 		panel('Live-view origins', G.origins, [
@@ -799,12 +773,13 @@ function toolAccessPanel(caps: Capabilities, toolCount: number, navigate: Naviga
 				el('div', { class: 'sys-count' }, [
 					// The metrics strip's Tools tile owns the tools glyph; this chip is its number (FXD-N1).
 					el('div', { class: 'sys-chips' }, [
-						countChip(undefined, toolCount, `${toolCount} tools served`, 'accent'),
-						countChip(
+						// A number, with a glyph when one names it, the meaning in the tooltip.
+						glyphMark(undefined, `${toolCount} tools served`, 'sys-chip accent', toolCount),
+						glyphMark(
 							G.withheld,
-							withheld.length,
 							`${withheld.length} tools withheld`,
-							withheld.length > 0 ? 'warn' : '',
+							`sys-chip ${withheld.length > 0 ? 'warn' : ''}`,
+							withheld.length,
 						),
 					]),
 					el('span', {
@@ -1147,7 +1122,7 @@ function openComposer(composer: Composer, diag: SystemDiagnostics): void {
 				type: 'radio',
 				name: 'sys-preset',
 				value: entry.id,
-				class: 'sys-preset-box',
+				class: 'sys-preset-box sr-only',
 				checked: index === 0,
 			});
 			on(box, 'change', () => {
@@ -1293,7 +1268,7 @@ export function systemView(navigate: Navigate, tabParam?: string): void {
 		tiles.status.node.classList.toggle('warn', diag.status !== 'ok');
 		// The context bar's health dot already says "online"; the metric speaks up only when something is off.
 		tiles.status.node.hidden = diag.status === 'ok';
-		tiles.uptime.set(uptime(diag.uptimeSeconds), `${diag.uptimeSeconds.toLocaleString()} s`);
+		tiles.uptime.set(formatDuration(diag.uptimeSeconds * 1000), `${diag.uptimeSeconds.toLocaleString()} s`);
 		const fraction = diag.memory.heapTotal > 0
 			? Math.min(1, Math.max(0, diag.memory.heapUsed / diag.memory.heapTotal))
 			: 0;
@@ -1360,7 +1335,7 @@ export function systemView(navigate: Navigate, tabParam?: string): void {
 			notice.hidden = false;
 			// Nothing is coming to replace the loading placeholders; leave the notice to explain.
 			if (capsSlot.querySelector('.skeleton-group') !== null) clear(capsSlot);
-			const forbidden = cause instanceof ApiError && cause.status === 403;
+			const forbidden = isForbidden(cause);
 			noticeText.textContent = forbidden
 				? 'Access denied. The diagnostics endpoint requires the admin scope.'
 				: `Failed to load diagnostics: ${messageOf(cause)}`;
@@ -1373,7 +1348,7 @@ export function systemView(navigate: Navigate, tabParam?: string): void {
 		renderShell(navigate, {
 			active: 'system',
 			title: 'System',
-			subtitle: 'Telemetry, security posture, MCP capabilities, model providers and agent protocols',
+			subtitle: 'Security posture, MCP capabilities, model providers and agent protocols',
 			tabs: systemTabs(tab),
 			actions: [composeAction, rawAction],
 		}, body),

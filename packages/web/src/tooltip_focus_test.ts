@@ -10,7 +10,7 @@
  * @module
  */
 import { assertEquals } from '@std/assert';
-import { focusTipAction } from './ui.ts';
+import { focusTipAction, labelledByWithout } from './ui.ts';
 
 Deno.test('BUG-4: Tab into a field inside the hovered wrapper hides the wrapper’s tip', () => {
 	// focused INPUT inside the `[data-tip]` wrapper whose tip is already showing (pointer hover).
@@ -54,4 +54,13 @@ Deno.test('BUG-4: the decisions RV-13 and the other paths rely on are unchanged'
 		focusTipAction({ hasTarget: true, focusVisible: true, wrappedField: true, tipShowing: false }),
 		'keep',
 	);
+});
+
+Deno.test('the shared tip never names its anchor: its reference leaves aria-labelledby, others stay', () => {
+	// The kit links `aria-labelledby` to the tooltip; left there, it outranks the button's own `aria-label`.
+	assertEquals(labelledByWithout('wa-tooltip-1', 'wa-tooltip-1'), null);
+	assertEquals(labelledByWithout('heading-3 wa-tooltip-1', 'wa-tooltip-1'), 'heading-3');
+	assertEquals(labelledByWithout('  wa-tooltip-1   heading-3 ', 'wa-tooltip-1'), 'heading-3');
+	assertEquals(labelledByWithout('heading-3', 'wa-tooltip-1'), 'heading-3');
+	assertEquals(labelledByWithout(null, 'wa-tooltip-1'), null);
 });

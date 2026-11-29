@@ -9,7 +9,7 @@
  */
 import { el, on } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
-import { setTheme, THEMES } from './theme.ts';
+import { setTheme, THEME_GLYPHS, THEMES } from './theme.ts';
 
 export interface Command {
 	readonly id: string;
@@ -63,7 +63,7 @@ function builtIns(): Command[] {
 		...THEMES.map((theme) => ({
 			id: `theme:${theme.id}`,
 			label: `Theme: ${theme.label}`,
-			icon: (theme.scheme === 'dark' ? 'moon' : 'sun') as IconName,
+			icon: THEME_GLYPHS[theme.id],
 			hint: theme.hint,
 			keywords: `theme mode appearance ${theme.id} ${theme.scheme}`,
 			group: 'Appearance',

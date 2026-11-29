@@ -108,7 +108,7 @@ Deno.test('system agents (D-154): a key is told by its source, never its value; 
 });
 
 Deno.test('system agents (D-158): an agent row reads its default model and the protocols it is on', () => {
-	const setting = { model: null, a2a: true, acp: false, a2ui: true, memory: true };
+	const setting = { model: null, a2a: true, a2ui: true, memory: true };
 	const fallback = { default_model: { provider: 'local', model: 'm1' } };
 	assertEquals(modelWords(setting, fallback), 'Default · local · m1');
 	assertEquals(modelWords(setting, { default_model: null }), 'Providers’ default (none set)');
@@ -119,12 +119,12 @@ Deno.test('system agents (D-158): an agent row reads its default model and the p
 		description: '',
 		kind: 'builtin',
 		available: true,
-		applies: { model: true, a2a: true, acp: false, a2ui: true, memory: true },
+		applies: { model: true, a2a: true, a2ui: true, memory: true },
 		settings: setting,
 		...over,
 	});
 	assertEquals(protocolsOn(agent({})), ['A2A', 'A2UI']);
 	// A switch that does not apply is never shown as on, whatever it holds.
-	assertEquals(protocolsOn(agent({ settings: { ...setting, acp: true } })), ['A2A', 'A2UI']);
+	assertEquals(protocolsOn(agent({ applies: { model: true, a2a: true, a2ui: false, memory: true } })), ['A2A']);
 	assertEquals(protocolsOn(agent({ kind: 'peer', settings: null })), ['A2A']);
 });

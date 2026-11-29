@@ -1,12 +1,15 @@
 /**
- * D-156: SlopLord as the gateway mounts it — its public card, its JSON-RPC and HTTP+JSON endpoints behind the same
- * bearer gate as `/a2a`, `agent` on `POST /api/v1/agent/tasks`, and the providers route's `agents` list. The positive
- * path runs the real loop on the loopback fake provider against a stubbed sandbox service, through the gateway's own
- * executor: SlopLord's prompt reaches the provider, its tools are the allowlist narrowed by the caller's rights, and
- * `sandbox_create` → `sandbox_exec` reach the sandbox.
+ * SlopLord as the gateway mounts it — its public card, its JSON-RPC and HTTP+JSON endpoints behind the same bearer gate
+ * as `/a2a`, `agent` on `POST /api/v1/agent/tasks`, and the providers route's `agents` list.
  */
 import { assert, assertEquals, assertStringIncludes } from '@std/assert';
-import { SANDBOX_EXECUTE_SCOPE_REQUIRED, SLOPLORD, SLOPLORD_SYSTEM_PROMPT, SLOPLORD_TOOLS } from '@tykotech/agents';
+import {
+	SANDBOX_EXECUTE_SCOPE_REQUIRED,
+	SLOPLORD,
+	SLOPLORD_APPROVAL_TOOLS,
+	SLOPLORD_SYSTEM_PROMPT,
+	SLOPLORD_TOOLS,
+} from '@tykotech/agents';
 import { SessionRegistry } from '@tykotech/mcp';
 import { SandboxClient } from '@tykotech/sandbox';
 import { startFakeProvider } from '../../../tests/support/fake_provider.ts';
@@ -124,7 +127,7 @@ function message(text: string): Record<string, unknown> {
 	return { messageId: crypto.randomUUID(), role: 'ROLE_USER', parts: [{ text }] };
 }
 
-Deno.test('D-156: without the sandbox the public card is honest and every entrance refuses with the fixed text', async () => {
+Deno.test('sloplord: without the sandbox the public card is honest and every entrance refuses with the fixed text', async () => {
 	await using h = await harness();
 	// Public: no credential. Metadata only, and it says nothing is accepted here.
 	const card = await h.request(CARD, null);
@@ -147,12 +150,17 @@ Deno.test('D-156: without the sandbox the public card is honest and every entran
 	await scopeless.body?.cancel();
 	// JSON-RPC, HTTP+JSON and REST: the runtime's one -32004 text.
 	const rpc = await h.rpc(BASE, h.keys.coder, 'SendMessage', { message: message('hi') });
-	assertEquals(rpc.error, { code: -32004, message: SLOPLORD.unavailable });
+	const error = rpc.error as { code: number; message: string; data: { reason: string }[] };
+	assertEquals([error.code, error.message, error.data[0]?.reason], [
+		-32004,
+		SLOPLORD.unavailable,
+		'UNSUPPORTED_OPERATION',
+	]);
 	const rest = await h.request(`${BASE}/v1/message:send`, h.keys.coder, { message: message('hi') }, {
 		'a2a-version': '1.0',
 	});
 	assertEquals(rest.status, 400);
-	assertEquals((await rest.json()).detail, SLOPLORD.unavailable);
+	assertEquals((await rest.json()).error.message, SLOPLORD.unavailable);
 	const task = await h.request('/api/v1/agent/tasks', h.keys.coder, { message: 'hi', agent: 'sloplord' });
 	assertEquals(task.status, 400);
 	assertEquals((await task.json()).detail, SLOPLORD.unavailable);
@@ -170,7 +178,7 @@ Deno.test('D-156: without the sandbox the public card is honest and every entran
 	}]);
 });
 
-Deno.test('D-156: with a provider and the sandbox, a message to SlopLord runs its prompt and allowlist through the sandbox', async () => {
+Deno.test('sloplord: with a provider and the sandbox, a message to SlopLord runs its prompt and allowlist through the sandbox', async () => {
 	const fake = startFakeProvider();
 	const calls: string[] = [];
 	try {
@@ -215,11 +223,26 @@ Deno.test('D-156: with a provider and the sandbox, a message to SlopLord runs it
 		const first = fake.requests[0]!.body;
 		assertEquals((first.messages as Record<string, unknown>[])[0]!.content, SLOPLORD_SYSTEM_PROMPT);
 		const offered = (first.tools as Array<{ function: { name: string } }>).map((tool) => tool.function.name);
-		assert(offered.includes('sandbox_exec') && offered.every((name) => SLOPLORD_TOOLS.has(name)), offered.join());
+		const allowed = (name: string): boolean => SLOPLORD_TOOLS.has(name) || SLOPLORD_APPROVAL_TOOLS.has(name);
+		assert(offered.includes('sandbox_exec') && offered.every(allowed), offered.join());
+		// sandbox_delete is offered, behind a person's approval (runtime_test covers the approve and deny paths).
+		assert(offered.includes('sandbox_delete'), offered.join());
 		const results = (fake.requests[3]!.body.messages as Record<string, unknown>[])
 			.filter((entry) => entry.role === 'tool').map((entry) => String(entry.content));
 		assertEquals(results[1], 'Unknown tool: browser_navigate');
 		assertStringIncludes(results[2]!, '42');
+		// The run log: every provider request and tool call, owner-only.
+		const log = await (await h.request(`/api/v1/agent/tasks/${task.id}/log`, h.keys.coder)).json();
+		const logged = (log.entries as Array<{ kind: string; name?: string }>).filter((entry) =>
+			entry.kind === 'tool_call'
+		);
+		assertEquals(logged.map((entry) => entry.name), ['sandbox_create', 'browser_navigate', 'sandbox_exec']);
+		assertEquals(
+			(log.entries as Array<{ kind: string }>).filter((entry) => entry.kind === 'model_request').length,
+			4,
+		);
+		assert(!JSON.stringify(log).includes('sk-test-'), 'no provider key in the log');
+		assertEquals((await h.request(`/api/v1/agent/tasks/${task.id}/log`, h.keys.nosandbox)).status, 404);
 		// REST sees the profile in the task's metadata; the profile endpoint lists only its own tasks.
 		fake.script = [{ text: 'plain answer' }];
 		const plain = await h.request('/api/v1/agent/tasks', h.keys.coder, { message: 'hello' });
@@ -228,6 +251,15 @@ Deno.test('D-156: with a provider and the sandbox, a message to SlopLord runs it
 			{ metadata?: { agent?: string } }
 		>;
 		assertEquals(listed.map((entry) => entry.metadata?.agent ?? null).sort(), ['sloplord', null].sort());
+		// `?workspace_id=`: a UUID, matched against what each task names; anything else is refused.
+		assertEquals((await h.request('/api/v1/agent/tasks?workspace_id=nope', h.keys.coder)).status, 400);
+		fake.script = [{ text: 'seen' }];
+		const mentioned = await h.request('/api/v1/agent/tasks', h.keys.coder, { message: `look at ${WORKSPACE}` });
+		assertEquals(mentioned.status, 202);
+		const filtered = (await (await h.request(`/api/v1/agent/tasks?workspace_id=${WORKSPACE}`, h.keys.coder)).json())
+			.tasks as Array<{ history?: Array<{ parts?: Array<{ text?: string }> }> }>;
+		assertEquals(filtered.length, 1);
+		assertStringIncludes(JSON.stringify(filtered[0]), WORKSPACE);
 		const own = await (await h.request(`${BASE}/v1/tasks`, h.keys.coder, undefined, { 'a2a-version': '1.0' }))
 			.json();
 		assertEquals(own.totalSize, 1);

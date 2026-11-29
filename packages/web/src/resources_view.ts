@@ -13,7 +13,7 @@
  *             family (Navigation, Interaction, Perception, Session, Files)
  *   Files     the share, listed lazily per folder (`resources_files.ts`), and the `file_*` tools
  *   Skills    `skill_list` and the `skill_*` tools          Prompts   stored and served prompts, the `prompt_*` tools
- *   Sandbox   the coding workspaces and `sandbox_*`          Agents    A2A, model providers, ACP, peers, `agent_*`
+ *   Sandbox   the coding workspaces and `sandbox_*`          Agents    A2A, SlopLord, model providers, peers, `agent_*`
  *   Surfaces  the A2UI surfaces and actions, `a2ui_*`        (`resources_agents.ts`)
  *
  * Every group's tools sit in a "Tools" branch, first and folded. Above the tree, a search matches every loaded item by
@@ -55,13 +55,13 @@ import {
 	busy,
 	button,
 	copyButton,
+	downloadData,
 	empty,
 	formatBytes,
 	iconButton,
-	imageOf,
 	jsonView,
+	media,
 	messageOf,
-	openModal,
 	segmented,
 	skeleton,
 	tag,
@@ -73,9 +73,6 @@ import { type Navigate, renderShell } from './shell.ts';
 
 const CAPABILITIES_URI = 'ttk://capabilities';
 
-/** A node of the tree that counts and registers palette entries: a first-level group, or a named branch in one. */
-export type TreeGroup = ResourceGroup;
-
 /** What the screen gives each group: the write gate, the viewer, the tree marks and counts, the palette. */
 export interface GroupContext {
 	readonly writable: boolean;
@@ -86,9 +83,9 @@ export interface GroupContext {
 	/** Marks the tree and writes the route for `key` without touching the viewer (a drawer closed). */
 	settle(key: string): void;
 	/** The count beside the group's name; null hides it. */
-	count(group: TreeGroup, text: string | null): void;
+	count(group: ResourceGroup, text: string | null): void;
 	/** Replaces the palette entries one group contributes. */
-	commands(group: TreeGroup, list: Command[]): void;
+	commands(group: ResourceGroup, list: Command[]): void;
 	/** Still mounted: a listing that resolves after the screen was left must not paint or register. */
 	alive(): boolean;
 	/** Moves to another screen (a "Manage" or "Open in" link). */
@@ -116,7 +113,7 @@ export const DOMAINS: ReadonlyArray<
 	{ id: 'skills', label: 'Skills', glyph: 'skills', hint: 'Skills · ttk://skill' },
 	{ id: 'prompts', label: 'Prompts', glyph: 'prompt', hint: 'Stored and served prompts' },
 	{ id: 'sandbox', label: 'Sandbox', glyph: 'terminal', hint: 'Coding workspaces' },
-	{ id: 'agents', label: 'Agents', glyph: 'agents', hint: 'A2A, model providers, the ACP bridge and peers' },
+	{ id: 'agents', label: 'Agents', glyph: 'agents', hint: 'A2A, SlopLord, model providers and peers' },
 	{ id: 'surfaces', label: 'Surfaces', glyph: 'surface', hint: 'A2UI surfaces and their actions' },
 ];
 
@@ -200,6 +197,11 @@ export function matchesQuery(words: string, query: string): boolean {
 }
 
 // --- tree and viewer vocabulary (shared with the groups) -------------------------------------
+
+/** A count of tree entries as a chip shows it: capped at `999+`. */
+function entryCount(n: number): string {
+	return n > 999 ? '999+' : String(n);
+}
 
 /** A branch of the tree: a glyph, a name and a count (hidden until known); the hint is its tooltip. */
 export function treeBranch(key: string, label: string, glyph: IconName, hint: string, mono = false): WaTreeItem {
@@ -317,7 +319,7 @@ function decodedBytes(base64: string): number {
 }
 
 /** A JSON value as facts, or raw on the switch: `role=tablist`, Facts selected by default. */
-function jsonSwitch(value: unknown): HTMLElement {
+export function jsonSwitch(value: unknown): HTMLElement {
 	const body = el('div', { class: 'rx-json-body' });
 	const paint = (mode: string): void => {
 		clear(body);
@@ -337,13 +339,7 @@ function renderContents(contents: ResourceContents[]): Node[] {
 			return value === undefined ? textView(item.text) : jsonSwitch(value);
 		}
 		if (item.blob !== undefined && item.mimeType?.startsWith('image/')) {
-			const blob = item.blob;
-			const mimeType = item.mimeType;
-			const frame = el('button', { type: 'button', class: 'rx-image', 'aria-label': 'Enlarge image' }, [
-				imageOf(blob, mimeType, item.uri),
-			]);
-			on(frame, 'click', () => openModal(item.uri, [imageOf(blob, mimeType, item.uri)], true));
-			return frame;
+			return media(item.blob, item.mimeType, 'rx-image', item.uri, item.uri);
 		}
 		if (item.blob !== undefined) {
 			const blob = item.blob;
@@ -351,13 +347,7 @@ function renderContents(contents: ResourceContents[]): Node[] {
 			const save = button({ label: 'Download', icon: 'download', small: true, variant: 'primary' });
 			tip(save, `Download (${mimeType})`, 'top');
 			on(save, 'click', () => {
-				const link = el('a', {
-					href: `data:${item.mimeType ?? 'application/octet-stream'};base64,${blob}`,
-					download: item.uri.split('/').pop() ?? 'resource',
-				});
-				document.body.append(link);
-				link.click();
-				link.remove();
+				downloadData(blob, item.mimeType ?? 'application/octet-stream', item.uri.split('/').pop() ?? 'resource');
 			});
 			return el('div', { class: 'rx-binary' }, [
 				el('span', { class: 'rx-binary-glyph' }, [icon(glyphFor({ uri: item.uri, mimeType: item.mimeType }))]),
@@ -423,9 +413,9 @@ export function resourcesView(navigate: Navigate, initial?: string): void {
 	let currentKey: string | null = null;
 	/** D-155: the overview route's counts — what has been added to each group; `null` until read, or when it fails. */
 	let stored: Overview | null = null;
-	const commandSets = new Map<TreeGroup, Command[]>();
+	const commandSets = new Map<ResourceGroup, Command[]>();
 	const groupNodes = new Map<ToolDomain, WaTreeItem>();
-	const subNodes = new Map<TreeGroup, WaTreeItem>();
+	const subNodes = new Map<ResourceGroup, WaTreeItem>();
 	// `single`: a click on a name selects it, branch or leaf, and only the chevron folds a branch; this handler opens
 	// what the name names and unfolds it, so a folder or a group never collapses under the click that chose it.
 	const tree = el('wa-tree', { class: 'rx-tree', id: 'rx-tree', selection: 'single', 'aria-label': 'Resources' });
@@ -455,19 +445,22 @@ export function resourcesView(navigate: Navigate, initial?: string): void {
 		'Search resources and tools',
 		false,
 	);
-	/** One pressable toggle: a glyph, optionally a word, a count badge; `aria-pressed` is its state. */
+	/**
+	 * One pressable toggle: a glyph, optionally a word and its count badge; `aria-pressed` is its state. A group toggle
+	 * (unworded) carries no badge: its count is on the group's row in the tree, and in its tooltip and name here.
+	 */
 	function toggleChip(glyph: IconName, label: string, worded: boolean, pressed: () => boolean, flip: () => void): {
 		node: HTMLButtonElement;
 		paint(count: number): void;
 	} {
-		const count = el('span', { class: 'rx-chip-count', 'aria-hidden': 'true' });
+		const count = worded ? el('span', { class: 'rx-chip-count', 'aria-hidden': 'true' }) : null;
 		const node = el('button', {
 			type: 'button',
 			class: worded ? 'rx-toggle worded' : 'rx-toggle',
 			'aria-label': label,
 			'data-tip': worded ? undefined : label,
 			'data-tip-placement': 'bottom',
-		}, [icon(glyph), ...(worded ? [el('span', { class: 'rx-toggle-label', text: label })] : []), count]);
+		}, [icon(glyph), ...(count === null ? [] : [el('span', { class: 'rx-toggle-label', text: label }), count])]);
 		on(node, 'click', () => {
 			flip();
 			applyFilters();
@@ -476,7 +469,7 @@ export function resourcesView(navigate: Navigate, initial?: string): void {
 			node,
 			paint(n: number) {
 				node.setAttribute('aria-pressed', String(pressed()));
-				count.textContent = n > 999 ? '999+' : String(n);
+				if (count !== null) count.textContent = entryCount(n);
 				node.classList.toggle('empty', n === 0);
 				// D-155: a toggle counts the tree entries it hides (resources, placeholders and tools alike), not stored items.
 				const words = `${label} · ${n} ${n === 1 ? 'entry' : 'entries'} · ${pressed() ? 'shown' : 'hidden'}`;
@@ -586,6 +579,16 @@ export function resourcesView(navigate: Navigate, initial?: string): void {
 			dataTotal += data;
 			toolTotal += tools;
 			groupToggles.get(domain)?.paint(data + tools);
+			// The group's entries — its resources and its tools — on its row; written only when it changes, like the count.
+			const entries = node.querySelector(':scope > .rx-branch-head > .rx-group-entries');
+			const entriesText = entryCount(data + tools);
+			if (entries !== null && entries.textContent !== entriesText) {
+				entries.textContent = entriesText;
+				entries.setAttribute(
+					'data-tip',
+					`${data} ${data === 1 ? 'resource' : 'resources'} · ${tools} ${tools === 1 ? 'tool' : 'tools'}`,
+				);
+			}
 			// D-155: the group's count is what has been added to it, as the Resources overview's card says — not its tree
 			// leaves, which include the server's own resources, templates and placeholder rows.
 			const count = node.querySelector(':scope > .rx-branch-head > .rx-group-count');
@@ -788,7 +791,10 @@ export function resourcesView(navigate: Navigate, initial?: string): void {
 		// The group's one count — its resources and its tools — is the screen's (`applyFilters`); a group module's own
 		// count (a folder's entries) stays on the branch for the modules, hidden by the stylesheet. No `loading` here:
 		// the kit unfolds an item whenever its spinner stops, and the groups start folded.
-		node.querySelector(':scope > .rx-branch-head')?.append(el('span', { class: 'rx-group-count' }));
+		node.querySelector(':scope > .rx-branch-head')?.append(
+			el('span', { class: 'rx-group-count' }),
+			el('span', { class: 'rx-group-entries', 'data-tip-placement': 'left' }),
+		);
 		groupNodes.set(domain, node);
 		tree.append(node);
 	}

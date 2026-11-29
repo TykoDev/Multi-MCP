@@ -14,6 +14,7 @@ import { icon, type IconName } from './icons.ts';
 import { createInspector } from './inspector.ts';
 import { onLeave } from './lifecycle.ts';
 import { invoke } from './mcp.ts';
+import { nextRetryDelayMs, RECOVERY_WINDOW_MS } from './reconnect.ts';
 import { busy, button, copyButton, iconButton, illustration, messageOf, relabel, tip, toast } from './ui.ts';
 import type { LiveViewSocket } from './ws.ts';
 import { rememberWatched, sessionTabs } from './session_tabs.ts';
@@ -21,26 +22,6 @@ import { type Navigate, renderShell } from './shell.ts';
 
 /** Reasons the server ends a view deliberately; retrying would argue with it. */
 const FINAL_REASONS = new Set(['session-closed', 'server-shutdown']);
-/** Auto-reconnect backoff (R6). */
-const RECONNECT_BASE_MS = 750;
-const RECONNECT_MAX_MS = 15_000;
-
-/**
- * How long a dropped view keeps trying before it gives up for good (B6.2).
- *
- * This replaces the old eight-attempt budget, which with exponential backoff
- * expired after about a minute — long enough for a page reload, nowhere near
- * long enough for a laptop to come off standby, a VPN to re-establish, or a
- * server to finish restarting. Ten minutes is the window in which a recording
- * session is still plausibly the *same* session, and the credential is still in
- * memory. Past it, the honest answer is that this view is gone.
- *
- * The window opens on the first drop after a good connection and is measured
- * from there, so a view that reconnects cleanly starts a fresh ten minutes and
- * one that flaps for ten minutes still stops.
- */
-export const RECOVERY_WINDOW_MS = 600_000;
-
 /**
  * How long to wait after the server says this principal is over its connection
  * budget (F3).
@@ -53,20 +34,6 @@ export const RECOVERY_WINDOW_MS = 600_000;
  * asking for a while rather than to back off by another 750 ms.
  */
 const RATE_LIMIT_COOLOFF_MS = 30_000;
-
-/**
- * How long to wait before reconnect attempt `attempt`, given what is left of the
- * recovery window and any cool-off a 429 imposed (B6.2, F3).
- *
- * Exported because it is the whole of the retry policy and the only part of it
- * that can be asserted without a browser: the backoff grows, a cool-off outranks
- * it, and neither may push the next attempt past the end of the window — waiting
- * beyond the deadline would mean the last attempt never happens.
- */
-export function nextRetryDelayMs(attempt: number, remainingMs: number, coolOffMs: number): number {
-	const backoff = Math.min(RECONNECT_BASE_MS * 2 ** (attempt - 1), RECONNECT_MAX_MS);
-	return Math.min(Math.max(backoff, coolOffMs), remainingMs);
-}
 
 /** The problem the ticket mint answers for a session this credential cannot see. */
 const UNKNOWN_SESSION = 'https://tykotech.eu/problems/unknown-session';
@@ -456,7 +423,8 @@ export function viewerView(sessionId: string, navigate: Navigate): void {
 						stage.setAttribute('data-control', 'none');
 						setMode('offline', 'unplug', 'Disconnected', 'Disconnected');
 						if (FINAL_REASONS.has(reason)) {
-							manualRetry(`Disconnected: ${reason}`);
+							// The bare reason: `manualRetry`'s title adds the "Disconnected: " itself.
+							manualRetry(reason);
 							return;
 						}
 						scheduleReconnect(reason);

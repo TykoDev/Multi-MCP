@@ -6,6 +6,7 @@
 import type { RunLogEntry } from './api.ts';
 import type { IconName } from './icons.ts';
 import { lookOf } from './task_states.ts';
+import { formatDuration } from './ui.ts';
 
 /** One run-log entry as the timeline shows it. */
 export interface RunLogLine {
@@ -15,18 +16,8 @@ export interface RunLogLine {
 	readonly title: string;
 	/** Short facts after the title (duration, tokens, stop reason), each a few words. */
 	readonly facts: readonly string[];
-	/** What the entry carries beyond its line (arguments, a result's text, a raw ACP update), or `null`. */
+	/** What the entry carries beyond its line (arguments, a result's text), or `null`. */
 	readonly detail: unknown;
-}
-
-/** A duration in milliseconds as people read it: `850 ms`, `1.2 s`, `2 min 5 s`. */
-export function formatDuration(ms: number): string {
-	if (!Number.isFinite(ms) || ms < 0) return '';
-	if (ms < 1000) return `${Math.round(ms)} ms`;
-	if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
-	const minutes = Math.floor(ms / 60_000);
-	const seconds = Math.round((ms % 60_000) / 1000);
-	return seconds === 0 ? `${minutes} min` : `${minutes} min ${seconds} s`;
 }
 
 /** The time of an entry relative to the task's creation: `+0.0 s`, `+12.4 s`; empty when either does not parse. */
@@ -51,7 +42,7 @@ export function runLogLine(entry: RunLogEntry): RunLogLine {
 				glyph: 'inbox',
 				tone: '',
 				title: `Request received${str(entry.task_kind) === '' ? '' : ` · ${str(entry.task_kind)} task`}`,
-				facts: [backend, str(entry.backend) === 'acp' ? 'ACP agent' : '', via].filter(Boolean),
+				facts: [backend, via].filter(Boolean),
 				detail: null,
 			};
 		}
@@ -104,16 +95,25 @@ export function runLogLine(entry: RunLogEntry): RunLogLine {
 				facts: took,
 				detail: str(entry.text) === '' ? null : entry.text,
 			};
-		case 'acp':
-			return {
-				glyph: 'terminal',
-				tone: '',
-				title: `Agent ${str(entry.update).replaceAll('_', ' ')}${
-					str(entry.title) === '' ? '' : ` · ${str(entry.title)}`
-				}`,
-				facts: str(entry.status) === '' ? [] : [str(entry.status)],
-				detail: entry.detail ?? null,
-			};
+		case 'approval': {
+			// Asked (the question, no decision yet), then answered: approved, denied, timed out or cancelled.
+			const decision = str(entry.decision);
+			return decision === ''
+				? {
+					glyph: 'question',
+					tone: '',
+					title: `Approval asked · ${str(entry.tool)}`,
+					facts: [],
+					detail: str(entry.message) === '' ? null : entry.message,
+				}
+				: {
+					glyph: decision === 'approved' ? 'circle-check' : 'circle-x',
+					tone: decision === 'approved' ? 'ok' : 'failed',
+					title: `${decision === 'approved' ? 'Approved' : `Not approved (${decision})`} · ${str(entry.tool)}`,
+					facts: [],
+					detail: null,
+				};
+		}
 		case 'peer_request':
 			return {
 				glyph: 'delegate',

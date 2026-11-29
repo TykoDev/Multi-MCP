@@ -34,7 +34,7 @@ button.ttk-btn:disabled {
 	cursor: not-allowed;
 }
 button.ttk-btn .btn-spinner {
-	font-size: 14px;
+	font-size: 15px;
 	--track-width: 2px;
 }
 button.ttk-btn.on {
@@ -91,7 +91,7 @@ button.ttk-btn.destructive:focus-visible {
 .ttk-tip::part(body) {
 	padding: 6px 10px;
 	border-radius: 8px;
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 550;
 }
 
@@ -272,7 +272,7 @@ button.ttk-btn.destructive:focus-visible {
 }
 .tile-label {
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 550;
 	white-space: nowrap;
 }
@@ -324,7 +324,7 @@ wa-card.panel::part(header) {
 	color: var(--ttk-brand);
 }
 .panel-head h2 {
-	font-size: 14px;
+	font-size: 15px;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -451,7 +451,7 @@ wa-card.panel::part(header) {
 /* --- chips, dots, flags, scopes, avatars --- */
 
 wa-badge.badge {
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 600;
 }
 wa-tag.chip {
@@ -488,19 +488,6 @@ wa-tag.chip .icon {
 .dot.accent,
 .dot.info {
 	background: var(--ttk-brand);
-}
-
-.flag {
-	display: inline-grid;
-	place-items: center;
-	color: var(--wa-color-text-quiet);
-}
-.flag.on {
-	color: var(--ttk-live);
-}
-.flag .icon {
-	width: 18px;
-	height: 18px;
 }
 
 .scope-chips {
@@ -549,7 +536,7 @@ wa-avatar.ttk-avatar {
 }
 wa-avatar.ttk-avatar.sm {
 	--size: 30px;
-	font-size: 12px;
+	font-size: 13px;
 }
 wa-avatar.ttk-avatar.lg {
 	--size: 48px;
@@ -569,33 +556,6 @@ wa-avatar.ttk-avatar.hue-4 {
 }
 wa-avatar.ttk-avatar.hue-5 {
 	--hue: var(--wa-color-green-50);
-}
-
-/* --- kv rows --- */
-
-.kv {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	min-width: 0;
-	padding: 6px 0;
-	border-bottom: 1px solid var(--ttk-hairline);
-}
-.kv:last-child {
-	border-bottom: 0;
-}
-.kv > .icon {
-	color: var(--wa-color-text-quiet);
-}
-.kv-key {
-	color: var(--wa-color-text-quiet);
-}
-.kv-val {
-	margin-left: auto;
-	font-family: var(--wa-font-family-code);
-	font-size: 12.5px;
-	text-align: right;
-	overflow-wrap: anywhere;
 }
 
 /* --- dialogs --- */
@@ -791,7 +751,7 @@ img.shot {
 }
 .fact-title {
 	margin: 0 0 2px;
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 650;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
@@ -816,7 +776,7 @@ img.shot {
 }
 .fact-key {
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 	font-weight: 550;
 	border-radius: 4px;
 }
@@ -833,7 +793,7 @@ img.shot {
 .fact-val {
 	margin-left: auto;
 	min-width: 0;
-	font-size: 12.5px;
+	font-size: 13.5px;
 	text-align: right;
 	overflow-wrap: anywhere;
 }
@@ -852,21 +812,12 @@ img.shot {
 }
 .facts-details::part(header) {
 	padding: 8px 0;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 600;
 }
 .facts-details::part(content) {
 	padding: 0 0 6px 12px;
 	border-left: 1px solid var(--ttk-hairline);
-}
-.facts-details > .fact-group > .fact-title {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	margin: -1px;
-	overflow: hidden;
-	clip: rect(0, 0, 0, 0);
-	white-space: nowrap;
 }
 .facts-scroll {
 	max-width: 100%;
@@ -876,13 +827,13 @@ img.shot {
 .diff-table {
 	width: 100%;
 	border-collapse: collapse;
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .facts-table th,
 .diff-table th {
 	padding: 6px 10px;
 	text-align: left;
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 650;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
@@ -926,7 +877,7 @@ img.shot {
 	align-items: center;
 	gap: 10px;
 	padding: 6px 0;
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .meter-bar.high {
 	--tone: var(--ttk-locked);
@@ -954,7 +905,7 @@ img.shot {
 }
 .meter-words {
 	font-family: var(--wa-font-family-code);
-	font-size: 12px;
+	font-size: 13px;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
@@ -977,7 +928,7 @@ img.shot {
 }
 .diff-summary {
 	margin: 0;
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 	color: var(--wa-color-text-quiet);
 }
@@ -1108,7 +1059,7 @@ button.ttk-btn.menu-trigger .menu-caret {
 }
 .acct-label {
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 }
 .acct-input {

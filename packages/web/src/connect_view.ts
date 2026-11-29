@@ -7,7 +7,7 @@
  * the two methods. The fold is presentation only; `attempt()` decides by the
  * same rule it always has.
  */
-import { api, ApiError, clearSession, setSession } from './api.ts';
+import { api, ApiError, clearSession, isForbidden, setSession } from './api.ts';
 import { el, mount, on } from './dom.ts';
 import { icon } from './icons.ts';
 import { signOut } from './lifecycle.ts';
@@ -107,19 +107,18 @@ export function connectView(navigate: Navigate): void {
 	 * otherwise the Tools console — a credential narrowed to `mcp:invoke` alone is a valid sign-in (D-074).
 	 */
 	async function home(): Promise<void> {
-		const forbidden = (cause: unknown): boolean => cause instanceof ApiError && cause.status === 403;
 		try {
 			await api.mintTicket();
 			navigate('#/sessions');
 			return;
 		} catch (cause) {
-			if (!forbidden(cause)) throw cause;
+			if (!isForbidden(cause)) throw cause;
 		}
 		try {
 			await api.listAgentTasks();
 			navigate('#/agents');
 		} catch (cause) {
-			if (!forbidden(cause)) throw cause;
+			if (!isForbidden(cause)) throw cause;
 			navigate('#/resources/tools');
 		}
 	}
@@ -140,10 +139,18 @@ export function connectView(navigate: Navigate): void {
 	async function attempt(): Promise<void> {
 		showError('');
 		const userVal = identity.value.trim();
-		const passVal = password.value.trim();
-		if (userVal === '' && passVal === '') {
-			showError('Enter a username and password, or an API key.');
+		// A password is sent exactly as typed: leading or trailing spaces may be part of it.
+		const passVal = password.value;
+		const isKey = userVal.startsWith(KEY_PREFIX);
+		if (userVal === '') {
+			showError(passVal === '' ? 'Enter a username and password, or an API key.' : 'Enter the username.');
 			identity.focus();
+			return;
+		}
+		if (!isKey && passVal === '') {
+			// Never send a bare username as if it were a key.
+			showError('Enter the password.');
+			password.focus();
 			return;
 		}
 		// A new credential must not inherit the last one's cached tool list or call history.
@@ -153,10 +160,10 @@ export function connectView(navigate: Navigate): void {
 				// Both kinds go through the login route, which opens a sign-in session in an HttpOnly cookie (B4):
 				// the password never leaves this form again, an API key is exchanged rather than kept, and the page
 				// is handed only the CSRF value it echoes on every change.
-				const withPassword = passVal !== '' && !userVal.startsWith(KEY_PREFIX);
+				const withPassword = !isKey;
 				const res = withPassword
 					? await api.login({ username: userVal, password: passVal })
-					: await api.login({ apiKey: userVal !== '' ? userVal : passVal });
+					: await api.login({ apiKey: userVal });
 				if (typeof res.csrf !== 'string') throw new Error('the server did not open a sign-in session');
 				// D-146: a key that belongs to an account signs in as the account (an `admin:` id); the account menu still
 				// says it was a key, and offers no password change the server would refuse.

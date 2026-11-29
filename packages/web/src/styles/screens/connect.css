@@ -118,7 +118,7 @@
 }
 
 .login-error {
-	font-size: 13px;
+	font-size: 14px;
 }
 
 .login-foot {
@@ -136,7 +136,7 @@
 	border: 1px solid var(--ttk-hairline);
 	border-radius: 999px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	cursor: help;
 }
 .login-chip .icon {

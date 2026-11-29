@@ -21,11 +21,11 @@ import {
 	copyButton,
 	dot,
 	empty,
+	glyphMark,
 	iconButton,
-	imageOf,
 	jsonView,
+	media,
 	messageOf,
-	openModal,
 	relabel,
 	tag,
 	textView,
@@ -96,10 +96,6 @@ export function toolMark(tool: McpTool): HTMLElement | null {
 	return null;
 }
 
-function flagOf(glyph: IconName, label: string, tone = ''): HTMLElement {
-	return el('span', { class: `tc-flag ${tone}`, role: 'img', 'aria-label': label, 'data-tip': label }, [icon(glyph)]);
-}
-
 // --- result -----------------------------------------------------------------
 
 /** A failure: the stable error code (when there is one) over the message, in a danger callout. */
@@ -113,15 +109,6 @@ function failure(message: string, code: string | null = null): HTMLElement {
 			el('div', { text: message }),
 		]),
 	]);
-}
-
-/** An image block: framed on a checkerboard, enlarged in a dialog on click. */
-function media(data: string, mimeType?: string): HTMLElement {
-	const frame = el('button', { type: 'button', class: 'tc-media', 'aria-label': 'Enlarge image' }, [
-		imageOf(data, mimeType),
-	]);
-	on(frame, 'click', () => openModal('Image', [imageOf(data, mimeType)], true));
-	return frame;
 }
 
 function resourceLink(uri: string, navigate: (route: string) => void): HTMLElement {
@@ -160,8 +147,10 @@ export function renderResult(result: CallToolResult, ms: number, navigate: (rout
 	const structured = code === null ? result.structuredContent : undefined;
 	const structuredText = structured === undefined ? null : canonical(structured);
 	for (const block of result.content ?? []) {
-		if (block.type === 'image' && block.data !== undefined) parts.push(media(block.data, block.mimeType));
-		else if (block.type === 'text' && block.text !== undefined && code === null) {
+		// An image block: framed on a checkerboard, enlarged in a dialog on click.
+		if (block.type === 'image' && block.data !== undefined) {
+			parts.push(media(block.data, block.mimeType, 'tc-media', 'Image'));
+		} else if (block.type === 'text' && block.text !== undefined && code === null) {
 			let same = false;
 			try {
 				same = structuredText !== null && canonical(JSON.parse(block.text)) === structuredText;
@@ -405,7 +394,7 @@ export function toolConsole(
 			el(
 				'div',
 				{ class: 'tc-flags', role: 'group', 'aria-label': 'Annotations' },
-				hintsOf(tool).map((hint) => flagOf(hint.glyph, hint.label, hint.tone)),
+				hintsOf(tool).map((hint) => glyphMark(hint.glyph, hint.label, `tc-flag ${hint.tone}`)),
 			),
 		]),
 		...(description === '' ? [] : [descRow]),

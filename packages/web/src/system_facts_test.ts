@@ -4,7 +4,7 @@
  * defensively — absent is unknown, never "off" — and each tile's glyph is one the sprite already carries.
  *
  * Run containment-otel-links: no glyph appears twice in the System content area (FXD-N1, D-092 amended), the tiles
- * are tab stops with a focus ring (RV-13), and the Network panel reads the telemetry collectors and the domain
+ * are tab stops with a focus ring (RV-13), and the Network panel reads the domain
  * allowlist's scope (D-137, D-138), "not reported" when a gateway omits them. Real Chromium checks the painted screen
  * in `tests/e2e/ownership_e2e_test.ts`.
  *
@@ -14,6 +14,7 @@
 import { assert, assertEquals, assertStringIncludes } from '@std/assert';
 import nodes from 'lucide-static/icon-nodes.json' with { type: 'json' };
 import { CUSTOM_ICONS, type IconName, ICONS } from './icon_names.ts';
+import { THEME_GLYPHS } from './theme.ts';
 import {
 	browserReach,
 	CAPABILITY_FACTS_LABELS,
@@ -21,7 +22,6 @@ import {
 	CAPABILITY_GROUPS,
 	CAPABILITY_INFO,
 	capabilityGroupOf,
-	collectorsFact,
 	configRowMatches,
 	diagnosticsKey,
 	domainsScopeTag,
@@ -31,15 +31,13 @@ import {
 	ownershipState,
 	RECOMMENDATION_TILES,
 	recommendationState,
-	REPEATABLE_GLYPHS,
-	SYSTEM_BAR_GLYPHS,
 	SYSTEM_GLYPHS,
 	systemTabOf,
 	WITHHELD_WORDS,
 	withheldGroups,
 } from './system_facts.ts';
 
-Deno.test('system facts: the eight design §5 tiles, in order, each with a glyph in the sprite', () => {
+Deno.test('system facts: the seven design §5 tiles, in order, each with a glyph in the sprite', () => {
 	// Four glyphs differ from design §5's table (RV-3): D-092 — no glyph repeated on one screen — outranks it.
 	assertEquals(RECOMMENDATION_TILES.map((tile) => [tile.name, tile.glyph]), [
 		['Session ownership', 'user-cog'],
@@ -48,7 +46,6 @@ Deno.test('system facts: the eight design §5 tiles, in order, each with a glyph
 		['Confirmations', 'question'],
 		['Human handoff', 'control'],
 		['Secret provider', 'eye-off'],
-		['OpenTelemetry', 'gauge'],
 		['Git clone', 'revision'],
 	]);
 	assertEquals(RECOMMENDATION_TILES.map((tile) => tile.key), [
@@ -58,7 +55,6 @@ Deno.test('system facts: the eight design §5 tiles, in order, each with a glyph
 		'confirmations',
 		'humanHandoff',
 		'secretProvider',
-		'telemetry',
 		'sandboxClone',
 	]);
 	const lucide = nodes as Record<string, unknown>;
@@ -68,6 +64,19 @@ Deno.test('system facts: the eight design §5 tiles, in order, each with a glyph
 		assert(drawn, `${tile.glyph} → ${source} is not in the sprite`);
 	}
 });
+
+/**
+ * The context bar's own glyphs, painted above every screen's content (`shell.ts`): search, and the theme picker's
+ * (the glyph of the current theme, one of `THEME_GLYPHS`, so any of them can be showing).
+ */
+const SYSTEM_BAR_GLYPHS: readonly IconName[] = ['search', ...Object.values(THEME_GLYPHS)];
+
+/**
+ * The glyphs a row action repeats, once per row it acts on: `copy` on each copyable value, `x` on each origin of the
+ * token's overlay (Remove), and (D-152) a model provider card's Edit, Make default and Remove. Nothing else on the
+ * System screen may appear twice.
+ */
+const REPEATABLE_GLYPHS: readonly IconName[] = ['copy', 'x', 'edit', 'check', 'trash'];
 
 /** Every app icon name a source file spells as a quoted literal, with how often. */
 async function iconLiteralsIn(file: string): Promise<Map<string, number>> {
@@ -92,11 +101,6 @@ Deno.test('system facts (FXD-N1, RV-3, D-092): no glyph is drawn twice in the Sy
 	const owners = new Map<string, string[]>();
 	for (const [role, glyph] of drawn) owners.set(glyph, [...owners.get(glyph) ?? [], role]);
 	assertEquals([...owners].filter(([, roles]) => roles.length > 1).map(([glyph, roles]) => `${glyph}: ${roles}`), []);
-	assertEquals(
-		REPEATABLE_GLYPHS,
-		['copy', 'x', 'edit', 'check', 'trash'],
-		"copy, Remove on an overlay origin, and a provider card's Edit, Make default and Remove are the only repeats",
-	);
 });
 
 Deno.test('system facts (FXD-N1): the System screen chooses its glyphs only through SYSTEM_GLYPHS', async () => {
@@ -133,14 +137,14 @@ Deno.test('system facts (FXD-N1): the System screen chooses its glyphs only thro
 		['check', 'edit'],
 	);
 	assert(!/\bempty\(/.test(agents), 'no illustration glyph in the Agents tab');
-	// The tiles' state marks are drawn by the stylesheet, not a sprite glyph per tile (`flag()` draws one).
-	assert(!/\bflag\(/.test(code), 'no flag() glyph in the capability tiles');
+	// The tiles' state marks are drawn by the stylesheet, not a sprite glyph per tile.
 	assertStringIncludes(code, "stateMark(state.on ? 'on' : state.warnOff === true ? 'warn' : 'off', words)");
 	// The context bar's tools are the ones SYSTEM_BAR_GLYPHS lists.
 	const shell = await Deno.readTextFile(new URL('./shell.ts', import.meta.url));
 	assertStringIncludes(shell, "[icon('search'), el('kbd'");
 	// D-152: the theme picker draws the current theme's glyph, one of four.
-	assertStringIncludes(shell, "dark: 'moon',\n\tshade: 'cloud-moon',\n\tlight: 'sun',\n\tdawn: 'sunrise',");
+	assertEquals(THEME_GLYPHS, { dark: 'moon', shade: 'cloud-moon', light: 'sun', dawn: 'sunrise' });
+	assertStringIncludes(shell, 'THEME_GLYPHS[currentTheme()]');
 	const lucide = nodes as Record<string, unknown>;
 	for (const name of Object.values(SYSTEM_GLYPHS) as IconName[]) {
 		assert(ICONS[name] in lucide, `${name} → ${ICONS[name]} is in the sprite`);
@@ -210,32 +214,6 @@ Deno.test('system facts (D-138): the Allowed-domains scope tag, "not reported" w
 	assertEquals(FACT_NOT_REPORTED, 'not reported');
 });
 
-Deno.test('system facts (D-137): Telemetry collectors — shown while exporting or listed, origins only', () => {
-	const two = ['http://127.0.0.1:4318', 'https://otel.example.test'];
-	// Exporting with two collectors.
-	assertEquals(collectorsFact({ telemetry: true, otelEndpoints: two }, {}), { entries: two });
-	// Listed but not exporting: still shown (the allowlist is configured); on/off is the tile's.
-	assertEquals(collectorsFact({ telemetry: false, otelEndpoints: two }, {}), { entries: two });
-	// Neither: omitted, and the telemetry tile says off.
-	assertEquals(collectorsFact({ telemetry: false, otelEndpoints: [] }, {}), null);
-	// Exporting with an empty list (a gateway the edge gate did not hold): said, not hidden.
-	assertEquals(collectorsFact({ telemetry: true, otelEndpoints: [] }, {}), { none: 'None listed' });
-	// Absent: "not reported", unless the gateway says it is not exporting.
-	assertEquals(collectorsFact({ telemetry: true }, {}), { none: FACT_NOT_REPORTED });
-	assertEquals(collectorsFact({}, {}), { none: FACT_NOT_REPORTED });
-	assertEquals(collectorsFact({ telemetry: false }, {}), null);
-	// From the document's top level too, like every other key here.
-	assertEquals(collectorsFact({}, { telemetry: true, otelEndpoints: two }), { entries: two });
-	// Only an origin reaches the screen: a path, a query, userinfo or a non-http scheme never does.
-	assertEquals(
-		collectorsFact({
-			telemetry: true,
-			otelEndpoints: ['http://u:secret@c.test:4318/v1?t=v2.x', 'ftp://c.test', 'not a url', 42, 'HTTP://C.TEST'],
-		}, {}),
-		{ entries: ['http://c.test:4318', 'http://c.test'] },
-	);
-});
-
 Deno.test('system facts: an absent key is unknown, never off', () => {
 	for (const tile of RECOMMENDATION_TILES) {
 		assertEquals(recommendationState(tile, {}, {}), { unknown: NOT_REPORTED }, tile.key);
@@ -284,13 +262,13 @@ Deno.test('system facts: session ownership reads shared or owner, nothing else',
 });
 
 Deno.test('system facts: a key is read from config first, then from the top level', () => {
-	assertEquals(diagnosticsKey({ telemetry: true }, { telemetry: false }, 'telemetry'), true);
-	assertEquals(diagnosticsKey({}, { telemetry: false }, 'telemetry'), false);
-	assertEquals(diagnosticsKey(undefined, undefined, 'telemetry'), undefined);
-	const telemetry = RECOMMENDATION_TILES.find((tile) => tile.key === 'telemetry')!;
-	assertEquals(recommendationState(telemetry, { telemetry: false }, {}), {
+	assertEquals(diagnosticsKey({ signedLinks: true }, { signedLinks: false }, 'signedLinks'), true);
+	assertEquals(diagnosticsKey({}, { signedLinks: false }, 'signedLinks'), false);
+	assertEquals(diagnosticsKey(undefined, undefined, 'signedLinks'), undefined);
+	const links = RECOMMENDATION_TILES.find((tile) => tile.key === 'signedLinks')!;
+	assertEquals(recommendationState(links, { signedLinks: false }, {}), {
 		on: false,
-		yes: 'Exporting',
+		yes: 'Enabled',
 		no: 'Off',
 	});
 });
@@ -341,14 +319,12 @@ Deno.test('system facts (FX-B, D-149): the tabs, the layout, the diff cells and 
 Deno.test('system facts (D-149): every capability tile has its group, its line, and how to turn it on', () => {
 	const drawnFirst = [
 		'Admin user',
-		'OAuth 2.1',
 		'Sandboxed Chromium',
 		'Coding sandbox',
 		'Outbound egress',
 		'Persistence',
 		'Screencast recording',
 		'API keys',
-		'Cluster mode',
 	];
 	const names = [...drawnFirst, ...RECOMMENDATION_TILES.map((tile) => tile.name)];
 	assertEquals(names.filter((name) => CAPABILITY_INFO[name] === undefined), [], 'every tile is described');
@@ -361,9 +337,9 @@ Deno.test('system facts (D-149): every capability tile has its group, its line, 
 	// A count and a role switch nothing; every other tile names what turns it on.
 	assertEquals(
 		Object.entries(CAPABILITY_INFO).filter(([, info]) => info.enable === undefined).map(([name]) => name).sort(),
-		['API keys', 'Cluster mode'],
+		['API keys'],
 	);
-	assertEquals(CAPABILITY_INFO['OpenTelemetry']?.enable, 'OTEL_DENO=true');
+	assertEquals(CAPABILITY_INFO['MCP Apps']?.enable, 'TTK_MCP_APPS');
 	assertEquals(capabilityGroupOf('Human handoff'), 'browser');
 	assertEquals(capabilityGroupOf('A tile from a newer gateway'), 'platform', 'unknown lands somewhere, never nowhere');
 });

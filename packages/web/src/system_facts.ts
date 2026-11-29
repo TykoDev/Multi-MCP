@@ -68,7 +68,7 @@ export interface RecommendationTile {
 }
 
 /**
- * The eight tiles of design §5, in its order, each a glyph already in the sprite. Session ownership is read by
+ * The seven tiles of design §5, in its order, each a glyph already in the sprite. Session ownership is read by
  * {@linkcode ownershipState}; the rest are opt-in features, read by {@linkcode featureState}.
  *
  * ERRATUM(E-113), review RV-3: four glyphs differ from design §5's table, because the System screen already draws those
@@ -86,7 +86,6 @@ export const RECOMMENDATION_TILES: readonly RecommendationTile[] = [
 	{ key: 'humanHandoff', glyph: 'control', name: 'Human handoff', yes: 'Enabled', no: 'Off' },
 	// Values that are used and never shown.
 	{ key: 'secretProvider', glyph: 'eye-off', name: 'Secret provider', yes: 'Configured', no: 'None' },
-	{ key: 'telemetry', glyph: 'gauge', name: 'OpenTelemetry', yes: 'Exporting', no: 'Off' },
 	{ key: 'sandboxClone', glyph: 'revision', name: 'Git clone', yes: 'Available', no: 'Off' },
 ];
 
@@ -100,9 +99,9 @@ export function recommendationState(tile: RecommendationTile, config: unknown, d
  * FXD-N1 (D-092 amended): every glyph the System screen's content area draws, by what it names — the one place a
  * glyph is chosen for this screen, so `system_facts_test.ts` can hold the rule that no glyph appears twice there.
  * The dock is not part of the content area (it names the sections), and the context bar's own tools (search, the
- * theme switch) are listed in {@linkcode SYSTEM_BAR_GLYPHS} so nothing here repeats them either.
+ * theme picker's `THEME_GLYPHS`) are checked beside it in that test, so nothing here repeats them either.
  *
- * D-149: the screen is three page tabs, and the table stays one table across them — a glyph means one thing
+ * D-149: the screen is four page tabs, and the table stays one table across them — a glyph means one thing
  * wherever the operator meets it on this screen, whichever tab is lit. The tabs' own glyphs are its first rows.
  *
  * Lists draw no glyph per entry (origins, transports, withheld tools), group labels draw none, configuration rows
@@ -125,14 +124,12 @@ export const SYSTEM_GLYPHS = {
 	// Overview: Capabilities — the panel, then each tile before the RECOMMENDATION_TILES.
 	capabilities: 'shield-check',
 	adminUser: 'user',
-	oauth: 'globe-lock',
 	chromium: 'shield',
 	codingSandbox: 'workspace',
 	egress: 'upload',
 	persistence: 'save',
 	recording: 'record',
 	apiKeys: 'key',
-	cluster: 'network',
 	// Overview: Network.
 	network: 'server',
 	version: 'package',
@@ -142,8 +139,6 @@ export const SYSTEM_GLYPHS = {
 	browserReach: 'filter',
 	// An allowlist of origins, so `link` stays with Bind.
 	allowedOrigins: 'list-checks',
-	// Where the runtime sends its telemetry (D-137).
-	collectors: 'send',
 	// Overview: the process's memory as meter bars, which draw no glyph each.
 	process: 'cpu',
 	// MCP: tool access (served and withheld), the event stream, the protocol details, the live-view origins.
@@ -175,16 +170,6 @@ export const SYSTEM_GLYPHS = {
 	agentsPanel: 'sparkles',
 	reloadModels: 'reload',
 } as const satisfies Record<string, IconName>;
-
-/** The context bar's own glyphs, painted above every screen's content (`shell.ts`): search and the theme picker's. */
-export const SYSTEM_BAR_GLYPHS: readonly IconName[] = ['search', 'moon', 'cloud-moon', 'sun', 'sunrise'];
-
-/**
- * The glyphs a row action repeats, once per row it acts on: `copy` on each copyable value, `x` on each origin of the
- * token's overlay (Remove), and (D-152) a model provider card's Edit, Make default and Remove. Nothing else on the
- * screen may appear twice.
- */
-export const REPEATABLE_GLYPHS: readonly IconName[] = ['copy', 'x', 'edit', 'check', 'trash'];
 
 /** Words for a diagnostics fact the gateway did not report (an older gateway). */
 export const FACT_NOT_REPORTED = 'not reported';
@@ -222,33 +207,6 @@ export function domainsScopeTag(raw: unknown): string {
 	if (raw === 'documents') return 'documents only';
 	if (raw === 'all') return 'all requests';
 	return FACT_NOT_REPORTED;
-}
-
-/** What the "Telemetry collectors" fact shows (D-137), or `null` when the screen omits it. */
-export type CollectorsFact = { readonly entries: readonly string[] } | { readonly none: string };
-
-/**
- * The "Telemetry collectors" fact from `otelEndpoints` (`TTK_OTEL_ENDPOINTS`): shown while the runtime exports
- * (`telemetry` true) or once collectors are listed, and omitted otherwise — the telemetry tile stays the one home of
- * on/off. Each entry is shown as its origin only: the list is origins by contract, and anything else a gateway might
- * send (a path, a query, userinfo) never reaches the screen. An absent key reads "not reported" unless the gateway
- * says it is not exporting, in which case there is nothing to report.
- */
-export function collectorsFact(config: unknown, diag: unknown): CollectorsFact | null {
-	const raw = diagnosticsKey(config, diag, 'otelEndpoints');
-	const telemetry = diagnosticsKey(config, diag, 'telemetry');
-	const exporting = telemetry === true;
-	if (raw === undefined) return telemetry === false ? null : { none: FACT_NOT_REPORTED };
-	const entries = Array.isArray(raw) ? raw.flatMap((value) => originOnly(value) ?? []) : [];
-	if (entries.length === 0) return exporting ? { none: 'None listed' } : null;
-	return { entries };
-}
-
-/** A URL's origin, or `undefined` for anything that is not an http(s) URL. */
-function originOnly(value: unknown): string | undefined {
-	if (typeof value !== 'string') return undefined;
-	const url = URL.parse(value);
-	return url !== null && (url.protocol === 'http:' || url.protocol === 'https:') ? url.origin : undefined;
 }
 
 // --- D-149: the redesigned screen's readings ---------------------------------------------------------------------
@@ -291,11 +249,6 @@ export const CAPABILITY_INFO: Readonly<Record<string, CapabilityInfo>> = {
 		group: 'access',
 		about: 'An enabled account that can administer this server.',
 		enable: 'TTK_ADMIN_USER_FILE',
-	},
-	'OAuth 2.1': {
-		group: 'access',
-		about: 'Bearer tokens issued by your identity provider.',
-		enable: 'TTK_OAUTH_ISSUER',
 	},
 	'API keys': { group: 'access', about: 'Keys that can sign in: configured, and held by accounts.' },
 	'Session ownership': {
@@ -353,17 +306,11 @@ export const CAPABILITY_INFO: Readonly<Record<string, CapabilityInfo>> = {
 		about: 'The live view and surfaces embedded in MCP hosts.',
 		enable: 'TTK_MCP_APPS',
 	},
-	'OpenTelemetry': {
-		group: 'integrations',
-		about: 'Traces and metrics exported to your collector.',
-		enable: 'OTEL_DENO=true',
-	},
 	'Persistence': {
 		group: 'platform',
 		about: 'Accounts, profiles and files survive a restart.',
 		enable: 'TTK_DATA_DIR',
 	},
-	'Cluster mode': { group: 'platform', about: "This node's role; all is a single node doing everything." },
 };
 
 /** A tile's group; a tile the table does not know (a newer gateway's) lands in Platform rather than nowhere. */

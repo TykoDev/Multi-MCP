@@ -16,13 +16,13 @@
  * the coding workspaces, each still its own route, so a link or a reload lands
  * on the tab it names.
  */
-import { api, endSession, getUser, hasSession, loadUser, type UserInfo } from './api.ts';
+import { api, endSession, getUser, loadUser, type UserInfo } from './api.ts';
 import { el, on } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { onLeave, onSignOut, signOut } from './lifecycle.ts';
 import { openPalette } from './palette.ts';
 import { canChangeOwnPassword, openOwnPassword } from './password_dialog.ts';
-import { currentTheme, dockOpen, onThemeChange, setDockOpen, setTheme, type Theme, THEMES } from './theme.ts';
+import { currentTheme, dockOpen, onThemeChange, setDockOpen, setTheme, THEME_GLYPHS, THEMES } from './theme.ts';
 import { avatar, brandLogo, button, iconButton, poll, relabel, scopeChips, tag, tip, toast } from './ui.ts';
 
 export type Navigate = (route: string) => void;
@@ -121,7 +121,8 @@ function displayName(user: UserInfo): string {
 function signInKind(user: UserInfo): { text: string; glyph: IconName } {
 	// D-146: an account's own key names the account; its backing says it was still a key.
 	if (user.backing === 'user-key') return { text: 'Signed in with an account API key', glyph: 'key' };
-	if (hasSession() && user.username !== undefined && (user.backing ?? 'user') === 'user') {
+	// The shell only renders signed in, so the account's name and backing decide.
+	if (user.username !== undefined && (user.backing ?? 'user') === 'user') {
 		return { text: 'Account sign-in', glyph: 'user' };
 	}
 	return { text: 'Signed in with an API key', glyph: 'key' };
@@ -263,14 +264,6 @@ function healthDot(): HTMLElement {
 	poll(dot, 20_000, check);
 	return dot;
 }
-
-/** The glyph each theme is drawn with, in the bar and in the picker. */
-export const THEME_GLYPHS: Readonly<Record<Theme, IconName>> = {
-	dark: 'moon',
-	shade: 'cloud-moon',
-	light: 'sun',
-	dawn: 'sunrise',
-};
 
 /**
  * The theme picker (D-152): one button in the bar drawing the current theme's glyph, opening a small menu of the four

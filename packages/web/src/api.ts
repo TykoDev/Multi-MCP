@@ -98,14 +98,6 @@ export function isSignedIn(): boolean {
 	return signedIn;
 }
 
-/**
- * True when the page is signed in through a sign-in session — which, since the cookie (B4), is every sign-in this
- * page can hold: a password and an API key both open one.
- */
-export function hasSession(): boolean {
-	return signedIn;
-}
-
 /** Forgets the sign-in on this page. The cookie itself is the server's to clear (`POST /api/v1/auth/logout`). */
 export function clearSession(): void {
 	signedIn = false;
@@ -209,6 +201,16 @@ export class ApiError extends Error {
 	}
 }
 
+/** The server refused the credential's scope (403): a screen says which grant is missing instead of the raw error. */
+export function isForbidden(cause: unknown): boolean {
+	return cause instanceof ApiError && cause.status === 403;
+}
+
+/** A plain JSON object: not `null`, not an array. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /** Parses `Retry-After` delta-seconds into ms, or `null` if absent or not a delta. */
 export function retryAfterMsOf(headers: Headers): number | null {
 	const raw = headers.get('retry-after');
@@ -294,25 +296,80 @@ export async function streamEvents(
 		while (true) {
 			const { value, done } = await reader.read();
 			if (done) return;
-			buffer += value;
-			let end: number;
-			while ((end = buffer.indexOf('\n\n')) !== -1) {
-				const block = buffer.slice(0, end);
-				buffer = buffer.slice(end + 2);
-				let kind = 'message';
-				let id: string | null = null;
-				const data: string[] = [];
-				for (const line of block.split('\n')) {
-					if (line.startsWith('event:')) kind = line.slice(6).trim();
-					else if (line.startsWith('id:')) id = line.slice(3).trim();
-					else if (line.startsWith('data:')) data.push(line.slice(5).trimStart());
-				}
-				if (data.length > 0) onEvent(kind, data.join('\n'), id);
-			}
+			const parsed = parseEventStream(buffer + value);
+			buffer = parsed.rest;
+			for (const event of parsed.events) onEvent(event.kind, event.data, event.id);
 		}
 	} catch (cause) {
 		if (!signal.aborted) throw cause;
 	}
+}
+
+/** One server-sent event: its `event` name (`message` when it has none), its `data` lines joined by `\n`, its `id`. */
+export interface EventStreamEvent {
+	readonly kind: string;
+	readonly data: string;
+	readonly id: string | null;
+}
+
+/** One block's fields; `null` for a block with no `data` (a comment, a keep-alive), which dispatches nothing. */
+function eventOf(block: string): EventStreamEvent | null {
+	let kind = 'message';
+	let id: string | null = null;
+	const data: string[] = [];
+	for (const line of block.split('\n')) {
+		if (line === '' || line.startsWith(':')) continue;
+		const colon = line.indexOf(':');
+		const field = colon < 0 ? line : line.slice(0, colon);
+		const raw = colon < 0 ? '' : line.slice(colon + 1);
+		// The spec strips exactly one space after the colon; the rest is the value.
+		const value = raw.startsWith(' ') ? raw.slice(1) : raw;
+		if (field === 'event') kind = value === '' ? 'message' : value;
+		else if (field === 'id') id = value;
+		else if (field === 'data') data.push(value);
+	}
+	return data.length === 0 ? null : { kind, data: data.join('\n'), id };
+}
+
+/**
+ * The complete events in `text/event-stream` text, and the unfinished rest to prepend to the next chunk — the one SSE
+ * reader of the page ({@linkcode streamEvents}, and `mcp.ts` for a `/mcp` reply sent as a stream).
+ *
+ * A line ends at CRLF, LF or a lone CR, as the spec allows: the gateway writes LF, but a proxy in front of it may
+ * rewrite line endings. A CR at the very end of a chunk may be the first half of a CRLF still in flight, so it waits
+ * for the next chunk rather than ending a line twice. With `final`, the text is the whole body and a last block
+ * without its blank line is read too (a `/mcp` reply that ends at its data).
+ */
+export function parseEventStream(text: string, final = false): { events: EventStreamEvent[]; rest: string } {
+	const pending = !final && text.endsWith('\r') ? '\r' : '';
+	const lines = (pending === '' ? text : text.slice(0, -1)).replace(/\r\n?/g, '\n');
+	const blocks = lines.split('\n\n');
+	const rest = final ? '' : (blocks.pop() ?? '') + pending;
+	const events: EventStreamEvent[] = [];
+	for (const block of blocks) {
+		const event = eventOf(block);
+		if (event !== null) events.push(event);
+	}
+	return { events, rest };
+}
+
+/**
+ * The file name a `Content-Disposition` header gives: the RFC 5987 `filename*=UTF-8''…` form first (the real name,
+ * percent-encoded), else the plain `filename="…"` verbatim — that one is the server's ASCII stand-in and is never
+ * percent-decoded, so a `%` in it stays a `%`. `null` when the header names none.
+ */
+export function dispositionName(header: string): string | null {
+	const encoded = /filename\*\s*=\s*UTF-8''([^;\s]+)/i.exec(header)?.[1];
+	if (encoded !== undefined) {
+		try {
+			return decodeURIComponent(encoded);
+		} catch {
+			// A malformed encoding: fall back to the plain name.
+		}
+	}
+	const plain = /filename\s*=\s*"([^"]*)"|filename\s*=\s*([^;\s]+)/i.exec(header);
+	const name = plain?.[1] ?? plain?.[2];
+	return name === undefined || name === '' ? null : name;
 }
 
 /**
@@ -323,12 +380,11 @@ export async function streamEvents(
  */
 export async function downloadFile(path: string, fallbackName: string): Promise<void> {
 	const response = await send(path);
-	const disposition = response.headers.get('content-disposition') ?? '';
-	const named = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)?.[1];
+	const named = dispositionName(response.headers.get('content-disposition') ?? '');
 	const url = URL.createObjectURL(await response.blob());
 	const link = document.createElement('a');
 	link.href = url;
-	link.download = named === undefined ? fallbackName : decodeURIComponent(named);
+	link.download = named ?? fallbackName;
 	document.body.append(link);
 	link.click();
 	link.remove();
@@ -372,10 +428,11 @@ export interface AgentTaskMetadata {
 	kind: 'text' | 'tool' | 'delegation';
 	provider?: string;
 	model?: string;
-	backend?: 'model' | 'acp';
+	/** Always `model` from this gateway; a task stored by an older one may carry another value. */
+	backend?: string;
 	steps?: number;
 	usage?: { input: number; output: number };
-	/** D-156: the built-in profile that ran a text task (`sloplord`); absent for the plain built-in agent and ACP. */
+	/** D-156: the built-in profile that ran a text task (`sloplord`); absent for the plain built-in agent. */
 	agent?: string;
 }
 
@@ -440,8 +497,6 @@ export interface ProviderInfo {
 export interface ProvidersResponse {
 	/** The caller's own `model:invoke`. */
 	invocable: boolean;
-	/** An ACP bridge is configured (C3) and (D-158) takes text tasks: an administrator may switch it off. */
-	acp: boolean;
 	default: string | null;
 	/** D-158: the built-in agent's own default model, when an administrator chose one still in force. */
 	agent_default?: { provider: string; model: string };
@@ -510,7 +565,6 @@ export type ProviderKeyInput = { mode: 'keep' } | { mode: 'set'; value: string }
 export interface AgentSetting {
 	model: { provider: string; model: string } | null;
 	a2a: boolean;
-	acp: boolean;
 	a2ui: boolean;
 	memory: boolean;
 }
@@ -520,7 +574,7 @@ export interface ManagedAgent {
 	id: string;
 	name: string;
 	description: string;
-	kind: 'builtin' | 'profile' | 'acp' | 'peer';
+	kind: 'builtin' | 'profile' | 'peer';
 	available: boolean;
 	reason?: string;
 	applies: Record<keyof AgentSetting, boolean>;
@@ -632,19 +686,15 @@ export interface SystemDiagnostics {
 		 * the System screen then says "not reported" (`system_facts.ts` reads it defensively).
 		 */
 		allowedDomainsScope?: unknown;
-		/** D-137: the collector origins `TTK_OTEL_ENDPOINTS` allowlists; optional for the same reason. */
-		otelEndpoints?: unknown;
 		allowedOrigins: string[];
 		apiKeysCount: number;
 		/** D-146: keys held by accounts. Absent from a gateway older than account keys. */
 		accountKeysCount?: number;
 		hasAdminUser: boolean;
-		oauthEnabled: boolean;
 		egressEnabled: boolean;
 		persistenceEnabled: boolean;
 		recordingEnabled: boolean;
 		sandboxEnabled: boolean;
-		clusterMode: string;
 		/**
 		 * D-143: the configured model providers — id, kind, how many models, whether the grant proof reached the host;
 		 * never a key, a URL or a header — and whether the built-in agent can run (one is reachable). Optional: an older
@@ -733,7 +783,6 @@ export interface MeResponse {
 	csrf?: string;
 }
 
-/** One entry of the file share listing (D-075). */
 /**
  * D-155: `GET /api/v1/overview` — counts and byte totals of what this credential can read. A section is absent when
  * the credential holds no scope that reads it (never a zero in its place); `scope` says whether an owner-scoped count
@@ -757,6 +806,7 @@ export interface Overview {
 	disk?: { bytes: number; truncated: boolean };
 }
 
+/** One entry of the file share listing (D-075). */
 export interface ShareEntry {
 	name: string;
 	path: string;
@@ -813,7 +863,6 @@ export const api = {
 			body: JSON.stringify({ ...credentials, session: 'cookie' }),
 		}),
 	me: () => request<MeResponse>('/api/v1/auth/me'),
-	logout: () => request<void>('/api/v1/auth/logout', { method: 'POST' }),
 	changePassword: (current: string, next: string) =>
 		request<void>('/api/v1/auth/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
 	listUsers: () => request<UsersResponse>('/api/v1/users'),

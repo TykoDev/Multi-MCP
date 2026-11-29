@@ -31,8 +31,17 @@ Thumbs.db
 /.codex/
 /.playwright-mcp/
 /.claude/settings.local.json
+/.claude/settings.json
 /.claude/scheduled_tasks.lock
+/.harness-state/
+/skillset-saves/
 
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Local credentials file written by the verification run (never commit).
+/key
+
+# The operator's own Compose override (host-specific: subnets, extra mounts). Compose merges it automatically.
+/docker-compose.override.yml

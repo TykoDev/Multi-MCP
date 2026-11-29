@@ -99,7 +99,7 @@ button.acct-card.picked {
 	border-radius: 999px;
 	background: color-mix(in oklab, var(--ttk-live) 16%, transparent);
 	color: var(--ttk-live);
-	font-size: 10.5px;
+	font-size: 11.5px;
 	font-weight: 700;
 	letter-spacing: 0.02em;
 }
@@ -108,7 +108,7 @@ button.acct-card.picked {
 	align-items: center;
 	gap: 8px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 /* The state: a word on a soft tint with a dot; colour is never its only carrier. */
 .acct-status {
@@ -121,7 +121,7 @@ button.acct-card.picked {
 	border-radius: 999px;
 	background: color-mix(in oklab, var(--tone) 12%, transparent);
 	color: var(--tone);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	font-weight: 650;
 }
 .acct-status::before {
@@ -156,7 +156,7 @@ button.acct-card.picked {
 }
 .acct-card-stat-value {
 	overflow: hidden;
-	font-size: 14px;
+	font-size: 15px;
 	font-weight: 650;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
@@ -167,7 +167,7 @@ button.acct-card.picked {
 }
 .acct-card-stat-label {
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 550;
 }
 .acct-card-scopes {
@@ -178,7 +178,7 @@ button.acct-card.picked {
 }
 .acct-card-scopes-label {
 	color: var(--wa-color-text-quiet);
-	font-size: 10.5px;
+	font-size: 11.5px;
 	font-weight: 700;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
@@ -224,7 +224,7 @@ wa-tab-group.acct-tabs {
 wa-tab-group.acct-tabs wa-tab::part(base) {
 	gap: 7px;
 	padding: 10px 12px;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 600;
 }
 wa-tab-group.acct-tabs wa-tab .icon {
@@ -263,7 +263,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	align-items: center;
 	gap: 6px;
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	font-weight: 600;
 }
 .acct-stat-label .icon {
@@ -271,7 +271,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	height: 13px;
 }
 .acct-stat-value {
-	font-size: 14px;
+	font-size: 15px;
 	font-weight: 650;
 	font-variant-numeric: tabular-nums;
 }
@@ -322,12 +322,12 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	min-width: 0;
 }
 .acct-section-text h3 {
-	font-size: 13.5px;
+	font-size: 14.5px;
 	font-weight: 650;
 }
 .acct-section-text p {
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 	line-height: 1.45;
 }
 .acct-section-count {
@@ -335,7 +335,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	border-radius: 999px;
 	background: var(--ttk-hairline);
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 650;
 	font-variant-numeric: tabular-nums;
 }
@@ -346,7 +346,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 }
 .acct-danger-note {
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 }
 
 @keyframes acct-rise {
@@ -370,7 +370,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	border-radius: var(--ttk-radius-s);
 	background: color-mix(in oklab, var(--ttk-locked) 12%, transparent);
 	color: var(--wa-color-text-normal);
-	font-size: 12.5px;
+	font-size: 13.5px;
 	font-weight: 600;
 }
 .acct-once > .icon {
@@ -391,7 +391,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	min-width: 0;
 	padding: 0;
 	background: none;
-	font-size: 14px;
+	font-size: 15px;
 	letter-spacing: 0.04em;
 	overflow-wrap: anywhere;
 	user-select: all;
@@ -420,7 +420,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	gap: 6px;
 	min-width: 0;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 }
 .acct-picker-head > .icon {
@@ -430,7 +430,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 .acct-picker-head button.ttk-btn.sm {
 	--wa-form-control-height: 24px;
 	padding-inline: 8px;
-	font-size: 11.5px;
+	font-size: 12.5px;
 	font-weight: 600;
 	color: var(--wa-color-text-quiet);
 }
@@ -442,7 +442,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	border-radius: 999px;
 	background: color-mix(in oklab, var(--ttk-brand) 14%, transparent);
 	color: var(--ttk-brand);
-	font-size: 11px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 .acct-picker-none {
@@ -451,7 +451,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	border: 1px dashed var(--ttk-hairline);
 	border-radius: var(--ttk-radius-s);
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 	text-align: center;
 }
 .acct-scope-group {
@@ -469,7 +469,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	align-items: center;
 	gap: 6px;
 	color: var(--wa-color-text-quiet);
-	font-size: 10.5px;
+	font-size: 11.5px;
 	font-weight: 700;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
@@ -525,18 +525,6 @@ wa-tab-group.acct-tabs wa-tab-panel {
 	outline: 2px solid var(--wa-color-focus);
 	outline-offset: 2px;
 }
-/* The checkbox stays a real, focusable control; the row is its picture. */
-.acct-scope-box {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	margin: 0;
-	padding: 0;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-	opacity: 0;
-}
 .acct-scope-glyph {
 	width: 28px;
 	height: 28px;
@@ -565,7 +553,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 .acct-scope-name {
 	overflow: hidden;
 	color: var(--wa-color-text-normal);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 650;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -573,7 +561,7 @@ wa-tab-group.acct-tabs wa-tab-panel {
 .acct-scope-hint {
 	overflow: hidden;
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	line-height: 1.3;
 	white-space: nowrap;
 	text-overflow: ellipsis;
@@ -641,12 +629,12 @@ wa-dialog.modal:has(.acct-key-form) {
 	min-width: 0;
 }
 .acct-keybox-title {
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 650;
 }
 .acct-keybox-hint {
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	line-height: 1.35;
 }
 .acct-keybox-field {
@@ -670,7 +658,7 @@ wa-dialog.modal:has(.acct-key-form) {
 	min-width: 0;
 	margin: 0;
 	padding-left: 30px;
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 @media (max-width: 560px) {
 	.acct-keybox {
@@ -709,7 +697,7 @@ wa-dialog.modal:has(.acct-key-form) {
 	padding: 14px;
 	border-style: dashed;
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .acct-key-glyph {
 	width: 30px;
@@ -740,14 +728,14 @@ wa-dialog.modal:has(.acct-key-form) {
 }
 .acct-key-label {
 	overflow: hidden;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 650;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
 .acct-key-prefix {
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	white-space: nowrap;
 }
 .acct-key-facts {
@@ -756,7 +744,7 @@ wa-dialog.modal:has(.acct-key-form) {
 	align-items: center;
 	gap: 6px 12px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 }
 .acct-key-facts .scope-chips {
 	gap: 3px;
@@ -797,7 +785,7 @@ wa-dialog.modal:has(.acct-key-form) {
 	align-items: center;
 	gap: 6px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 }
 .acct-secret-label .icon {
@@ -808,7 +796,7 @@ wa-dialog.modal:has(.acct-key-form) {
 .acct-secret-hint {
 	margin: 0;
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 }
 
 /* --- motion --- */

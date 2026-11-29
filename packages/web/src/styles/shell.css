@@ -45,7 +45,7 @@
 	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 600;
 }
 .dock-open .dock-label {
@@ -284,7 +284,7 @@
 	padding: 0 13px 0 11px;
 	border-radius: 10px;
 	color: var(--wa-color-text-quiet);
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 600;
 	text-decoration: none;
 	white-space: nowrap;
@@ -534,11 +534,11 @@
 }
 .theme-name {
 	font-weight: 650;
-	font-size: 13px;
+	font-size: 14px;
 }
 .theme-hint {
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -627,7 +627,7 @@
 .palette-group {
 	padding: 10px 10px 4px;
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 650;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
@@ -741,7 +741,13 @@
 		padding: 0 10px;
 		gap: 8px;
 	}
+	/* The section's tabs keep their full width on a phone; the screen's actions give way and scroll instead. */
+	.ctx-title {
+		flex: 0 0 auto;
+	}
 	.ctx-actions {
+		flex: 1 1 0;
+		min-width: 0;
 		flex-wrap: nowrap;
 		overflow-x: auto;
 	}

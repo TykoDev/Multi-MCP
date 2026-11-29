@@ -125,7 +125,7 @@
 	border-color: var(--ttk-hairline);
 	border-radius: 999px;
 	background-color: var(--ttk-sunken);
-	font-size: 12px;
+	font-size: 13px;
 }
 
 /* The mode chip: a glyph, and the word only while you drive. */
@@ -210,7 +210,7 @@
 	background: var(--ttk-glass);
 	backdrop-filter: blur(14px);
 	box-shadow: var(--ttk-shadow);
-	font-size: 12.5px;
+	font-size: 13.5px;
 	animation: lv-drop 0.25s var(--ttk-ease) both;
 }
 .lv-banner-glyph {
@@ -257,7 +257,7 @@
 .lv-session {
 	overflow: hidden;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
@@ -269,7 +269,7 @@
 	max-width: 32vw;
 	overflow: hidden;
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
@@ -368,7 +368,7 @@
 .overlay-detail {
 	max-width: 38ch;
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .overlay-countdown {
 	width: 100%;
@@ -427,7 +427,7 @@
 }
 .insp-head h2 {
 	flex: 1;
-	font-size: 13.5px;
+	font-size: 14.5px;
 }
 .insp-head-glyph {
 	width: 28px;
@@ -470,7 +470,7 @@ wa-details.insp-section::part(content) {
 	display: flex;
 	align-items: center;
 	gap: 9px;
-	font-size: 12.5px;
+	font-size: 13.5px;
 	font-weight: 650;
 }
 .insp-glyph {
@@ -532,7 +532,7 @@ wa-details.insp-section[open] .insp-glyph {
 	gap: 8px;
 	padding: 6px 2px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 }
 
 /* Actions: icon tiles; their names are their tooltips. */
@@ -601,7 +601,7 @@ label.insp-field.grow {
 label.insp-field > input {
 	margin: 0;
 	--wa-form-control-height: 30px;
-	font-size: 12px;
+	font-size: 13px;
 }
 label.insp-field.num > input {
 	width: 66px;
@@ -613,7 +613,7 @@ label.insp-field.num.small > input {
 }
 .insp-sep {
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 }
 
 /* Tabs and downloads. */
@@ -667,12 +667,12 @@ label.insp-field.num.small > input {
 	text-overflow: ellipsis;
 }
 .insp-name {
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 }
 .insp-sub {
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 }
 
 /* Events: a glyph per kind family, its colour, the time and a one-line payload. */
@@ -696,7 +696,7 @@ label.insp-field.num.small > input {
 	padding: 5px 8px 5px 6px;
 	border-radius: 9px;
 	background: var(--ttk-card);
-	font-size: 11px;
+	font-size: 12px;
 	animation: lv-slide 0.25s var(--ttk-ease) both;
 }
 .insp-event.k-navigation,
@@ -765,7 +765,7 @@ label.insp-field.num.small > input {
 	align-items: center;
 	justify-content: space-between;
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 }
 .insp-output .code {
 	max-height: 340px;

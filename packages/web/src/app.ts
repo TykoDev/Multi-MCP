@@ -45,16 +45,40 @@ function param(hash: string, prefix: string): string | undefined {
 /** Bumped by every render, so a lazy screen that arrives after a newer navigation is dropped, not painted. */
 let renderSeq = 0;
 
+/** How recently a reload must have opened this document for a missing chunk not to reload it again. */
+const CHUNK_RELOAD_GAP_MS = 30_000;
+
+/**
+ * Reloads the page once for a screen chunk that would not load: a redeploy renames every hashed chunk, so a tab opened
+ * before it asks for files that are gone. Answers false (and does nothing) when a reload opened this document moments
+ * ago, which means the cause is something a reload does not fix. The navigation timing says so without any storage
+ * (B4: only `theme.ts` keeps any), and no load can loop: each one either renders or stops here.
+ */
+function reloadForChunk(): boolean {
+	const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+	if (navigation?.type === 'reload' && performance.now() < CHUNK_RELOAD_GAP_MS) return false;
+	location.reload();
+	return true;
+}
+
 /** Renders a lazily loaded screen unless the route moved on while its chunk was loading. */
 function lazy<M>(load: () => Promise<M>, show: (module: M) => void): void {
 	const ticket = renderSeq;
+	let chunk = true;
 	// After a reload only the token is known; a screen that reads the scopes needs the user first.
-	Promise.all([load(), loadUser()]).then(([module]) => {
+	Promise.all([
+		load(),
+		loadUser().catch((cause: unknown) => {
+			chunk = false;
+			throw cause;
+		}),
+	]).then(([module]) => {
 		if (ticket === renderSeq) show(module);
 	}).catch((cause) => {
-		// A chunk that cannot load (a redeploy replaced it, the network dropped) leaves the previous screen torn down;
-		// say so rather than leave it silently inert. A reload fetches the current bundle.
-		if (ticket === renderSeq) toast(`This screen could not load: ${messageOf(cause)}. Reload the page.`, 'error');
+		if (ticket !== renderSeq) return;
+		// The screen's chunk is gone (a redeploy) or the network dropped: a reload fetches the current bundle, once.
+		if (chunk && reloadForChunk()) return;
+		toast(`This screen could not load: ${messageOf(cause)}. Reload the page.`, 'error');
 	});
 }
 
@@ -126,12 +150,19 @@ function render(): void {
 		);
 		return;
 	}
-	// D-149: the System screen's three tabs are routes of their own (`#/system`, `#/system/mcp`, `#/system/config`).
+	// D-149: the System screen's four tabs are routes of their own (`#/system`, `#/system/mcp`, `#/system/agents`,
+	// `#/system/config`).
 	if (hash === '#/system' || hash.startsWith('#/system/')) {
 		lazy(
 			() => withSheets(import('./system_view.ts'), 'system'),
 			({ systemView }) => systemView(navigate, param(hash, '#/system/')),
 		);
+		return;
+	}
+	// A route this app does not know, while signed in, goes to the sessions list rather than the sign-in form; the
+	// replace leaves no history entry for Back to bounce through.
+	if (hash !== '#/connect') {
+		location.replace('#/sessions');
 		return;
 	}
 	connectView(navigate);

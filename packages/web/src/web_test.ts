@@ -18,7 +18,7 @@ import { CUSTOM_ICONS, ICONS, SCOPE_GLYPHS, scopeIcon, SYSTEM_ICONS } from './ic
 import { fuzzyScore } from './palette.ts';
 import { SECTIONS } from './shell.ts';
 import { variantOf } from './ui.ts';
-import { nextRetryDelayMs, RECOVERY_WINDOW_MS } from './views.ts';
+import { nextRetryDelayMs, RECOVERY_WINDOW_MS } from './reconnect.ts';
 import { EmbedBridge, safeStyleValue, toolErrorOf } from './embed_bridge.ts';
 import { EMBED_ICONS } from './embed_icons.ts';
 import { appOnly } from './tool_visibility.ts';
@@ -171,13 +171,13 @@ Deno.test('web: requests ride the cookie same-origin and carry the CSRF value on
 		return Promise.resolve(reply(200, {}));
 	}) as typeof fetch;
 	try {
-		const { api, clearSession, hasSession, isSignedIn, send, setSession } = await import('./api.ts');
+		const { api, clearSession, isSignedIn, send, setSession } = await import('./api.ts');
 		const login = await api.login({ username: 'a', password: 'b' });
 		const sent = JSON.parse(String(calls[0]?.init.body)) as Record<string, unknown>;
 		assertEquals(sent.session, 'cookie', 'the SPA always asks for a cookie sign-in');
 		assertEquals('token' in (login as unknown as Record<string, unknown>), false);
 		setSession({ csrf: login.csrf ?? '', user: login.user });
-		assertEquals([isSignedIn(), hasSession()], [true, true]);
+		assertEquals(isSignedIn(), true);
 
 		await send('/api/v1/sessions');
 		await send('/api/v1/sessions', { method: 'POST', body: '{}' });
@@ -328,9 +328,20 @@ try {
 	// Not built: the budget is asserted by the browser tier instead.
 }
 
+/**
+ * Whether a test of the built bundle must be skipped, saying so when it is: a budget that skips without a word reads
+ * as a budget that passed. The line matches `announceSkip` in `tests/support/browser_tier.ts` (not imported: a package
+ * test does not reach into the repository's test tree).
+ */
+function withoutDist(suite: string): boolean {
+	if (distBuilt) return false;
+	console.error(`test tier: skipping ${suite} — packages/web/dist is not built (run deno task build:web first)`);
+	return true;
+}
+
 Deno.test({
 	name: 'web: the entry bundle and every lazy chunk fit the 150 KB budget (D-069)',
-	ignore: !distBuilt,
+	ignore: withoutDist('the 150 KB chunk budget (D-069)'),
 	fn() {
 		// D-069. The budget governs what a first paint downloads — `app.js` — and,
 		// separately, each chunk loaded on demand. Without the per-chunk half the
@@ -512,7 +523,7 @@ async function gzipSize(bytes: Uint8Array<ArrayBuffer>): Promise<number> {
 
 Deno.test({
 	name: 'web: a first paint stays within its compressed budget (D-090)',
-	ignore: !distBuilt,
+	ignore: withoutDist('the first-paint gzip budget (D-090)'),
 	async fn() {
 		const files = firstPaintFiles();
 		assert(files.some((name) => name.startsWith('kit-')), `the kit is part of the first paint: ${files}`);
@@ -677,7 +688,7 @@ async function sha256Source(text: string): Promise<string> {
 
 Deno.test({
 	name: 'web (AC40, M11): each embed is one self-contained document within 200 KB, its inline code pinned by hash',
-	ignore: !distBuilt,
+	ignore: withoutDist('the embed documents and their 200 KB budget (AC40, M11)'),
 	async fn() {
 		await Deno.stat(new URL('embed-src/', DIST)).then(
 			() => assert(false, 'dist/embed-src/ must be gone after the build'),
@@ -743,7 +754,7 @@ Deno.test('web (AC40, F17): build:web bundles the embeds in the task, chained wi
 	// The embed step holds what the icon step holds, and no more.
 	assertStringIncludes(
 		build,
-		'deno run --allow-read=packages/web --allow-write=packages/web/dist scripts/build_embed.ts',
+		'deno run --deny-ffi --allow-read=packages/web --allow-write=packages/web/dist scripts/build_embed.ts',
 	);
 });
 
@@ -917,7 +928,7 @@ Deno.test('web (K-5, RV-9): the SPA entry and both embeds turn off Zod’s eval 
 
 Deno.test({
 	name: 'web (K-5): the built entry loads no Zod at first paint; the validator stays in the lazy chunks (D-069)',
-	ignore: !distBuilt,
+	ignore: withoutDist('the built entry carries no Zod (K-5)'),
 	fn() {
 		const read = (name: string): string => Deno.readTextFileSync(new URL(name, DIST));
 		// Every chunk the entry imports statically, transitively — what a first paint downloads before any screen asks.

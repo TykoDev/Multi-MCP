@@ -26,14 +26,14 @@ import {
 	titleOf,
 } from './agent_chat.ts';
 import { agentTabs, chatRoute, rememberChatTask, tasksRoute } from './agent_tabs.ts';
-import { type AgentTaskSummary, api, ApiError, getUser, loadUser, setUser, streamEvents } from './api.ts';
+import { type AgentTaskSummary, api, ApiError, getUser, isForbidden, loadUser, setUser, streamEvents } from './api.ts';
 import { el, mount, on } from './dom.ts';
 import { onLeave } from './lifecycle.ts';
 import { icon, type IconName } from './icons.ts';
 import { invoke, mcp } from './mcp.ts';
 import { submittedTaskId, taskComposer } from './task_composer.ts';
 import { backendChip, KIND_LOOK, taskKindOf } from './task_kinds.ts';
-import { lookOf, stateGlyph, stateLabel, TERMINAL } from './task_states.ts';
+import { lookOf, stateGlyph, TERMINAL } from './task_states.ts';
 import {
 	badge,
 	brandLogo,
@@ -48,6 +48,7 @@ import {
 	skeleton,
 	textView,
 	toast,
+	when,
 } from './ui.ts';
 import { type Navigate, renderShell, setDockBadge } from './shell.ts';
 import { agentsTab } from './system_agents.ts';
@@ -219,7 +220,6 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 	): HTMLElement {
 		const decisions = el('div', { class: 'ag-decisions' });
 		for (const option of pending.params.options ?? []) {
-			if (option.kind === 'allow_always') continue;
 			const choice = button({ label: option.name, icon: 'check', small: true, variant: 'primary' });
 			on(choice, 'click', () => {
 				void busy(choice, () => api.decideAgentPermission(task.id, pending.id, option.optionId)).then(() => load())
@@ -333,7 +333,6 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 		tools.append(copyButton(() => task.id, 'Copy task id'));
 
 		const started = task.created_at ?? task.status.timestamp;
-		const when = new Date(started);
 		const usage = task.metadata?.usage;
 		const steps = task.metadata?.steps;
 		const body: Node[] = [];
@@ -379,9 +378,7 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 					el('div', { class: 'ag-reply-head' }, [
 						el('span', { class: 'ag-speaker', text: speakerOf(task) }),
 						stateGlyph(task.status.state),
-						el('span', { class: 'ag-when', 'data-tip': when.toLocaleString() }, [
-							el('wa-relative-time', { date: started, format: 'narrow', sync: true }),
-						]),
+						when(started, 'Started', 'ag-when'),
 						...(usage === undefined ? [] : [
 							el('span', {
 								class: 'ag-usage',
@@ -450,7 +447,8 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 		shownSignature = signature;
 		turns.replaceChildren(turn(task));
 		paintBar(task);
-		if (!first) status.textContent = `Task updated: ${stateLabel(task.status.state)}.`;
+		// The words the card shows, so a screen reader hears what a sighted user reads.
+		if (!first) status.textContent = `Task updated: ${lookOf(task.status.state).label}.`;
 		if (stick) {
 			stick = false;
 			requestAnimationFrame(() => thread.scrollTo({ top: thread.scrollHeight }));
@@ -478,7 +476,7 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 			const [listed] = settled;
 			if (!active) return;
 			if (listed.status === 'rejected') {
-				const forbidden = listed.reason instanceof ApiError && listed.reason.status === 403;
+				const forbidden = isForbidden(listed.reason);
 				const reason = forbidden ? 'Needs agent:invoke' : messageOf(listed.reason);
 				if (unavailable !== reason) {
 					unavailable = reason;
@@ -534,7 +532,10 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 			loading = false;
 		}
 	}
-	const timer = setInterval(() => void load(), 3000);
+	// A hidden tab asks nothing; the next tick after it shows again catches up.
+	const timer = setInterval(() => {
+		if (!document.hidden) void load();
+	}, 3000);
 	const stop = (): void => {
 		active = false;
 		clearInterval(timer);
@@ -547,7 +548,7 @@ export function agentView(navigate: Navigate, taskId: string | null = null): voi
 	// leaving the conversation. Open or closed is remembered per browser.
 	const side = el('aside', { class: 'ag-side', id: 'ag-side', 'aria-label': 'Agent settings', hidden: true });
 	let sideTab: ReturnType<typeof agentsTab> | null = null;
-	const settingsToggle = iconButton('sliders', 'Agent settings: providers, A2A, ACP');
+	const settingsToggle = iconButton('sliders', 'Agent settings: providers, A2A, A2UI');
 	settingsToggle.setAttribute('aria-controls', 'ag-side');
 	settingsToggle.setAttribute('aria-expanded', 'false');
 	function openSide(open: boolean): void {

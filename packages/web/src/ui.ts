@@ -56,7 +56,6 @@ export interface ButtonOptions {
 	readonly small?: boolean;
 	/** Where the tooltip of an icon-only button opens (default below). */
 	readonly tip?: 'top' | 'bottom' | 'left' | 'right';
-	readonly title?: string;
 	readonly type?: 'button' | 'submit';
 	readonly onClick?: (event: MouseEvent) => void;
 }
@@ -73,14 +72,12 @@ export function button(options: ButtonOptions): HTMLButtonElement {
 	const classes = [
 		'ttk-btn',
 		VARIANT_CLASSES[options.variant ?? ''],
-		options.variant ?? '',
 		options.iconOnly ? 'icon-only' : '',
 		options.small ? 'sm wa-size-s' : '',
 	].filter((name) => name !== undefined && name !== '').join(' ');
 	const node = el('button', {
 		class: classes,
 		type: options.type ?? 'button',
-		title: options.title,
 		'aria-label': options.iconOnly ? options.label : undefined,
 		'data-tip': options.iconOnly ? options.label : undefined,
 		'data-tip-placement': options.iconOnly ? options.tip : undefined,
@@ -159,6 +156,26 @@ function showTip(target: HTMLElement): void {
 	tipHost.placement = (target.getAttribute('data-tip-placement') as WaTooltip['placement'] | null) ?? 'bottom';
 	tipHost.setAttribute('for', anchorId(target));
 	tipHost.open = true;
+	// The kit names its anchor by the tooltip (`aria-labelledby`, which outranks `aria-label`) and unlinks it only when
+	// `for` moves on, so the last target kept this shared tip's text as its name, stale once the target relabelled
+	// itself: the composer's submit was announced as "Loading the targets…" while it read "Send to agent". Every tip
+	// owner names itself (an icon-only button's `aria-label` is its tip text), so the link goes once the kit adds it.
+	const host = tipHost;
+	void host.updateComplete.then(() => unlinkTipLabel(target, host.id));
+}
+
+/** `aria-labelledby` without the reference `id`; `null` when no reference is left (the attribute then goes). */
+export function labelledByWithout(value: string | null, id: string): string | null {
+	const rest = (value ?? '').split(/\s+/).filter((ref) => ref !== '' && ref !== id);
+	return rest.length > 0 ? rest.join(' ') : null;
+}
+
+function unlinkTipLabel(target: HTMLElement, id: string): void {
+	const current = target.getAttribute('aria-labelledby');
+	if (current === null) return;
+	const next = labelledByWithout(current, id);
+	if (next === null) target.removeAttribute('aria-labelledby');
+	else target.setAttribute('aria-labelledby', next);
 }
 
 function hideTip(): void {
@@ -389,7 +406,6 @@ export function panel(title: string, iconName: IconName, body: Node[], actions: 
 	return el('wa-card', { class: 'panel', 'with-header': true }, [header, el('div', { class: 'panel-body' }, body)]);
 }
 
-/** An illustration: a glyph inside orbit rings, for empty states and splash screens. */
 /** The Multi-MCP logo, served from `static/brand/` (CSP `img-src 'self'`). Decorative: its context names it. */
 export const BRAND_LOGO_URL = '/assets/brand/multi-mcp-logo.png';
 
@@ -407,6 +423,7 @@ export function brandIllustration(): HTMLElement {
 	]);
 }
 
+/** An illustration: a glyph inside orbit rings, for empty states and splash screens. */
 export function illustration(iconName: IconName, tone = ''): HTMLElement {
 	return el('div', { class: `illustration ${tone}`, 'aria-hidden': 'true' }, [
 		el('span', { class: 'ring r1' }),
@@ -437,11 +454,11 @@ export function badge(text: string, tone = ''): HTMLElement {
 	return el('wa-badge', { class: `badge ${tone}`, variant: variantOf(tone), appearance: 'filled outlined', text });
 }
 
-/** A labelled chip with an optional glyph (`wa-tag`). */
-export function tag(text: string, glyph?: IconName, tone = ''): HTMLElement {
+/** A labelled chip with an optional glyph (`wa-tag`); the label is text, or a node such as {@linkcode ago}'s time. */
+export function tag(text: string | Node, glyph?: IconName, tone = ''): HTMLElement {
 	return el('wa-tag', { class: 'chip', variant: variantOf(tone), appearance: 'filled outlined', size: 's' }, [
 		...(glyph === undefined ? [] : [icon(glyph)]),
-		el('span', { text }),
+		typeof text === 'string' ? el('span', { text }) : text,
 	]);
 }
 
@@ -450,30 +467,36 @@ export function dot(tone: Tone | string, meaning: string): HTMLElement {
 	return el('span', { class: `dot ${tone}`, role: 'img', 'aria-label': meaning, 'data-tip': meaning });
 }
 
-/** One key/value row with an icon, for the diagnostics panels. */
-export function kv(iconName: IconName, key: string, value: string | Node): HTMLElement {
-	return el('div', { class: 'kv' }, [
-		icon(iconName),
-		el('span', { class: 'kv-key', text: key }),
-		typeof value === 'string' ? el('span', { class: 'kv-val', text: value }) : value,
+/**
+ * A glyph that means something, optionally with a figure beside it (files in a skill, viewers of a session, tools
+ * served): `meaning` is its accessible name and its tooltip. `role=img` makes the words the one thing read, so the
+ * glyph and the figure inside are not read again on their own. `className` is the caller's style hook; with no
+ * `glyph` the mark is the figure alone.
+ */
+export function glyphMark(
+	glyph: IconName | undefined,
+	meaning: string,
+	className: string,
+	value?: string | number | Node,
+): HTMLElement {
+	return el('span', { class: className, role: 'img', 'aria-label': meaning, 'data-tip': meaning }, [
+		...(glyph === undefined ? [] : [icon(glyph)]),
+		...(value === undefined ? [] : [typeof value === 'object' ? value : el('span', { text: String(value) })]),
 	]);
 }
 
-/** An on/off indicator: a glyph and a colour, with the words as name and tooltip. */
-export function flag(on: boolean, yes = 'On', no = 'Off'): HTMLElement {
-	const text = on ? yes : no;
-	return el('span', { class: `flag ${on ? 'on' : 'off'}`, role: 'img', 'aria-label': text, 'data-tip': text }, [
-		icon(on ? 'circle-check' : 'circle-dashed'),
-	]);
+/** A stable tint (`hue-0` … `hue-5` in the stylesheet) derived from a name or an id. */
+export function hueOf(text: string): number {
+	let hash = 0;
+	for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+	return hash % 6;
 }
 
 /** Initials on a colour derived from the name (`wa-avatar`). */
 export function avatar(name: string, size: 'sm' | 'md' | 'lg' = 'md'): HTMLElement {
-	let hash = 0;
-	for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
 	const initials = name.split(/[\s._@-]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('') ||
 		'?';
-	return el('wa-avatar', { class: `ttk-avatar ${size} hue-${hash % 6}`, initials, label: name });
+	return el('wa-avatar', { class: `ttk-avatar ${size} hue-${hueOf(name)}`, initials, label: name });
 }
 
 /**
@@ -662,14 +685,50 @@ export function poll(alive: Node, ms: number, tick: () => void): void {
 	}, ms);
 }
 
-/** "just now", "4m ago", "2h ago", or a date. */
-export function relativeTime(iso: string | number): string {
-	const ms = Date.now() - new Date(iso).getTime();
-	if (!Number.isFinite(ms)) return '—';
-	if (ms < 45_000) return 'just now';
-	if (ms < 3_600_000) return `${Math.round(ms / 60_000)}m ago`;
-	if (ms < 86_400_000) return `${Math.round(ms / 3_600_000)}h ago`;
-	return new Date(iso).toLocaleDateString();
+/**
+ * A moment as a relative time ("now", "4m ago", "yesterday", "3d ago"): the kit's `<wa-relative-time>`, narrow, which
+ * keeps itself current (`sync`). The one way the screens say how long ago something was — a string formatter would
+ * go stale on a screen that repaints only when its data changes (an idle session, an unchanged workspace list).
+ */
+export function ago(iso: string, className?: string): HTMLElement {
+	return el('wa-relative-time', { class: className, date: iso, format: 'narrow', sync: true });
+}
+
+/**
+ * {@linkcode ago} with what happened then: `verb` and the exact local time are the tooltip ("Updated 29/11/2026,
+ * 14:02:11"), and `glyph` (a clock on cards) leads it. `className` is the caller's style hook.
+ */
+export function when(iso: string, verb: string, className = 'when', glyph?: IconName): HTMLElement {
+	return el('span', { class: className, 'data-tip': `${verb} ${new Date(iso).toLocaleString()}` }, [
+		...(glyph === undefined ? [] : [icon(glyph)]),
+		ago(iso),
+	]);
+}
+
+/** Each unit a span is told in, largest first, in seconds. */
+const DURATION_UNITS: ReadonlyArray<readonly [string, number]> = [['d', 86_400], ['h', 3600], ['min', 60], ['s', 1]];
+
+/**
+ * A span of milliseconds as people read it, in its two largest units: `850 ms`, `1.2 s`, `45 s`, `2 min 5 s`,
+ * `2 h 5 min`, `3 d 4 h`; a zero second unit is left out (`12 min`, `2 h`). Empty for a negative or non-finite span.
+ * The one duration style of every screen (an idle session, a task's run time, the gateway's uptime).
+ */
+export function formatDuration(ms: number): string {
+	if (!Number.isFinite(ms) || ms < 0) return '';
+	if (ms < 1000) return `${Math.round(ms)} ms`;
+	// Below what one decimal would round up to `10.0 s`; from there whole seconds.
+	if (ms < 9_950) return `${(ms / 1000).toFixed(1)} s`;
+	const seconds = Math.round(ms / 1000);
+	const at = Math.max(0, DURATION_UNITS.findIndex(([, size]) => seconds >= size));
+	const [major, size] = DURATION_UNITS[at] ?? ['s', 1];
+	const [minor, step] = DURATION_UNITS[at + 1] ?? [major, size];
+	if (step === size) return `${seconds} ${major}`;
+	// Rounded once, at the smaller unit, so 1 h 59 min 59 s reads `2 h`, never `1 h 60 min`.
+	const total = Math.round(seconds / step);
+	const ratio = size / step;
+	const whole = Math.floor(total / ratio);
+	const rest = total % ratio;
+	return rest === 0 ? `${whole} ${major}` : `${whole} ${major} ${rest} ${minor}`;
 }
 
 /** 1536 → "1.5 KB". */
@@ -690,6 +749,35 @@ export function imageOf(base64: string, mimeType = 'image/png', alt = ''): HTMLI
 	return el('img', { class: 'shot', src: `data:${mimeType};base64,${base64}`, alt });
 }
 
+/**
+ * Base64 image data framed as a button that enlarges it in a dialog titled `title` (a tool result's image block, an
+ * image resource). `className` is the frame's style hook — the checkerboard behind a transparent image is drawn there.
+ */
+export function media(
+	base64: string,
+	mimeType: string | undefined,
+	className: string,
+	title: string,
+	alt = '',
+): HTMLElement {
+	const frame = el('button', { type: 'button', class: className, 'aria-label': 'Enlarge image' }, [
+		imageOf(base64, mimeType, alt),
+	]);
+	on(frame, 'click', () => openModal(title, [imageOf(base64, mimeType, alt)], true));
+	return frame;
+}
+
+/**
+ * Saves base64 data as the file `name`, through a `data:` link clicked once and removed: the bytes are already in the
+ * page, so nothing is fetched and no object URL is left to revoke.
+ */
+export function downloadData(base64: string, mimeType: string, name: string): void {
+	const link = el('a', { href: `data:${mimeType};base64,${base64}`, download: name });
+	document.body.append(link);
+	link.click();
+	link.remove();
+}
+
 // --- segmented switch, fact groups, meter bars, diffs, menus (run model-providers-ui) ---------------------
 
 let factSerial = 0;
@@ -703,8 +791,7 @@ export interface SegmentedOption {
 
 /**
  * A segmented switch between a few named states — a `role=tablist` of `role=tab` buttons with `aria-selected`
- * on the active one. Worded by default (the Agents kind switch, the Resources Facts · Raw toggle); `worded=false`
- * keeps the icon-only form, where each label is the button's accessible name and tooltip.
+ * on the active one, each worded (the Agents kind switch, the Resources Facts · Raw toggle).
  *
  * Left/Right (and Home/End) move the selection and the focus together; only the active tab is in the Tab order.
  * `set` paints a selection without reporting it, for a caller that changed state by another route.
@@ -713,18 +800,10 @@ export function segmented(
 	options: ReadonlyArray<SegmentedOption>,
 	active: string,
 	onChange: (id: string) => void,
-	worded = true,
 ): { node: HTMLElement; set(id: string): void } {
 	let current = active;
 	const tabs = options.map((option) => {
-		const node = button({
-			label: option.label,
-			icon: option.icon,
-			variant: 'ghost',
-			small: true,
-			iconOnly: !worded,
-			tip: 'top',
-		});
+		const node = button({ label: option.label, icon: option.icon, variant: 'ghost', small: true });
 		node.setAttribute('role', 'tab');
 		node.setAttribute('data-id', option.id);
 		return node;
@@ -744,7 +823,7 @@ export function segmented(
 		onChange(id);
 	};
 	tabs.forEach((tab, index) => on(tab, 'click', () => choose(options[index]?.id ?? current, false)));
-	const node = el('div', { class: worded ? 'segmented worded' : 'segmented', role: 'tablist' }, tabs);
+	const node = el('div', { class: 'segmented worded', role: 'tablist' }, tabs);
 	on(node, 'keydown', (event) => {
 		const index = options.findIndex((option) => option.id === current);
 		const last = options.length - 1;

@@ -15,6 +15,7 @@
  * Text only: names are written with `textContent`, never as markup.
  */
 import { el, on } from './dom.ts';
+import { KIND_GLYPHS, kindOfName } from './file_kinds.ts';
 import { icon } from './icons.ts';
 import type { IconName } from './icon_names.ts';
 
@@ -53,14 +54,14 @@ export function parentOf(path: string): string {
 	return at < 0 ? '' : path.slice(0, at);
 }
 
-/** The icon an entry is drawn with: folders open and closed, source files, links, other files. */
+/**
+ * The icon an entry is drawn with: folders open and closed, links, and a file by its kind — the same glyph the
+ * Resources share draws for it (`file_kinds.ts`).
+ */
 export function entryIcon(entry: TreeEntry, expanded: boolean): IconName {
 	if (entry.type === 'directory') return expanded ? 'folder-open' : 'folder';
 	if (entry.type === 'symlink') return 'link';
-	return /\.(?:[cm]?[jt]sx?|py|rs|go|rb|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh|bash|zsh|lua|sql|json|ya?ml|toml|html?|css|scss|vue|svelte)$/i
-			.test(entry.name)
-		? 'file-code'
-		: 'file';
+	return KIND_GLYPHS[kindOfName(entry.name)];
 }
 
 type Loaded =

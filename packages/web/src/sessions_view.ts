@@ -15,8 +15,8 @@
  * five minutes) and **Idle** (with when the reaper closes each), every card showing its browser's private memory and
  * a Close button. The Idle group closes all its sessions in one confirmed step. Figures update in place each poll.
  */
-import { api, ApiError, type Overview, type SessionSummary, type SystemMemory } from './api.ts';
-import { activityOf, duration, meterTone, share } from './session_activity.ts';
+import { api, isForbidden, type Overview, type SessionSummary, type SystemMemory } from './api.ts';
+import { activityOf, meterTone, share } from './session_activity.ts';
 import { clear, el, mount, on } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { onLeave } from './lifecycle.ts';
@@ -30,6 +30,9 @@ import {
 	dot,
 	empty,
 	formatBytes,
+	formatDuration,
+	glyphMark,
+	hueOf,
 	iconButton,
 	imageOf,
 	messageOf,
@@ -37,6 +40,7 @@ import {
 	poll,
 	tip,
 	toast,
+	when,
 } from './ui.ts';
 import { overviewStrip, withLiveSessions } from './overview_tiles.ts';
 import { sessionTabs } from './session_tabs.ts';
@@ -48,13 +52,6 @@ const PALETTE_SOURCE = 'sessions';
 /** A long id shortened for display (`01JD3K…7QXZ`); the full id stays in the card's text and tooltip. */
 function shortId(id: string): string {
 	return id.length > 16 ? `${id.slice(0, 7)}…${id.slice(-4)}` : id;
-}
-
-/** A stable tint for a session's card, derived from its id. */
-function hueOf(id: string): number {
-	let hash = 0;
-	for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-	return hash % 6;
 }
 
 /**
@@ -69,13 +66,9 @@ export function ownerOf(session: Pick<SessionSummary, 'owner'>): { name: string;
 	return { name: colon > 0 && colon < owner.length - 1 ? owner.slice(colon + 1) : owner, tip: `Owner · ${owner}` };
 }
 
-/** A number with a glyph; what it counts is its tooltip and accessible name. */
+/** A number with a glyph; what it counts (`2 viewers`) is its tooltip and accessible name. */
 function fact(glyph: IconName, value: number, meaning: string): HTMLElement {
-	const text = `${value} ${meaning}`;
-	return el('span', { class: 'sc-fact', role: 'img', 'aria-label': text, 'data-tip': text }, [
-		icon(glyph),
-		el('span', { text: String(value) }),
-	]);
+	return glyphMark(glyph, `${value} ${meaning}`, 'sc-fact', value);
 }
 
 // --- sessions ----------------------------------------------------------------
@@ -154,7 +147,7 @@ export function sessionsView(navigate: Navigate): void {
 				limit,
 				memory.measured
 					? `Private memory of every session's Chromium processes, from Chromium's own memory dump; sessions idle for ${
-						duration(limits.session_ttl_s)
+						formatDuration(limits.session_ttl_s * 1000)
 					} close by themselves`
 					: 'The browsers did not answer a memory dump yet',
 			),
@@ -326,10 +319,7 @@ export function sessionsView(navigate: Navigate): void {
 			'data-tip': held ? 'Someone holds control' : 'Free to take control',
 		}, [icon(held ? 'lock' : 'lock-open')]);
 
-		const used = el('span', {
-			class: 'sc-time',
-			'data-tip': `Last used ${new Date(session.last_used_at).toLocaleString()}`,
-		}, [icon('clock'), el('wa-relative-time', { date: session.last_used_at, format: 'narrow', sync: true })]);
+		const used = when(session.last_used_at, 'Last used', 'sc-time', 'clock');
 
 		const title = el('div', { class: 'sc-name', text: name });
 		tip(title, name);
@@ -365,8 +355,8 @@ export function sessionsView(navigate: Navigate): void {
 			idleLine.textContent = activity.active
 				? activity.reason
 				: activity.closesIn === null
-				? `Idle ${duration(activity.idleSeconds)}`
-				: `Idle ${duration(activity.idleSeconds)} · closes in ${duration(activity.closesIn)}`;
+				? `Idle ${formatDuration(activity.idleSeconds * 1000)}`
+				: `Idle ${formatDuration(activity.idleSeconds * 1000)} · closes in ${formatDuration(activity.closesIn * 1000)}`;
 			idleLine.setAttribute('data-tip', activity.reason);
 			const used = entry?.memory ?? null;
 			memRow.hidden = memory === null;
@@ -525,7 +515,7 @@ export function sessionsView(navigate: Navigate): void {
 			paintHeader();
 			clearCommands(PALETTE_SOURCE);
 			notice.hidden = false;
-			noticeText.textContent = cause instanceof ApiError && cause.status === 403
+			noticeText.textContent = isForbidden(cause)
 				? 'This credential cannot list sessions. Live View opens the default session.'
 				: `Could not list sessions: ${messageOf(cause)}`;
 		}

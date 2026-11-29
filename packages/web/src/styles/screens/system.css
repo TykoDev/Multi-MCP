@@ -158,7 +158,7 @@ wa-callout.sys-notice {
 	gap: 10px;
 	margin: 0 0 8px;
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 650;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
@@ -256,7 +256,7 @@ wa-callout.sys-notice {
 }
 .sys-cap-name {
 	overflow: hidden;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 650;
 	line-height: 1.25;
 	white-space: nowrap;
@@ -266,7 +266,7 @@ wa-callout.sys-notice {
 .sys-cap-value {
 	overflow: hidden;
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
@@ -278,13 +278,13 @@ wa-callout.sys-notice {
 }
 .sys-cap-value {
 	color: var(--wa-color-text-normal);
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
 }
 .sys-cap-about {
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	line-height: 1.4;
 }
 /* While off: the setting that turns it on, pinned to the tile's foot so a row of tiles lines their hints up. */
@@ -297,7 +297,7 @@ wa-callout.sys-notice {
 	padding-top: 8px;
 	border-top: 1px dashed var(--ttk-hairline);
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 }
 .sys-cap-enable code {
 	padding: 1px 6px;
@@ -305,7 +305,7 @@ wa-callout.sys-notice {
 	background: var(--ttk-sunken);
 	color: var(--wa-color-text-normal);
 	font-family: var(--wa-font-family-code);
-	font-size: 11px;
+	font-size: 12px;
 	overflow-wrap: anywhere;
 }
 /* FXD-N1: the state mark is drawn here, not taken from the sprite — a glyph in every tile would be the screen's most
@@ -371,7 +371,7 @@ wa-callout.sys-notice {
 .sys-fact-key {
 	grid-area: key;
 	color: var(--wa-color-text-quiet);
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 650;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
@@ -382,7 +382,7 @@ wa-callout.sys-notice {
 }
 .sys-fact-value {
 	min-width: 0;
-	font-size: 13px;
+	font-size: 14px;
 	overflow-wrap: anywhere;
 }
 .sys-fact button.ttk-btn.icon-only {
@@ -412,7 +412,7 @@ wa-callout.sys-notice {
 	border: 1px solid var(--ttk-hairline);
 	border-radius: 999px;
 	background: var(--ttk-sunken);
-	font-size: 12px;
+	font-size: 13px;
 	overflow-wrap: anywhere;
 }
 .sys-entry.none {
@@ -445,7 +445,7 @@ wa-callout.sys-notice {
 }
 .sys-resident-key {
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 }
 .sys-resident-value {
@@ -479,7 +479,7 @@ wa-callout.sys-notice {
 }
 .sys-count-words {
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .sys-chips {
 	display: flex;
@@ -498,7 +498,7 @@ wa-callout.sys-notice {
 	border-radius: 999px;
 	background: color-mix(in oklab, var(--tone) 10%, transparent);
 	color: var(--tone);
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
 }
@@ -521,7 +521,7 @@ wa-callout.sys-notice {
 	align-items: center;
 	gap: 8px;
 	margin: 0;
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 650;
 }
 .sys-withheld-count {
@@ -529,13 +529,13 @@ wa-callout.sys-notice {
 	border-radius: 999px;
 	background: color-mix(in oklab, var(--ttk-locked) 14%, transparent);
 	color: color-mix(in oklab, var(--ttk-locked), var(--wa-color-text-normal) 30%);
-	font-size: 11px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 .sys-withheld-hint {
 	margin: 2px 0 8px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 }
 /* The names in columns: twenty-odd tools read as a block, not as a tower of rows. */
 .sys-withheld {
@@ -550,7 +550,7 @@ wa-callout.sys-notice {
 	margin: 0;
 	padding: 3px 0 3px 10px;
 	border-left: 2px solid color-mix(in oklab, var(--ttk-locked) 40%, transparent);
-	font-size: 12px;
+	font-size: 13px;
 	line-height: 1.5;
 	overflow-wrap: anywhere;
 }
@@ -624,7 +624,7 @@ wa-callout.sys-notice {
 	align-items: center;
 	gap: 6px;
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	font-weight: 650;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
@@ -650,7 +650,7 @@ wa-callout.sys-notice {
 	border: 1px solid var(--ttk-hairline);
 	border-radius: var(--ttk-radius-s);
 	background: var(--ttk-sunken);
-	font-size: 12.5px;
+	font-size: 13.5px;
 	animation: sys-pop 0.25s var(--ttk-spring) both;
 }
 .sys-origin .mono {
@@ -672,7 +672,7 @@ wa-callout.sys-notice {
 	flex: 1;
 	min-width: 0;
 	margin: 0;
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 
 /* --- the Configuration tab: a filter bar, then the catalogue's sections as cards in columns, each card kept whole
@@ -737,7 +737,7 @@ wa-callout.sys-notice {
 .sys-config-count {
 	margin-left: auto;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
@@ -780,7 +780,7 @@ wa-callout.sys-notice {
 /* The keys are variable names: mono (FE-5). The tags are words; the reach tag's tone is its kit variant. */
 .sys-config-card .fact-key {
 	font-family: var(--wa-font-family-code);
-	font-size: 11.5px;
+	font-size: 12.5px;
 }
 .sys-providers {
 	display: flex;
@@ -802,7 +802,7 @@ wa-callout.sys-notice {
 	border: 1px solid var(--ttk-hairline);
 	border-radius: var(--ttk-radius-s);
 	background: var(--ttk-sunken);
-	font-size: 12px;
+	font-size: 13px;
 }
 .sys-provider .dot {
 	margin-left: auto;
@@ -900,7 +900,7 @@ wa-drawer.sys-composer::part(footer) {
 	padding: 0;
 	margin-bottom: 4px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 }
 .sys-preset-tiles {
@@ -939,22 +939,12 @@ wa-drawer.sys-composer::part(footer) {
 	outline: 2px solid var(--wa-color-focus);
 	outline-offset: 2px;
 }
-.sys-preset-box {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	margin: 0;
-	padding: 0;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-}
 .sys-preset-name {
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 650;
 }
 .sys-preset-hint {
-	font-size: 11.5px;
+	font-size: 12.5px;
 	line-height: 1.35;
 }
 /* The settings form: one details group per catalogue section, the schema form inside. */
@@ -968,7 +958,7 @@ wa-details.sys-section {
 	--spacing: 10px;
 }
 wa-details.sys-section::part(header) {
-	font-size: 13px;
+	font-size: 14px;
 	font-weight: 650;
 }
 .sys-section-count {
@@ -977,7 +967,7 @@ wa-details.sys-section::part(header) {
 	border-radius: 999px;
 	background: color-mix(in oklab, var(--ttk-brand) 14%, transparent);
 	color: var(--ttk-brand);
-	font-size: 11px;
+	font-size: 12px;
 	font-variant-numeric: tabular-nums;
 }
 .sys-composer-form .tc-grid {
@@ -1005,11 +995,11 @@ wa-details.sys-section::part(header) {
 	justify-content: space-between;
 	gap: 8px;
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 }
 .sys-provider-card wa-input::part(form-control-label),
 .sys-provider-card wa-select::part(form-control-label) {
-	font-size: 11.5px;
+	font-size: 12.5px;
 	color: var(--wa-color-text-quiet);
 }
 /* Outputs: a tab per artefact, the copy button over the text. */
@@ -1035,7 +1025,7 @@ wa-details.sys-section::part(header) {
 	width: 100%;
 	margin: 0;
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .sys-composer-fault {
 	margin: 0;
@@ -1122,7 +1112,7 @@ wa-details.sys-section::part(header) {
 }
 .pv-source-hint {
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	line-height: 1.45;
 }
 .pv-source .pv-file {
@@ -1136,7 +1126,7 @@ wa-details.sys-section::part(header) {
 	padding: 2px 4px 2px 10px;
 	border-radius: 999px;
 	background: var(--ttk-sunken);
-	font-size: 12px;
+	font-size: 13px;
 	overflow-wrap: anywhere;
 }
 .pv-list {
@@ -1179,7 +1169,7 @@ wa-details.sys-section::part(header) {
 	border-radius: 9px;
 	background: var(--ttk-gradient);
 	color: white;
-	font-size: 12.5px;
+	font-size: 13.5px;
 	font-weight: 750;
 	letter-spacing: 0.02em;
 }
@@ -1199,7 +1189,7 @@ wa-details.sys-section::part(header) {
 	gap: 6px;
 	min-width: 0;
 	font-weight: 650;
-	font-size: 14px;
+	font-size: 15px;
 }
 .pv-card-name > span:first-child {
 	overflow: hidden;
@@ -1212,14 +1202,14 @@ wa-details.sys-section::part(header) {
 	align-items: center;
 	gap: 4px 8px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 }
 .pv-reach {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	font-weight: 600;
 	white-space: nowrap;
 }
@@ -1245,7 +1235,7 @@ wa-details.sys-section::part(header) {
 	border-radius: var(--ttk-radius-s);
 	background: var(--ttk-sunken);
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 }
 .pv-endpoint code {
 	flex: 1;
@@ -1268,7 +1258,7 @@ wa-details.sys-section::part(header) {
 	padding: 2px 8px;
 	border: 1px solid var(--ttk-hairline);
 	border-radius: 999px;
-	font-size: 11.5px;
+	font-size: 12.5px;
 }
 .pv-model.on {
 	border-color: color-mix(in oklab, var(--ttk-live) 45%, transparent);
@@ -1283,7 +1273,7 @@ wa-details.sys-section::part(header) {
 	padding-top: 8px;
 	border-top: 1px solid var(--ttk-hairline);
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	font-variant-numeric: tabular-nums;
 }
 .pv-key-source {
@@ -1319,11 +1309,11 @@ wa-details.sys-section::part(header) {
 }
 .pv-fact-name {
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	font-weight: 600;
 }
 .pv-fact-value {
-	font-size: 12.5px;
+	font-size: 13.5px;
 	overflow-wrap: anywhere;
 }
 .pv-copy {
@@ -1339,7 +1329,7 @@ wa-details.sys-section::part(header) {
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
-	font-size: 12.5px;
+	font-size: 13.5px;
 	font-weight: 600;
 }
 .pv-state.off {
@@ -1377,7 +1367,7 @@ wa-dialog.modal.pv-modal {
 .pv-presets-label {
 	margin-right: 4px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 }
 button.pv-preset {
@@ -1386,7 +1376,7 @@ button.pv-preset {
 	padding: 4px 11px;
 	border: 1px solid var(--ttk-hairline-strong);
 	border-radius: 999px;
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 	cursor: pointer;
 	transition: border-color 0.15s, background 0.15s;
@@ -1416,12 +1406,12 @@ button.pv-preset:focus-visible {
 	grid-column: 1 / -1;
 }
 .pv-label {
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 650;
 }
 .pv-hint {
 	color: var(--wa-color-text-quiet);
-	font-size: 11.5px;
+	font-size: 12.5px;
 	line-height: 1.4;
 }
 .pv-input {
@@ -1438,7 +1428,7 @@ button.pv-preset:focus-visible {
 textarea.pv-input {
 	resize: vertical;
 	font-family: var(--wa-font-family-code);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .pv-input:focus {
 	outline: none;
@@ -1468,7 +1458,7 @@ textarea.pv-input {
 	gap: 6px;
 	min-width: 0;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	overflow-wrap: anywhere;
 }
 .pv-key-now .icon {
@@ -1480,13 +1470,13 @@ textarea.pv-input {
 }
 .pv-warn {
 	color: var(--ttk-locked);
-	font-size: 12px;
+	font-size: 13px;
 }
 .pv-toggle {
 	flex-direction: row;
 	align-items: center;
 	gap: 8px;
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .pv-check {
 	width: 16px;
@@ -1504,7 +1494,7 @@ textarea.pv-input {
 	gap: 8px;
 	padding: 10px 12px;
 	cursor: pointer;
-	font-size: 12.5px;
+	font-size: 13.5px;
 	font-weight: 650;
 	list-style: none;
 }
@@ -1527,7 +1517,7 @@ textarea.pv-input {
 	border-radius: var(--ttk-radius-s);
 	background: color-mix(in oklab, var(--ttk-danger) 9%, transparent);
 	color: var(--ttk-danger);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .pv-empty {
 	display: flex;
@@ -1543,11 +1533,11 @@ textarea.pv-input {
 }
 .pv-empty-hint {
 	color: var(--wa-color-text-quiet);
-	font-size: 12.5px;
+	font-size: 13.5px;
 }
 .pv-key-now {
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	overflow-wrap: anywhere;
 }
 .pv-actions {
@@ -1592,7 +1582,7 @@ textarea.pv-input {
 	justify-content: space-between;
 	gap: 8px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 }
 .pv-fetched-list {
@@ -1610,7 +1600,7 @@ button.pv-fetched-chip {
 	border: 1px dashed var(--ttk-hairline-strong);
 	border-radius: 999px;
 	color: var(--wa-color-text-quiet);
-	font-size: 12px;
+	font-size: 13px;
 	overflow-wrap: anywhere;
 	cursor: pointer;
 }
@@ -1653,9 +1643,6 @@ button.pv-fetched-chip:focus-visible {
 }
 .ag-roster-mark.profile {
 	background: linear-gradient(135deg, var(--wa-color-green-50), var(--wa-color-cyan-50));
-}
-.ag-roster-mark.acp {
-	background: linear-gradient(135deg, var(--wa-color-purple-50), var(--wa-color-pink-50));
 }
 .ag-roster-mark.peer {
 	background: linear-gradient(135deg, var(--wa-color-gray-50), var(--wa-color-blue-50));

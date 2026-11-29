@@ -5,7 +5,7 @@
  * password's, or since D-148 one of the account's own API keys' — can reach it
  * from every screen; the Users screen shares the field helpers.
  */
-import { api, ApiError, hasSession, type UserInfo } from './api.ts';
+import { api, ApiError, isSignedIn, type UserInfo } from './api.ts';
 import { el, on } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { avatar, busy, button, iconButton, messageOf, openModal, relabel, toast } from './ui.ts';
@@ -51,7 +51,7 @@ export function formActions(submit: HTMLButtonElement): HTMLElement {
  * account's password given the current one. Not a configured API key's sign-in (no account, no password), and not a
  * page with no sign-in. `signedIn` is the page's sign-in state, a parameter so the decision can be tested alone.
  */
-export function canChangeOwnPassword(user: UserInfo | null, signedIn: boolean = hasSession()): boolean {
+export function canChangeOwnPassword(user: UserInfo | null, signedIn: boolean = isSignedIn()): boolean {
 	if (!signedIn || user === null) return false;
 	// D-146: an account's own key names the account too, so the backing — when known — decides.
 	if (user.backing !== undefined) return user.backing === 'user' || user.backing === 'user-key';

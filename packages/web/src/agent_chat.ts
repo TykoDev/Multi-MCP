@@ -86,16 +86,6 @@ export function titleOf(task: ChatTask, max = 48): string {
 	return raw.length > max ? `${raw.slice(0, max - 1).trimEnd()}…` : raw;
 }
 
-/** The moment a turn began: its creation time when the gateway sends one, else its last update. */
-function startOf(task: ChatTask): string {
-	return task.created_at ?? task.status.timestamp;
-}
-
-/** The turns oldest first, as a conversation reads; ties by id, so the order is stable across polls. */
-export function orderTurns<T extends ChatTask>(tasks: readonly T[]): T[] {
-	return tasks.slice().sort((a, b) => startOf(a).localeCompare(startOf(b)) || a.id.localeCompare(b.id));
-}
-
 // --- rich text ------------------------------------------------------------------------------------------------------
 
 /** Only these schemes become links; anything else stays the words it was written as. */

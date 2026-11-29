@@ -46,21 +46,7 @@ Deno.test('config composer: the presets, their exact keys, and that none propose
 	assertEquals(PRESETS.map((preset) => [preset.id, Object.keys(preset.values).sort()]), [
 		['loopback', ['TTK_HOST', 'TTK_LOG_FORMAT']],
 		['lan', ['TTK_ALLOWED_ORIGINS', 'TTK_API_KEYS_FILE', 'TTK_BIND', 'TTK_HOST', 'TTK_PUBLIC_URL']],
-		['cluster-edge', [
-			'TTK_CLUSTER_KV',
-			'TTK_MCP_APPS',
-			'TTK_NODE_ID',
-			'TTK_ROLE',
-			'TTK_SESSION_OWNERSHIP',
-			'TTK_SIGNED_LINKS',
-		]],
-		['agents-sandbox', [
-			'TTK_AGENT_BRIDGE_TOKEN_FILE',
-			'TTK_AGENT_BRIDGE_URL',
-			'TTK_DATA_DIR',
-			'TTK_SANDBOX_TOKEN_FILE',
-			'TTK_SANDBOX_URL',
-		]],
+		['agents-sandbox', ['TTK_DATA_DIR', 'TTK_SANDBOX_TOKEN_FILE', 'TTK_SANDBOX_URL']],
 		['model-providers', ['TTK_MODEL_PROVIDERS_FILE']],
 		['running', []],
 	]);
@@ -86,7 +72,9 @@ Deno.test('config composer: the presets, their exact keys, and that none propose
 		TTK_PORT: '9000',
 		TTK_LOG_FORMAT: 'pretty',
 	});
-	assertEquals(applyPreset({ TTK_HOST: '0.0.0.0' }, PRESETS[5]!), { TTK_HOST: '0.0.0.0' });
+	assertEquals(applyPreset({ TTK_HOST: '0.0.0.0' }, PRESETS.find((preset) => preset.id === 'running')!), {
+		TTK_HOST: '0.0.0.0',
+	});
 });
 
 Deno.test('config composer: for each preset, the .env block carries no value from a secret entry', () => {
@@ -257,13 +245,12 @@ Deno.test('config composer: the Compose override — environment and secrets onl
 	const port = composeCompose({ TTK_PORT: '9000' }, []);
 	assertStringIncludes(port, "      TTK_PORT: '9000'\n");
 	assert(!/^\s+command:/m.test(port), 'another port needs no grant: the unscoped one covers the bind');
-	// The sandbox preset names the generated token (D-151), which mounts no compose secret of its own.
+	// The sandbox preset names the token setup writes; its source file is bare, as docker-compose.yml names it.
 	const sandboxPreset = PRESETS.find((preset) => preset.id === 'agents-sandbox')!;
-	assertEquals(sandboxPreset.values.TTK_SANDBOX_TOKEN_FILE, '/run/secrets/ttk-sandbox-token/token');
-	assertStringIncludes(
-		composeCompose(sandboxPreset.values, []),
-		'    secrets: [ttk_api_keys, ttk_admin_user, ttk_agent',
-	);
+	assertEquals(sandboxPreset.values.TTK_SANDBOX_TOKEN_FILE, '/run/secrets/ttk_sandbox_token');
+	const sandboxCompose = composeCompose(sandboxPreset.values, []);
+	assertStringIncludes(sandboxCompose, '    secrets: [ttk_api_keys, ttk_admin_user, ttk_sandbox_token]\n');
+	assertStringIncludes(sandboxCompose, '  ttk_sandbox_token:\n    file: ./secrets/ttk_sandbox_token\n');
 	assertStringIncludes(composeCompose({}, []), '    environment:\n      {}\n');
 	assert(!KEY_SHAPED.test(compose));
 });
@@ -278,13 +265,12 @@ const RUNNING = {
 		allowedOrigins: [],
 		apiKeysCount: 0,
 		hasAdminUser: false,
-		oauthEnabled: false,
 		egressEnabled: false,
 		persistenceEnabled: false,
 		recordingEnabled: false,
 		sandboxEnabled: false,
-		clusterMode: 'all',
-		telemetry: false,
+		chromiumSandboxed: true,
+		diskBudgetMb: 1024,
 	},
 };
 
@@ -294,15 +280,14 @@ Deno.test('config composer: the diff lists only differing keys and marks unrepor
 		TTK_PORT: '8787',
 		TTK_PUBLIC_URL: 'http://127.0.0.1:8787',
 		TTK_LOG_FORMAT: 'pretty',
-		OTEL_DENO: 'off',
+		TTK_DISK_BUDGET_MB: '2048',
 		TTK_ALLOWED_DOMAINS: '',
-		TTK_ROLE: 'edge',
 		CUSTOM_X: '1',
 	}, RUNNING);
 	assertEquals(rows, [
 		{ key: 'TTK_HOST', before: '127.0.0.1', after: '0.0.0.0', compare: 'differs', reach: true },
+		{ key: 'TTK_DISK_BUDGET_MB', before: '1024', after: '2048', compare: 'differs', reach: false },
 		{ key: 'TTK_LOG_FORMAT', after: 'pretty', compare: 'cannot compare', reach: false },
-		{ key: 'TTK_ROLE', before: 'all', after: 'edge', compare: 'differs', reach: false },
 		{ key: 'CUSTOM_X', after: '1', compare: 'cannot compare', reach: false },
 	]);
 	// A reported key the gateway omits (an older gateway) cannot be compared either.
@@ -310,7 +295,7 @@ Deno.test('config composer: the diff lists only differing keys and marks unrepor
 		{ key: 'TTK_HOST', after: '0.0.0.0', compare: 'cannot compare', reach: true },
 	]);
 	// Equal by meaning: booleans in any spelling, lists without spacing.
-	assertEquals(diffAgainstRunning({ OTEL_DENO: 'FALSE', TTK_ALLOWED_DOMAINS: ' ' }, RUNNING), []);
+	assertEquals(diffAgainstRunning({ TTK_CHROMIUM_NO_SANDBOX: 'FALSE', TTK_ALLOWED_DOMAINS: ' ' }, RUNNING), []);
 	assertEquals(
 		diffAgainstRunning({ TTK_ALLOWED_DOMAINS: 'a.test, b.test' }, { config: { allowedDomains: ['a.test', 'b.test'] } }),
 		[],

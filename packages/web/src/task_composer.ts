@@ -28,7 +28,7 @@ export const KIND_OPTIONS: ReadonlyArray<SegmentedOption & { readonly id: TaskKi
 
 /** One choice of the Ask-agent target select. */
 export interface TargetOption {
-	/** `acp` for the coding agent, else `<provider id>` (the model rides beside it). */
+	/** `agent:<id>` for a built-in profile, else `<provider id>` (the model rides beside it). */
 	readonly value: string;
 	readonly label: string;
 	readonly disabled: boolean;
@@ -42,28 +42,20 @@ export interface TargetOption {
 	readonly agent?: string;
 }
 
-export const ACP_TARGET = 'acp';
 export const NEEDS_SCOPE = 'needs model:invoke';
-export const NO_ACP = 'No ACP agent configured';
 /** D-156: a built-in profile option's value is `agent:<id>`, never a provider id (those have no colon). */
 export const AGENT_TARGET_PREFIX = 'agent:';
 export const AGENT_UNAVAILABLE = 'Needs the coding sandbox and a reachable model provider';
 export const NO_DEFAULT_PROVIDER = 'No default model provider';
 
 /**
- * The target select for a providers answer (D-143 §3.3): *Coding agent (ACP)* first, enabled only when a bridge is
- * configured; then one option per provider and model, offered only to a caller holding `model:invoke` (else
- * disabled with "needs model:invoke") and disabled with the server's `reason` when the provider is not reachable.
+ * The target select for a providers answer (D-143 §3.3): the built-in profiles first, then one option per provider
+ * and model, offered only to a caller holding `model:invoke` (else disabled with "needs model:invoke") and disabled
+ * with the server's `reason` when the provider is not reachable.
  */
 export function targetOptions(providers: ProvidersResponse): TargetOption[] {
-	const options: TargetOption[] = [{
-		value: ACP_TARGET,
-		label: 'Coding agent (ACP)',
-		disabled: !providers.acp,
-		...(providers.acp ? {} : { reason: NO_ACP }),
-		warn: false,
-	}];
-	// D-156: the built-in profiles (SlopLord) next, after the ACP agent; each runs on the default provider.
+	const options: TargetOption[] = [];
+	// D-156: the built-in profiles (SlopLord); each runs on the default provider.
 	for (const agent of providers.agents ?? []) {
 		const reason = !agent.available
 			? AGENT_UNAVAILABLE
@@ -104,13 +96,10 @@ export function targetOptions(providers: ProvidersResponse): TargetOption[] {
 }
 
 /**
- * The option the select starts on: the coding agent when it is enabled (§3.10: a bridge serves a text task without
- * a selection anyway), else the built-in agent's chosen model (D-158), else the default provider's default model,
- * else the first enabled option; `-1` for none.
+ * The option the select starts on: the built-in agent's chosen model (D-158), else the default provider's default
+ * model, else the first enabled option; `-1` for none.
  */
 export function defaultTarget(options: readonly TargetOption[], providers: ProvidersResponse): number {
-	const acp = options.findIndex((option) => option.value === ACP_TARGET && !option.disabled);
-	if (acp >= 0) return acp;
 	// D-158: the built-in agent's own default model, when an administrator chose one.
 	const chosen = providers.agent_default;
 	const own = chosen === undefined
@@ -140,6 +129,25 @@ export function preferredTarget(options: readonly TargetOption[], fallback: numb
 	const wanted = preferred;
 	preferred = null;
 	const at = wanted === null ? -1 : options.findIndex((option) => option.value === wanted && !option.disabled);
+	return at >= 0 ? at : fallback;
+}
+
+/**
+ * The target the person last picked in this tab, by value and model (a provider's options share its id). The
+ * composer is painted again when the chat moves to the task it started, and a follow-up must go where the first
+ * message went — not back to the default, which would quietly swap the coding agent for a bare model.
+ */
+let picked: { readonly value: string; readonly model: string | undefined } | null = null;
+export function rememberTarget(option: TargetOption | undefined): void {
+	picked = option === undefined ? null : { value: option.value, model: option.model };
+}
+/** The index of the remembered pick, when it is still offered and enabled, else `fallback`. */
+export function rememberedTarget(options: readonly TargetOption[], fallback: number): number {
+	const want = picked;
+	if (want === null) return fallback;
+	const at = options.findIndex((option) =>
+		!option.disabled && option.value === want.value && option.model === want.model
+	);
 	return at >= 0 ? at : fallback;
 }
 
@@ -285,21 +293,14 @@ export function taskComposer(
 					mark.setAttribute('slot', 'end');
 					node.append(mark);
 				}
-				// D-152: the options read in labelled groups — the coding agent, (D-156) the built-in agents, then the model
-				// providers.
+				// D-152: the options read in labelled groups — (D-156) the built-in agents, then the model providers.
 				const group = (item: TargetOption | undefined): string | null =>
-					item === undefined
-						? null
-						: item.value === ACP_TARGET
-						? 'Coding agent'
-						: item.agent !== undefined
-						? 'Built-in agents'
-						: 'Model providers';
+					item === undefined ? null : item.agent !== undefined ? 'Built-in agents' : 'Model providers';
 				const heading = group(option) === group(targets[index - 1]) ? null : group(option);
 				return heading === null ? [node] : [el('small', { class: 'ag-target-group', text: heading }), node];
 			}),
 		);
-		chosen = preferredTarget(targets, defaultTarget(targets, providers));
+		chosen = preferredTarget(targets, rememberedTarget(targets, defaultTarget(targets, providers)));
 		target.value = chosen < 0 ? '' : String(chosen);
 		// Short: the bar's picker is narrow, and the submit's tooltip carries the whole reason.
 		target.setAttribute('placeholder', chosen < 0 ? 'No agent available' : 'Target');
@@ -488,7 +489,10 @@ export function taskComposer(
 	on(target, 'change', () => {
 		// A `change` the kit reports with a value moves the index; one it reports with '' leaves it alone.
 		const read = Number(value(target));
-		if (value(target) !== '' && Number.isInteger(read)) chosen = read;
+		if (value(target) !== '' && Number.isInteger(read)) {
+			chosen = read;
+			rememberTarget(targets[read]);
+		}
 		gate();
 	});
 	on(peerSelect, 'change', gate);

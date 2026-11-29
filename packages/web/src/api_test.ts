@@ -9,6 +9,39 @@ import { assert, assertEquals, assertInstanceOf } from '@std/assert';
 
 type Call = { path: string; init: RequestInit };
 
+Deno.test('the SSE reader: LF, CRLF and lone CR end lines; a CR split across chunks ends one line, not two', async () => {
+	const { parseEventStream } = await import('./api.ts');
+	const lf = parseEventStream('event: snapshot\nid: 7\ndata: {"a":1}\n\ndata: x\ndata:  y\n\ndata: tail');
+	assertEquals(lf.events, [
+		{ kind: 'snapshot', data: '{"a":1}', id: '7' },
+		// One space after the colon is the separator; a second one is the value's.
+		{ kind: 'message', data: 'x\n y', id: null },
+	]);
+	assertEquals(lf.rest, 'data: tail', 'an unfinished block waits for the next chunk');
+	const crlf = parseEventStream('event: message\r\ndata: {"id":1}\r\n\r\n: keep-alive\r\n\r\n');
+	assertEquals(crlf.events, [{ kind: 'message', data: '{"id":1}', id: null }], 'a comment dispatches nothing');
+	// A chunk ending inside CRLF: the CR waits, so the LF that follows does not make a blank line of its own.
+	const first = parseEventStream('data: a\r');
+	assertEquals([first.events, first.rest], [[], 'data: a\r']);
+	const second = parseEventStream(`${first.rest}\ndata: b\r\n\r\n`);
+	assertEquals(second.events, [{ kind: 'message', data: 'a\nb', id: null }]);
+	assertEquals(parseEventStream('data: whole', true).events, [{ kind: 'message', data: 'whole', id: null }]);
+});
+
+Deno.test('a download keeps its real name: the UTF-8 form first, the plain name verbatim, never a throw', async () => {
+	const { dispositionName } = await import('./api.ts');
+	// The share's header (gateway share.ts): an ASCII stand-in, then the real name percent-encoded.
+	assertEquals(
+		dispositionName(`attachment; filename="r_sum_.pdf"; filename*=UTF-8''r%C3%A9sum%C3%A9.pdf`),
+		'résumé.pdf',
+	);
+	assertEquals(dispositionName(`attachment; filename="report 100%.txt"`), 'report 100%.txt');
+	assertEquals(dispositionName(`attachment; filename="a%41.txt"`), 'a%41.txt');
+	assertEquals(dispositionName(`attachment; filename="x.txt"; filename*=UTF-8''%E0%A4%A`), 'x.txt');
+	assertEquals(dispositionName('attachment; filename=plain.bin'), 'plain.bin');
+	assertEquals(dispositionName('attachment'), null);
+});
+
 /** Replaces `fetch` for the length of `run`, answering every call with `answer`. */
 async function withFetch(
 	answer: (call: Call) => Promise<Response>,

@@ -16,17 +16,17 @@ import { FakeTime } from '@std/testing/time';
 import type { McpTool } from './mcp.ts';
 import type { ProvidersResponse } from './api.ts';
 import {
-	ACP_TARGET,
 	AGENT_UNAVAILABLE,
 	defaultTarget,
 	delegateArgs,
 	KIND_OPTIONS,
 	NEEDS_SCOPE,
 	newSurfaceHome,
-	NO_ACP,
 	offeredTools,
 	preferredTarget,
 	preferTarget,
+	rememberedTarget,
+	rememberTarget,
 	targetOptions,
 	taskComposer,
 	textTaskBody,
@@ -53,7 +53,6 @@ async function withDocumentAsync<T>(fn: (document: FakeDocument) => Promise<T>):
 
 const PROVIDERS: ProvidersResponse = {
 	invocable: true,
-	acp: false,
 	default: 'openai-main',
 	providers: [
 		{
@@ -83,26 +82,18 @@ Deno.test('task_composer: the kind switch has the three kinds, worded, in metada
 	assertEquals(KIND_OPTIONS.map((option) => option.label), ['Ask agent', 'Run tool', 'Delegate']);
 });
 
-Deno.test('task_composer: target options — ACP first, one per provider and model, unreachable disabled with its reason', () => {
+Deno.test('task_composer: target options — one per provider and model, unreachable disabled with its reason', () => {
 	const options = targetOptions(PROVIDERS);
 	assertEquals(options.map((option) => option.label), [
-		'Coding agent (ACP)',
 		'OpenAI · gpt-4.1',
 		'OpenAI · gpt-4.1-mini',
 		'Ollama · llama3',
 	]);
-	assertEquals(options[0], {
-		value: ACP_TARGET,
-		label: 'Coding agent (ACP)',
-		disabled: true,
-		reason: NO_ACP,
-		warn: false,
-	});
-	assertEquals(options[1]?.disabled, false);
-	assertEquals(options[1]?.provider, 'openai-main');
-	assertEquals(options[1]?.model, 'gpt-4.1');
+	assertEquals(options[0]?.disabled, false);
+	assertEquals(options[0]?.provider, 'openai-main');
+	assertEquals(options[0]?.model, 'gpt-4.1');
 	// Design §7 item 10: `reachable:false` → disabled, the tooltip is the server's `reason`, and a warn dot.
-	assertEquals(options[3], {
+	assertEquals(options[2], {
 		value: 'local',
 		label: 'Ollama · llama3',
 		disabled: true,
@@ -111,43 +102,36 @@ Deno.test('task_composer: target options — ACP first, one per provider and mod
 		provider: 'local',
 		model: 'llama3',
 	});
-	// The default provider's default model is chosen when no bridge is configured.
-	assertEquals(defaultTarget(options, PROVIDERS), 2);
-	// With a bridge, the coding agent comes first and is the default (§3.10: a bridge serves text without a selection).
-	const withAcp = targetOptions({ ...PROVIDERS, acp: true });
-	assertEquals(withAcp[0]?.disabled, false);
-	assertEquals(defaultTarget(withAcp, { ...PROVIDERS, acp: true }), 0); // D-158: an administrator's chosen model for the built-in agent comes before the default provider's default.
+	// The default provider's default model is chosen.
+	assertEquals(defaultTarget(options, PROVIDERS), 1);
+	// D-158: an administrator's chosen model for the built-in agent comes before the default provider's default.
 	const chosen = { ...PROVIDERS, agent_default: { provider: 'openai-main', model: 'gpt-4.1' } };
 	assertEquals(options[defaultTarget(options, chosen)]?.model, 'gpt-4.1');
-	assertEquals(defaultTarget(withAcp, { ...chosen, acp: true }), 0);
 });
 
 Deno.test('task_composer: without model:invoke every provider option is disabled with "needs model:invoke" (F9)', () => {
 	const options = targetOptions({ ...PROVIDERS, invocable: false });
-	for (const option of options.slice(1)) {
+	for (const option of options) {
 		assertEquals(option.disabled, true);
 		assertEquals(option.reason, NEEDS_SCOPE);
 		assertEquals(option.warn, false, 'reachability is not shown to a caller who cannot use it');
 	}
 	assertEquals(defaultTarget(options, { ...PROVIDERS, invocable: false }), -1, 'nothing can be sent');
-	assertEquals(defaultTarget(targetOptions({ ...PROVIDERS, invocable: false, acp: true }), PROVIDERS), 0);
 });
 
 Deno.test('task_composer: a provider with no model list still gets one option', () => {
 	const options = targetOptions({
 		invocable: true,
-		acp: false,
 		default: null,
 		providers: [{ id: 'p', kind: 'anthropic', label: 'Anthropic', models: [], default_model: null, reachable: true }],
 	});
-	assertEquals(options.slice(1), [{ value: 'p', label: 'Anthropic', disabled: false, warn: false, provider: 'p' }]);
+	assertEquals(options, [{ value: 'p', label: 'Anthropic', disabled: false, warn: false, provider: 'p' }]);
 });
 
 Deno.test('task_composer: the three bodies — text with provider/model only when chosen; tool as one data part; delegate args', () => {
 	const options = targetOptions(PROVIDERS);
 	assertEquals(textTaskBody('hello', undefined), { message: 'hello' });
-	assertEquals(textTaskBody('hello', options[0]), { message: 'hello' }, 'the coding agent names no provider');
-	assertEquals(textTaskBody('hello', options[2]), { message: 'hello', provider: 'openai-main', model: 'gpt-4.1-mini' });
+	assertEquals(textTaskBody('hello', options[1]), { message: 'hello', provider: 'openai-main', model: 'gpt-4.1-mini' });
 	assertEquals(textTaskBody('hello', { value: 'p', label: 'P', disabled: false, warn: false, provider: 'p' }), {
 		message: 'hello',
 		provider: 'p',
@@ -158,7 +142,7 @@ Deno.test('task_composer: the three bodies — text with provider/model only whe
 	assertEquals(delegateArgs('reviewer', 'look at this'), { peer: 'reviewer', message: 'look at this' });
 });
 
-Deno.test('task_composer: D-156 — SlopLord follows the ACP agent, is gated on availability, scope and a default, sends agent', () => {
+Deno.test('task_composer: D-156 — SlopLord comes first, is gated on availability, scope and a default, sends agent', () => {
 	const agent = {
 		id: 'sloplord',
 		name: 'SlopLord',
@@ -167,25 +151,47 @@ Deno.test('task_composer: D-156 — SlopLord follows the ACP agent, is gated on 
 		card_url: 'http://127.0.0.1:8787/a2a/agents/sloplord/.well-known/agent-card.json',
 	};
 	const options = targetOptions({ ...PROVIDERS, agents: [agent] });
-	assertEquals(options[1], {
+	assertEquals(options[0], {
 		value: 'agent:sloplord',
 		label: 'SlopLord (coding)',
 		disabled: false,
 		warn: false,
 		agent: 'sloplord',
 	});
-	assertEquals(textTaskBody('fix it', options[1]), { message: 'fix it', agent: 'sloplord' });
+	assertEquals(textTaskBody('fix it', options[0]), { message: 'fix it', agent: 'sloplord' });
 	// The default stays the default provider's default model: SlopLord is chosen, never imposed.
 	assertEquals(options[defaultTarget(options, PROVIDERS)]?.model, 'gpt-4.1-mini');
-	assertEquals(targetOptions({ ...PROVIDERS, agents: [{ ...agent, available: false }] })[1]?.reason, AGENT_UNAVAILABLE);
-	assertEquals(targetOptions({ ...PROVIDERS, invocable: false, agents: [agent] })[1]?.reason, NEEDS_SCOPE);
-	assertEquals(targetOptions({ ...PROVIDERS, default: null, agents: [agent] })[1]?.disabled, true);
+	assertEquals(targetOptions({ ...PROVIDERS, agents: [{ ...agent, available: false }] })[0]?.reason, AGENT_UNAVAILABLE);
+	assertEquals(targetOptions({ ...PROVIDERS, invocable: false, agents: [agent] })[0]?.reason, NEEDS_SCOPE);
+	assertEquals(targetOptions({ ...PROVIDERS, default: null, agents: [agent] })[0]?.disabled, true);
 	// Another screen may ask the next composer to start on it — once, and only while it is enabled.
 	preferTarget('agent:sloplord');
-	assertEquals(preferredTarget(options, 2), 1);
+	assertEquals(preferredTarget(options, 2), 0);
 	assertEquals(preferredTarget(options, 2), 2, 'the request is consumed');
 	preferTarget('agent:sloplord');
 	assertEquals(preferredTarget(targetOptions({ ...PROVIDERS, agents: [{ ...agent, available: false }] }), 2), 2);
+});
+
+Deno.test('task_composer: a repainted composer keeps the target the person picked, while it is still offered', () => {
+	const agent = { id: 'sloplord', name: 'SlopLord', description: 'coding', available: true, card_url: 'http://x/c' };
+	const options = targetOptions({ ...PROVIDERS, agents: [agent] });
+	const fallback = defaultTarget(options, PROVIDERS);
+	try {
+		assertEquals(rememberedTarget(options, fallback), fallback, 'nothing picked: the default stands');
+		rememberTarget(options[0]);
+		assertEquals(rememberedTarget(options, fallback), 0, 'the follow-up goes to SlopLord, as the first message did');
+		// Gone or disabled since: the default, never a disabled option.
+		const off = targetOptions({ ...PROVIDERS, agents: [{ ...agent, available: false }] });
+		assertEquals(rememberedTarget(off, fallback), fallback);
+		// A provider's options share its id; the model tells them apart.
+		const other = options.findIndex((option, index) => index !== fallback && option.provider !== undefined);
+		if (other >= 0) {
+			rememberTarget(options[other]);
+			assertEquals(rememberedTarget(options, fallback), other);
+		}
+	} finally {
+		rememberTarget(undefined);
+	}
 });
 
 Deno.test('task_composer: the tool select never offers an excluded or app-only tool, and lists by family', () => {
@@ -237,19 +243,17 @@ Deno.test('task_composer: the form paints three role=tab kinds, #agent-prompt, a
 		const select = all(root).find((node) => node.id === 'agent-target');
 		assert(select !== undefined);
 		const options = byTag(select, 'wa-option');
-		assertEquals(options.length, 4);
-		assertEquals(options[0]?.hasAttribute('disabled'), true);
-		assertEquals(options[0]?.getAttribute('data-tip'), NO_ACP);
-		assertEquals(options[1]?.hasAttribute('disabled'), false);
-		assertEquals(options[1]?.getAttribute('data-tip'), null);
+		assertEquals(options.length, 3);
+		assertEquals(options[0]?.hasAttribute('disabled'), false);
+		assertEquals(options[0]?.getAttribute('data-tip'), null);
 		// The unreachable provider: disabled, its tooltip is the server's reason, a warn dot beside it.
-		assertEquals(options[3]?.hasAttribute('disabled'), true);
-		assertEquals(options[3]?.getAttribute('data-tip'), 'no-net-grant');
-		assertEquals(byRole(options[3]!, 'img').map((dot) => dot.getAttribute('aria-label')), ['no-net-grant']);
-		assertEquals(select.value, '2', 'the default provider and model are preselected');
+		assertEquals(options[2]?.hasAttribute('disabled'), true);
+		assertEquals(options[2]?.getAttribute('data-tip'), 'no-net-grant');
+		assertEquals(byRole(options[2]!, 'img').map((dot) => dot.getAttribute('aria-label')), ['no-net-grant']);
+		assertEquals(select.value, '1', 'the default provider and model are preselected');
 		// FE-2: a disabled option's reason is in its content too (visually hidden), not only in the tooltip.
-		assertEquals(byClass(options[3]!, 'sr-only').map((node) => node.textContent), [' — no-net-grant']);
-		assertEquals(byClass(options[1]!, 'sr-only').length, 0);
+		assertEquals(byClass(options[2]!, 'sr-only').map((node) => node.textContent), [' — no-net-grant']);
+		assertEquals(byClass(options[0]!, 'sr-only').length, 0);
 		// Nothing of the server's secrets is in the DOM: no provider's host (with or without its port), no key-like string.
 		const shown = all(root).map((node) => node.textContent).join('\n');
 		for (const provider of PROVIDERS.providers) {
@@ -368,10 +372,10 @@ Deno.test('task_composer: when the providers request fails the reason is named, 
 		await time.runMicrotasks();
 		await time.runMicrotasks();
 		assertEquals(attempts, 2);
-		assertEquals(byTag(select, 'wa-option').length, 4);
+		assertEquals(byTag(select, 'wa-option').length, 3);
 		assertEquals(hiddenOf(retry), true);
 		assertEquals(select.getAttribute('data-tip'), null);
-		assertEquals(select.value, '2');
+		assertEquals(select.value, '1');
 		assertEquals(submit.disabled, false);
 	});
 });

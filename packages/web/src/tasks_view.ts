@@ -14,23 +14,25 @@
 import type WaTreeItem from '@awesome.me/webawesome/dist/components/tree-item/tree-item.js';
 import { answerOf, type ChatTask, extraArtifacts, requestOf, richText, titleOf } from './agent_chat.ts';
 import { agentTabs, chatRoute, rememberInspectedTask, tasksRoute } from './agent_tabs.ts';
-import { api, ApiError, type RunLog } from './api.ts';
+import { api, ApiError, isForbidden, type RunLog } from './api.ts';
 import { el, mount, on } from './dom.ts';
 import { icon } from './icons.ts';
 import { jsonFacts } from './json_facts.ts';
 import { onLeave } from './lifecycle.ts';
 import { invoke } from './mcp.ts';
 import { matchesQuery, treeLeaf, viewerHead } from './resources_view.ts';
-import { formatDuration, offsetOf, runLogLine } from './run_log.ts';
+import { offsetOf, runLogLine } from './run_log.ts';
 import { named } from './schema_form.ts';
 import { type Navigate, renderShell, setDockBadge } from './shell.ts';
 import { backendChip, KIND_LOOK, taskKindOf } from './task_kinds.ts';
 import { lookOf, stateGlyph, TERMINAL } from './task_states.ts';
 import {
+	ago,
 	busy,
 	button,
 	copyButton,
 	empty,
+	formatDuration,
 	iconButton,
 	jsonView,
 	messageOf,
@@ -64,7 +66,9 @@ export function taskFacts(task: ChatTask, run: RunLog | null): Record<string, un
 		Kind: KIND_LOOK[taskKindOf(task)].label,
 	};
 	if (metadata?.agent !== undefined) facts.Agent = metadata.agent;
-	if (metadata?.backend !== undefined) facts.Backend = metadata.backend === 'acp' ? 'ACP agent' : 'Model provider';
+	if (metadata?.backend !== undefined) {
+		facts.Backend = metadata.backend === 'model' ? 'Model provider' : metadata.backend;
+	}
 	if (metadata?.provider !== undefined) facts.Provider = metadata.provider;
 	if (metadata?.model !== undefined) facts.Model = metadata.model;
 	if (created !== undefined) facts.Created = new Date(created).toLocaleString();
@@ -224,12 +228,7 @@ export function tasksView(navigate: Navigate, initial: string | null = null, wor
 		tree.replaceChildren(...tasks.map((task) => {
 			const kind = KIND_LOOK[taskKindOf(task)];
 			const mark = el('span', { class: 'tk-row-mark' }, [
-				el('wa-relative-time', {
-					class: 'tk-row-when',
-					date: task.created_at ?? task.status.timestamp,
-					format: 'narrow',
-					sync: true,
-				}),
+				ago(task.created_at ?? task.status.timestamp, 'tk-row-when'),
 				stateGlyph(task.status.state),
 			]);
 			const leaf: WaTreeItem = treeLeaf(
@@ -435,7 +434,7 @@ export function tasksView(navigate: Navigate, initial: string | null = null, wor
 		} catch (cause) {
 			if (!alive) return;
 			listSignature = '';
-			const forbidden = cause instanceof ApiError && cause.status === 403;
+			const forbidden = isForbidden(cause);
 			tree.replaceChildren(
 				empty('lock', forbidden ? 'Needs agent:invoke' : 'Tasks unavailable', forbidden ? '' : messageOf(cause)),
 			);
@@ -449,7 +448,10 @@ export function tasksView(navigate: Navigate, initial: string | null = null, wor
 		if (selected === null) overview();
 		else if (current !== undefined && !TERMINAL.includes(current.status.state)) await loadSelected();
 	}
-	const timer = setInterval(() => void tick(), 3000);
+	// A hidden tab asks nothing; the next tick after it shows again catches up.
+	const timer = setInterval(() => {
+		if (!document.hidden) void tick();
+	}, 3000);
 	onLeave(() => {
 		alive = false;
 		clearInterval(timer);
