@@ -1,7 +1,8 @@
 # MCP reference
 
 The MCP surface: identity and transports, every tool, browser sessions, resources, notifications, errors, MCP Apps and
-the live-view socket. REST routes, problem documents and the data model: [HTTP API](api.md).
+the live-view socket. REST routes and problem documents: [HTTP API endpoints](api-endpoints.md); where state lives:
+[Data model](data-model.md).
 
 ## Identity
 
@@ -193,7 +194,7 @@ Stored prompts and skills are also served as MCP prompts (`skill:<name>` for ski
 ### Extension tools
 
 Results arrive inside `{ result }`. Behaviour and limits:
-[Guide › Coding sandbox and agents](../guide.md#coding-sandbox-and-agents).
+[Coding sandbox and agents](../guides/coding-sandbox-and-agents.md).
 
 | Tool                                                                                             | Scope             | Does                                                                       |
 | ------------------------------------------------------------------------------------------------ | ----------------- | -------------------------------------------------------------------------- |

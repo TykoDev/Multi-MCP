@@ -1,7 +1,26 @@
-# HTTP API, data and Docker
+# HTTP API endpoints
 
-Every REST route the gateway serves, its problem documents, where state lives, and the images and Compose files. The MCP
-endpoint and the live-view socket: [MCP reference](mcp.md).
+Every HTTP route the gateway serves (`packages/gateway/src/app.ts` and the modules it mounts: `liveview.ts`,
+`eventstream.ts`, `embed_streams.ts`, `share.ts`, `sandbox_sessions.ts`, `expansion.ts`, `a2ui.ts`, `overview.ts`,
+`signed_links.ts`, `static.ts`), the conventions they share and the problem documents they answer with. The MCP tools,
+the live-view socket protocol and MCP Apps: [MCP reference](mcp.md). Where state lives: [Data model](data-model.md).
+Images and Compose: [Docker reference](docker-reference.md).
+
+There is no OpenAPI document in the repository; this page is the hand-maintained reference, checked against the route
+registrations.
+
+| Area                                                              | Prefix                                                     | Module                                    |
+| ----------------------------------------------------------------- | ---------------------------------------------------------- | ----------------------------------------- |
+| [Health and system](#health-and-system)                           | `/healthz`, `/metrics`, `/api/v1/system/*`                 | `app.ts`, `overview.ts`                   |
+| [Sign-in](#sign-in)                                               | `/api/v1/auth/*`                                           | `app.ts`                                  |
+| [Browser sessions and live view](#browser-sessions-and-live-view) | `/api/v1/sessions*`, `/api/v1/live/*`, `/live/*`           | `app.ts`, `liveview.ts`, `eventstream.ts` |
+| [MCP](#mcp)                                                       | `/mcp`                                                     | `app.ts`                                  |
+| [Accounts](#accounts)                                             | `/api/v1/users*`                                           | `app.ts`                                  |
+| [File share](#file-share)                                         | `/api/v1/share*`                                           | `share.ts`                                |
+| [Coding sandbox shells](#coding-sandbox-shells)                   | `/api/v1/sandbox/sessions*`                                | `sandbox_sessions.ts`                     |
+| [Agents and A2A](#agents-and-a2a)                                 | `/.well-known/agent-card.json`, `/a2a*`, `/api/v1/agent/*` | `expansion.ts`                            |
+| [A2UI surfaces](#a2ui-surfaces)                                   | `/api/v1/a2ui/*`                                           | `a2ui.ts`                                 |
+| [Web app](#web-app)                                               | `/`, `/assets/*`                                           | `static.ts`                               |
 
 ## Conventions
 
@@ -227,213 +246,3 @@ embed. Both send `frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Cache-Co
 Other shapes: a missing or rejected credential on any authenticated route answers the SDK's OAuth body
 (`{ "error": "invalid_token", … }`) with a `WWW-Authenticate: Bearer` challenge; unparseable JSON is plain
 `400 Invalid JSON`.
-
-## Data
-
-Without `TTK_DATA_DIR` everything is in memory, and writes that need storage answer `409 persistence-required`.
-
-```
-<TTK_DATA_DIR>/                    (/data in the image; the ttk-data volume in Compose)
-├── ttk.db (+ -wal, -shm)          SQLite: model providers, sealed secrets, settings, agent memory   (0600)
-├── users.json                     accounts: PBKDF2 password hashes, account-key hashes
-├── logins.json                    sign-in sessions (token hashes): sign-ins survive restarts
-├── origins.json                   per-credential origin lists (narrowing only)
-├── agents/tasks.json              agent tasks, their run logs and push webhooks           (0600)
-├── agents/surfaces.json           A2UI surfaces                                           (0600)
-├── mcp/sessions.json              stateful MCP sessions and their initialize parameters   (0600)
-├── profiles/<name>/               named Chromium profiles (cookies survive restarts)
-├── storage/<name>.json            saved storage states (shared mode)
-├── storage/owners/<digest>/<name>.json   saved storage states per owner (owner mode)
-├── sessions/<id>.json             scratch state of an unprofiled session (removed on close)
-├── downloads/<id>-<ulid>/         session downloads and printed files (removed on close)
-├── recordings/<name>.webm         recordings
-├── share/                         the file share
-├── skills/<name>/                 SKILL.md plus files
-└── prompts/                       prompt templates
-```
-
-JSON stores are written to a temporary file and renamed. The share and the recordings together are held to
-`TTK_DISK_BUDGET_MB` (2048 MiB by default). Profiles, storage states, the share, memory and task files are **not
-encrypted**: protect the volume and its backups.
-
-**`ttk.db`** is SQLite via Deno's built-in `node:sqlite` (no FFI): WAL, `secure_delete`, `STRICT` tables, schema
-versioned by `PRAGMA user_version`; `serve` and a local `stdio` process can open it at once. How its secrets are sealed:
-[Security › Data at rest](../security.md#data-at-rest).
-
-| Table                | Holds                                                                                  |
-| -------------------- | -------------------------------------------------------------------------------------- |
-| `settings`           | Seed markers, the default provider, the default memory embedder, the agent settings.   |
-| `secrets`            | Provider keys, browser secrets and the generated link-signing key, AES-256-GCM sealed. |
-| `model_providers`    | Providers in force, in order; `origin` is `seed` or `admin`; no key in the row.        |
-| `memory_collections` | One row per collection: owner, name, embedder, dimensions.                             |
-| `memory_items`       | Items: text, JSON metadata, Float32 embedding; cascade-deleted with the collection.    |
-
-**Seeding.** `TTK_MODEL_PROVIDERS_FILE` and `TTK_SECRETS(_FILE)` are copied in once, when never seeded and empty, at
-`serve`, `stdio` or `seed`. Afterwards the database is the source; a changed file is logged, not applied, until
-`seed --force`. Nothing is written back to a source file. `TTK_SECRETS_REF` is never seeded.
-
-**Agent memory.**
-
-| Rule      | Value                                                                                                            |
-| --------- | ---------------------------------------------------------------------------------------------------------------- |
-| Owner     | The principal (e.g. `api-key:ci-bot`); stdio and loopback development share one owner.                           |
-| Limits    | 64 collections per owner, 10 000 items per collection, text ≤16 KiB, metadata ≤4 KiB.                            |
-| Embedders | `builtin:lexical-512` (offline, lexical) or `provider:<id>/<model>` (an `openai`-kind provider's `/embeddings`). |
-| Search    | Cosine similarity over one collection. A collection keeps the embedder it was created with.                      |
-
-**Accounts.** `users.json` holds username, PBKDF2-SHA256 hash (100 000 iterations, 16-byte salt), scopes, disabled flag
-and up to 25 account API keys (SHA-256 plus an 8-character prefix); it is seeded once from `TTK_ADMIN_USER(_FILE)` and
-is the authority afterwards. `logins.json` holds the SHA-256 of each `ttks_` token, its backing and expiry; scopes are
-re-derived on every request. `origins.json` holds up to 64 origins per credential.
-
-**Read-only inputs:** `TTK_API_KEYS_FILE` (`[{ id, sha256, scopes?, label? }]`, watched, edits apply live),
-`TTK_ADMIN_USER_FILE`, `TTK_DB_KEY_FILE`, `TTK_MODEL_PROVIDERS_FILE` and `TTK_SECRETS_FILE` (seeds; used directly
-without `TTK_DATA_DIR`), `TTK_SANDBOX_TOKEN_FILE`, `TTK_AGENT_PEERS_FILE`, `TTK_SIGNED_LINK_KEY_FILE`, and the
-secret-provider files (`TTK_VAULT_TOKEN_FILE`, `TTK_OP_CONNECT_TOKEN_FILE`, `TTK_SECRET_PROVIDER_CA_FILE`).
-
-**In memory only:** browser sessions (a restart or redeploy closes every one; profiles and saved storage states are what
-persists); per session, the event ring (512 records), the network log (500 requests) and the audit ledger (200 entries);
-live-view tickets, rate-limit counters and A2UI button actions. All start empty.
-
-**Sandbox storage:** the sandbox service's own volume (`ttk-code` at `/work`) holds one git checkout per workspace, a
-private home (package caches) and `/tmp` per workspace, and an owner record with the SHA-256 of the owner. Workspaces
-survive restarts; shells do not.
-
-## Docker
-
-| File                                  | Builds or runs                                                                  |
-| ------------------------------------- | ------------------------------------------------------------------------------- |
-| `Dockerfile`                          | `tykotech-mcp:0.2.0`: Deno, the source, Chromium, ffmpeg.                       |
-| `docker/Dockerfile.sandbox`           | `tykotech-sandbox:0.2.0`: the coding-sandbox service.                           |
-| `docker/Dockerfile.sandbox-workspace` | `tykotech-sandbox-workspace:0.2.0`: per-workspace container (Docker backend).   |
-| `docker/ttk`                          | The image's maintenance command.                                                |
-| `docker-compose.yml`                  | The full stack: gateway and coding sandbox (the start scripts run it).          |
-| `docker-compose.sandbox-docker.yml`   | Optional overlay: one Docker container per workspace (mounts the socket).       |
-| `docker-compose.override.yml`         | Yours, optional and git-ignored: this host's own settings ([below](#overlays)). |
-
-```mermaid
-flowchart LR
-  subgraph host[Docker host]
-    subgraph gw[tykotech-mcp]
-      S[Deno gateway] --> C[Chromium<br/>own sandbox]
-      S --> F[ffmpeg]
-    end
-    subgraph sb[sandbox]
-      Y[sandbox service] --> K[bubblewrap cages<br/>no network]
-    end
-    gw -- sandbox-private<br/>internal --> sb
-    sb -- sandbox-egress --> R[(registries,<br/>git hosts)]
-    V1[(ttk-data)] --- gw
-    V2[(ttk-code)] --- sb
-  end
-  U[Clients] -- "127.0.0.1:8787" --> gw
-```
-
-### The gateway image
-
-`tykotech-mcp:0.2.0` holds Deno 2.9.7, the source, Chromium and ffmpeg, and runs as `deno` (uid 1993) under `dumb-init`.
-It sets `TTK_HOST=0.0.0.0`, `TTK_PORT=8787`, `TTK_BROWSER_PATH=/usr/bin/chromium`, `TTK_FFMPEG=/usr/bin/ffmpeg`,
-`TTK_DATA_DIR=/data`, `TTK_HEADLESS=true`, `TTK_LOG_FORMAT=json`, carries the label
-`io.modelcontextprotocol.server.name=eu.tykotech/tykotech-mcp`, and probes `scripts/healthcheck.ts` every 30 s. Every
-image's base is an `ARG` (`DENO_IMAGE`, and `RUNTIME_IMAGE` where there is a second base) defaulting to a pinned digest,
-so a mirror is one `--build-arg` away. The build strips every setuid and setgid bit except Chromium's sandbox helper
-(`/usr/lib/chromium/chrome-sandbox`) and fails if another remains. `ttk` (`docker/ttk`) runs the CLI with no network, no
-subprocess, writing `/data` only.
-
-`CMD` (narrow it with a Compose `command:` override, `--deny-ffi` first and the env list verbatim;
-[example](../guide.md#scope-back-egress)):
-
-```
-deno run --cached-only --deny-ffi
-  --allow-net
-  --allow-run=/usr/bin/chromium,/usr/bin/ffmpeg
-  --allow-read=/app,/data,/tmp,/home/deno,/run/secrets
-  --allow-write=/data,/tmp,/home/deno
-  --allow-env=TTK_*,DENO_DIR,DENO_NO_PROMPT,HOME,TMPDIR,PATH
-  packages/cli/mod.ts serve
-```
-
-### Chromium sandbox
-
-Chromium runs with its own sandbox (only `TTK_CHROMIUM_NO_SANDBOX`, never set in the images, turns it off). In a
-container that needs the setuid helper, `seccomp:./docker/seccomp-chromium.json`, `shm_size: 1gb`, and **no**
-`no-new-privileges`. The seccomp profile denies by default and lists the system calls the server and browser make, plus
-`inotify_init1` for the API-key file watcher (without it the gateway logs `cannot watch the API key file` and a new key
-waits for a restart).
-
-### Sandbox AppArmor profile
-
-bubblewrap builds each cage's root with mounts inside the cage's own user namespace. Docker's default AppArmor profile
-denies every mount, so on an AppArmor host (Ubuntu, Debian, SUSE) the service would exit with
-`bwrap: Failed to make / slave: Permission denied`. The sandbox therefore runs under `apparmor=tykotech-sandbox`:
-`docker-default` with only that denial lifted ([`docker/apparmor-sandbox`](../../docker/apparmor-sandbox)). The service
-holds no capability, so the kernel still allows it to mount only inside a cage. Its other settings:
-`seccomp:./docker/seccomp-sandbox.json` (Docker's default plus the namespace calls) and `systempaths=unconfined` (each
-cage puts Docker's `/proc` masks back).
-
-`start.sh` (when Docker lists AppArmor) and `deno task setup` (when `aa-enabled` says it is on) install and load the
-profile through `sudo` when the installed copy differs or is not loaded. `start.sh` prints the two commands before it
-runs them, `setup` when they fail:
-
-```sh
-sudo install -m 0644 docker/apparmor-sandbox /etc/apparmor.d/tykotech-sandbox
-sudo apparmor_parser -r /etc/apparmor.d/tykotech-sandbox
-```
-
-`deno task setup --only apparmor` does only this step (`--force`: reinstall and reload). Until the profile is loaded the
-container is refused with `unable to apply apparmor profile`. A host without AppArmor (Fedora, RHEL, Docker Desktop), or
-with the kernel module but not its tools, needs nothing: there the sandbox runs without the profile.
-
-### Compose
-
-| Service        | Key settings                                                                                                                                                                                                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tykotech-mcp` | Port `${TTK_BIND:-127.0.0.1}:8787`; user `1993:1993`; volume `ttk-data:/data`; `mem_limit` `${TTK_GATEWAY_MEMORY:-1536m}`, heap `${TTK_GATEWAY_HEAP_MB:-1024}` MiB, `pids_limit: 4096`; secrets `ttk_api_keys`, `ttk_admin_user`, `ttk_db_key`, `ttk_secrets`, `ttk_sandbox_token`; no `command:` override. |
-| `sandbox`      | No port; read-only root; all capabilities dropped; `no-new-privileges`; own seccomp and AppArmor profiles; 1 GiB, 2 CPUs, 512 PIDs; volume `ttk-code:/work`; secrets `ttk_sandbox_token`, `ttk_git_remotes`; public clones from `github.com`, `gitlab.com`, `bitbucket.org`, `codeberg.org`.                |
-
-Every secret file comes from `setup` ([secrets/README.md](../../secrets/README.md)). `.env` (from `.env.example`) holds
-`TTK_BIND`, `TTK_PUBLIC_URL`, `TTK_ALLOWED_DOMAINS` and `TTK_GATEWAY_MEMORY`; Compose also reads `TTK_ALLOWED_HOSTS`,
-`TTK_ALLOWED_ORIGINS` and `TTK_GATEWAY_HEAP_MB` from it when you add them.
-
-The gateway does not wait for the sandbox (no `depends_on`). A sandbox that is down, slow or cannot start costs only its
-tools: the gateway probes it every 30 s and offers them while it answers. Both services read one bearer,
-`secrets/ttk_sandbox_token` ([rotating it](../../secrets/README.md#sandbox-token)).
-
-### Overlays
-
-| Overlay                             | Adds                                                                                   | Needs, beyond `setup`                                                                                                                                                            |
-| ----------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docker-compose.sandbox-docker.yml` | `TTK_SANDBOX_BACKEND=docker`: one hardened container per workspace via the Engine API. | `docker build -f docker/Dockerfile.sandbox-workspace -t tykotech-sandbox-workspace:0.2.0 .`; the socket's group in `TTK_SANDBOX_DOCKER_GID`. **The socket is root on the host.** |
-
-```sh
-docker compose -f docker-compose.yml -f docker-compose.sandbox-docker.yml up -d --build
-```
-
-Or set `COMPOSE_FILE=docker-compose.yml:docker-compose.sandbox-docker.yml` (`;` on Windows) in `.env`, and every
-`docker compose` command, the start scripts' included, uses both.
-
-**Your own override.** A `docker-compose.override.yml` beside `docker-compose.yml` is git-ignored, and Compose merges it
-on its own into every command that names no `-f`, the start scripts included (with `COMPOSE_FILE` set, list it there
-too). It holds what is specific to one host: gateway settings `.env` does not pass (`environment:`), an extra file
-secret (a [providers file](../guide.md#model-providers), [A2A peers](../../secrets/README.md#a2a-peers)), a
-[narrower `command:`](../guide.md#scope-back-egress), or fixed subnets for a host whose Docker address pool overlaps the
-LAN, so that LAN hosts such as a model provider stay reachable:
-
-```yaml
-networks:
-  default:
-    ipam: { config: [{ subnet: 10.231.16.0/24 }] }
-  sandbox-egress:
-    ipam: { config: [{ subnet: 10.231.17.0/24 }] }
-```
-
-`sandbox-private` stays internal and needs no subnet. A network change applies after
-`docker compose down && docker compose up -d`.
-
-### Maintenance
-
-```sh
-docker compose run --rm --no-deps tykotech-mcp ttk doctor          # what the server would parse
-docker compose run --rm --no-deps tykotech-mcp ttk seed --force    # re-copy providers file and browser secrets
-docker compose restart tykotech-mcp                                # a running server keeps what it loaded
-```

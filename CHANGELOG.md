@@ -7,7 +7,153 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Breaking
+### Added
+
+- **Documentation reorganized by the Diátaxis model** under `docs/`: `getting-started/` (installation, configuration,
+  local development), `guides/` (connecting clients, managing access, the coding sandbox and agents, the web app,
+  production, monitoring, tests, development planning), `concepts/` (architectural overview, security model,
+  functionality and capabilities), `design/ui-design.md`, and `reference/` (API endpoints, MCP, data model, environment
+  variables, commands and scripts, dependencies, Docker), with `docs/index.md` as the landing page.
+- **Architecture diagrams** as standalone SVGs: `docs/assets/diagrams/logic-flow.svg`, `data-flow.svg` and
+  `resource-flow.svg`, embedded and explained in `docs/concepts/architectural-overview.md`.
+- **Software Bill of Materials:** `docs/reference/sbom.md` and the CycloneDX 1.5 file
+  `docs/reference/sbom/sbom.cyclonedx.json`, generated from `deno.lock`, the Dockerfiles and the CI workflow.
+- **One-step start.** `start.cmd` / `start.ps1` (Windows) and `start.sh` (macOS, Linux) check Docker, build the images,
+  run `setup` inside the gateway image (no Deno needed), load the sandbox's AppArmor profile on Linux hosts that use
+  AppArmor, start `docker-compose.yml` and open the web app. They stop with a plain explanation when an earlier
+  install's data volume survives its key. `.env.example` holds the settings most people change.
+- **`deno task setup` writes every file the Compose stack mounts** — the database key, the administrator, the `client`
+  API key, the browser-secrets (`{}`) and git-remotes placeholders, the sandbox token — and `.env` from `.env.example`,
+  and on an AppArmor host loads the sandbox's profile. `--only <names>` limits it to some files and, with `--force`,
+  rotates exactly those. `secrets/` is `0700` and its files `0644`, so the containers read them without `sudo`. The
+  `client` key holds the scopes the stack's features need (`mcp:invoke`, `view:watch`, `view:control`, `files:read`,
+  `files:write`, `sandbox:execute`, `agent:invoke`, `model:invoke`, `a2ui:publish`), and the administrator account every
+  scope (`doctor --new-admin` too, `admin` always included); `DEFAULT_SCOPES` is unchanged. Every file is described in
+  `secrets/README.md`. **Upgrading:** run `deno task setup` before the next `docker compose up`; it adds the new files
+  and keeps yours.
+- **Admin recovery by regenerating the record.** An administrator record `setup --only admin --force` (or
+  `doctor --new-admin --force`) rewrites while the stack is down replaces that account's password and scopes at the next
+  start, re-enables it and ends its sign-ins; its API keys stay. `users.json` keeps a fingerprint of the record applied,
+  so an unchanged record never overrides what the web app changed since.
+- **The default Compose stack** runs the gateway and the coding sandbox, mounts browser-typed secrets
+  (`TTK_SECRETS_FILE`) and credentialed git remotes (`TTK_SANDBOX_GIT_REMOTES_FILE`) from `setup`'s placeholders, reads
+  `TTK_ALLOWED_DOMAINS` from `.env`, and gives the gateway `mem_limit: ${TTK_GATEWAY_MEMORY:-1536m}` and a heap of
+  `${TTK_GATEWAY_HEAP_MB:-1024}` MiB.
+- **`ttk.db`, a SQLite database with sealed secrets.** It holds model providers, browser secrets and the link-signing
+  key (AES-256-GCM) and the agents' vector memory. New commands: `setup` and `seed` (both `--force`/`-Force`),
+  `doctor --new-db-key`, and `ttk` inside the gateway image; stdio opens the same database. Getting started:
+  [Installation](docs/getting-started/01-installation.md).
+- **Agent memory:** `memory_save`, `memory_search`, `memory_delete`, `memory_list` (built-in lexical embedder or a
+  provider's `/embeddings`), `GET`/`PUT /api/v1/system/memory`.
+- **`doctor --new-key <id> --save`** adds (or replaces, by id) the record in `secrets/ttk_api_keys.json` in place, so
+  the running gateway admits the key without a restart. **`doctor --grant`** repairs an account's scopes offline.
+- **Every task has a description**, so `deno task` lists what each does.
+- **Grouped tool lists.** On stdio and on a 2025-era client's stateful session, `tools/list` starts with one entry tool
+  per group — `use_browser`, `use_library`, `use_sandbox`, `use_agent`, `use_memory`, `use_a2ui`. Calling one adds that
+  group's tools to the connection's list, announces `tools/list_changed` once, and returns each tool's name, title and
+  description. Every tool still answers `tools/call` by name; the stateless 2026-07-28 mount and the web app list every
+  tool. `capabilities.tykotech.tool_groups` names the groups; `TTK_MCP_TOOL_GROUPS=false` restores the flat list.
+- **MCP change push.** 2025-era clients get stateful sessions by default (`TTK_MCP_STATEFUL` defaults on), whose
+  standalone stream carries `notifications/tools/list_changed`. Session records (no token or scope) survive a restart in
+  `<TTK_DATA_DIR>/mcp/sessions.json`, so a reconnecting client is told to re-list. A scope change rebuilds that
+  credential's sessions; a revoked credential closes them. A session answers only the principal that opened it.
+- **MCP protocol completeness.** A cancelled call stops the tool; calls past one second send `notifications/progress` to
+  a caller with a `progressToken`, with a total from `browser_run_task`, `sandbox_exec`, `browser_wait_for` and
+  `browser_download`; the stateful mount and stdio push `resources/list_changed` and `resources/updated`
+  (`resources/subscribe` is served); `completion/complete` completes session ids, resource kinds, file ids, share paths
+  and skill names; `tools_withheld` names every tool family; the sandbox is re-probed every 30 s, its tools appearing
+  and disappearing with it. Every tool states `openWorldHint`, and mutating tools state `destructiveHint` and
+  `idempotentHint`. Every `sandbox_`, `agent_`, `a2ui_`, `file_`, `skill_` and `prompt_` tool has a typed `outputSchema`
+  inside `{ result }`.
+- **A library on the data volume:** `file_*` (list, stat, read, write, mkdir, delete, move), `skill_*` (list, get,
+  read_file, put, delete) and `prompt_*` (list, get, put, delete, render) tools; `ttk://share/{path}` and
+  `ttk://skill/{name}` resources; every stored prompt and skill served as a native MCP prompt; `/api/v1/share` routes
+  for binary upload and download. New scopes `files:read` (default) and `files:write` (explicit).
+- **Browser tools.** `browser_network_log`, `browser_console_log` and `browser_har_export` (full URLs and response
+  bodies need the new explicit scope `network:read`); `browser_pdf` and server-made session artifacts;
+  `browser_save_to_share` (`files:write`); `browser_accessibility_snapshot` and `browser_performance`;
+  `browser_request_human`, which hands a session to a person through the live view, offered over HTTP while
+  `TTK_HUMAN_HANDOFF` is on (the default); `browser_file_link` and the public `GET`/`HEAD /api/v1/links/file`, with
+  `TTK_SIGNED_LINKS`, `TTK_SIGNED_LINK_TTL_S` (10–3600, default 3600) and `TTK_SIGNED_LINK_KEY_FILE`.
+  `browser_health.sessions.browser_unresponsive`; navigation events gain `blocked` and `containment`.
+- **Confirmations:** with `TTK_CONFIRM_DESTRUCTIVE` (default on), clients that declare form elicitation are asked to
+  confirm `browser_close_all`, `sandbox_delete`, `file_delete`, `skill_delete`, `prompt_delete`, `a2ui_delete` and
+  `memory_delete`; a refusal is the new tool error `user-declined`. `browser_fill_secret` lets a form-capable client's
+  human choose a permitted secret by name. `browser_run_task` hands its actions to clients that declare
+  `sampling.tools`.
+- **`TTK_ALLOWED_DOMAINS_SCOPE=all`:** with an allowlist, the browser refuses every off-list request before it is sent —
+  subresources, `fetch`/XHR (including `browser_evaluate`), beacons, workers and service workers — and a resolver layer
+  makes off-list names, IP literals and WebSockets unresolvable in a locally launched browser. Allowlist entries a
+  resolver rule cannot express are left out with a startup warning. The default, `documents`, is unchanged.
+- **`TTK_SESSION_OWNERSHIP=owner`** binds each browser session to the principal that created it at every surface; other
+  principals get `unknown-session`, `admin` reaches everything, and `default` is per owner.
+- **External secret providers:** `TTK_API_KEYS_REF` and `TTK_SECRETS_REF` read API keys and browser secrets at startup
+  from HashiCorp Vault KV v2 or 1Password Connect (`TTK_VAULT_ADDR`, `TTK_VAULT_TOKEN_FILE`, `TTK_VAULT_NAMESPACE`,
+  `TTK_OP_CONNECT_URL`, `TTK_OP_CONNECT_TOKEN_FILE`, `TTK_SECRET_PROVIDER_CA_FILE`).
+- **Server identity:** a title, description, website and icon, plus per-credential `instructions`, on `initialize` and
+  `server/discover`; `server.json` (an MCP Registry entry, not published) and the `io.modelcontextprotocol.server.name`
+  image label.
+- **Accounts and sign-in:** user management over `/api/v1/users` and the Users screen (add, scopes, account API keys,
+  disable, password reset, sign-out everywhere; the last enabled administrator cannot be removed); accounts and sign-ins
+  persist in `TTK_DATA_DIR` (`users.json`, `logins.json` with token hashes only); cookie sign-in with
+  `"session": "cookie"` (`ttk_session`, or `__Host-ttk_session` on https) and the problem slug `csrf-failed`;
+  `TTK_LOGIN_TTL_S` (default 604800).
+- **`GET /metrics`** with `TTK_METRICS=true`, readable with the new explicit scope `metrics:read` or `admin`. Startup
+  warns when no enabled account or key holds `admin`.
+- **The built-in model agent.** A text task runs inside the server on an OpenAI-compatible or Anthropic provider: a
+  bounded tool-calling loop over the caller's own taskable catalog, each call re-authorized and passed through the
+  scope, takeover-lock and confirmation checks (`max_steps` 24, `token_budget` 400 000, a 768 KiB transcript), the key
+  redacted from everything the task emits. Providers live in `ttk.db`, edited in System › Agents (which can fetch a
+  provider's model list) or seeded from `TTK_MODEL_PROVIDERS_FILE`; the gateway dials only their `base_url`, with no
+  redirects, and lists a host its `--allow-net` does not cover as `reachable: false` (`no-net-grant`). The new
+  `model:invoke` scope gates naming a provider, and is re-checked before every provider call. `POST /api/v1/agent/tasks`
+  and A2A take `provider` and `model` (a `model` without a `provider` is `-32602 model requires provider`); every task
+  carries `metadata` (`kind`, and for a text task `provider`, `model`, `steps`, `usage`). `GET /api/v1/agent/providers`,
+  `capabilities.tykotech.model`, per-agent settings at `GET`/`PUT /api/v1/system/agents`, and
+  `GET`/`PUT /api/v1/system/model-providers` (`{ seed, store, default, providers }`). `gate:tasks` rule T6 refuses a
+  shipped task that grants or sets a provider-key variable.
+- **SlopLord, the built-in coding agent.** The model agent with a fixed coding prompt and tool list (sandbox, memory and
+  file-share tools, narrowed by the caller's scopes), served as its own A2A agent at `/a2a/agents/sloplord` and as
+  `agent: "sloplord"` on `/a2a` and `POST /api/v1/agent/tasks`. Needs the coding sandbox, a reachable default provider,
+  `agent:invoke`, `model:invoke`, `mcp:invoke` and `sandbox:execute`. It may call `sandbox_delete` only with its owner's
+  approval: the task waits in `INPUT_REQUIRED`, the Agents chat shows **Approve** / **Deny permission**
+  (`POST /api/v1/agent/tasks/{id}/permission`), and the model is told whether the call was denied, timed out (five
+  minutes) or cancelled.
+- **Agent task run logs.** `GET /api/v1/agent/tasks/{id}/log` returns what happened inside a run — provider requests,
+  tool calls and results, approvals, peer requests, state changes — bounded (300 entries, 128 KiB) and kept with the
+  task in `agents/tasks.json`; Agents › Tasks shows it. `GET /api/v1/agent/tasks?workspace_id=<uuid>` lists the tasks
+  that name one coding workspace.
+- **Agent tasks and A2A.** `agent_run_tool` and `agent_list_tasks`; tasks and surfaces persist in `agents/tasks.json`
+  and `agents/surfaces.json` (unfinished work comes back `FAILED` "interrupted by restart" and is never re-run);
+  `TTK_AGENT_TASK_RETENTION_S` (default 86400) and `TTK_AGENT_TASK_TIMEOUT_S` (default 600); each owner runs at most 2
+  of the 4 concurrent tasks. A2A push notifications with `TTK_A2A_PUSH_ALLOWED_HOSTS`, `GetExtendedAgentCard` and
+  `GET /a2a/v1/extendedAgentCard`, and the A2A HTTP+JSON binding at `/a2a/v1`.
+- **A2UI on the v0.9 basic catalog:** Image, Icon, List, Tabs, Modal, Slider, DateTimeInput, ChoicePicker, Video,
+  AudioPlayer and Text variants; `createSurface.theme` and an optional `workspaceId`; the `formatString` and
+  `formatNumber` functions, so a bound input drives computed text; a sandboxed `Html` component served by
+  `GET /api/v1/a2ui/surfaces/{surfaceId}/html/{componentId}`; configured tool actions for buttons (`TTK_A2UI_ACTIONS`).
+  The current specification's basic catalog id is accepted like the older one. `PATCH /api/v1/a2ui/surfaces/{id}` with
+  `{ workspaceId }` attaches a surface to a workspace (`null` detaches).
+- **The coding sandbox:** live shell sessions (`sandbox_session_open`, `_input`, `_read`, `_close`) streamed over
+  `/api/v1/sandbox/sessions`; `sandbox_clone` from an `https://` URL on a host in `TTK_SANDBOX_GIT_HOSTS` or an operator
+  remote in `TTK_SANDBOX_GIT_REMOTES_FILE`; `sandbox_create` can seed from a share folder (`from_share`). An opt-in
+  Docker workspace backend: `TTK_SANDBOX_BACKEND=docker`, `docker-compose.sandbox-docker.yml` and
+  `docker/Dockerfile.sandbox-workspace` — a hardened container per workspace with `NetworkMode: none`; the sandbox's
+  `/healthz` answers `{ ok, backend, clone }`.
+- **MCP Apps, on by default (`control`) wherever the embeds are built.** With `TTK_MCP_APPS`, `TTK_MCP_APPS_ORIGINS` and
+  the optional `TTK_MCP_APPS_DOMAIN`, the gateway serves the live-view, terminal and A2UI embeds and offers
+  `browser_live_view`. The terminal embed's **Attach** streams a shell session and the A2UI embed's **Follow live**
+  renders every new revision, over 30 s single-use tickets minted by the app-only `browser_live_ticket`,
+  `sandbox_session_ticket` and `a2ui_surface_ticket` and redeemed by `/live/{id}/ws`, `/live/terminal/{id}/ws` and
+  `/live/surface/{id}/ws`.
+- **Browser memory and usage.** `GET /api/v1/system/usage` reports each session's browser memory (Chromium's own dump
+  over CDP); `TTK_MEMORY_LIMIT` is the limit the Sessions screen's meters use.
+- **Reporting:** `capabilities.tykotech` gains `sessions.ownership`, `browser.sandboxed`, `sandbox` and `model`; the
+  admin diagnostics report every new switch.
+
+### Changed
+
+#### Breaking
 
 - **The A2A HTTP+JSON binding answers errors as A2A 1.0 specifies, not as problem documents.** The body is
   `{ "error": { "code", "status", "message", "details" } }`, and a finished task's cancel is `400`, not `409`. JSON-RPC
@@ -66,6 +212,164 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   returns the first task; a client that reused message ids must generate fresh ones.
 - **`deno task dev` no longer prompts:** it grants the resolved browser, `TTK_FFMPEG`, `tests/.scratch` and the
   temporary directories and runs with `--no-prompt`, so a `TTK_DATA_DIR` outside those is refused.
+
+#### Other changes
+
+- **The web app shows durations and times one way.** Uptime, session idle time and run-log durations read alike
+  (`2 h 5 min`, `3 d 4 h`); relative times (files, skills, prompts, accounts, keys, workspaces) update live; the
+  workspace tree marks each file with its kind's glyph, as Resources does.
+- **Test tiers and CI.** `deno task test:sandbox:docker` runs the Docker-backend proof; `test:container` grants the
+  resolved `docker` path (`resolve:docker`) and no longer needs a `gate:tasks` exemption; CI runs the browser tier once
+  (inside the coverage job, followed by `test:stdio`) and adds a sandbox-tier job; the proxy-environment handshake test
+  now runs.
+- **Dependencies updated.** The MCP TypeScript SDK (`@modelcontextprotocol/server` and `client`) 2.0.0 → 2.4.0,
+  `@modelcontextprotocol/hono` 2.0.2, `hono` 4.13.19, `zod` 4.6.7, and the `@std/*` packages to their latest 1.x. SDK
+  2.4.0 enforces SEP-2243 on the 2026-07-28 HTTP era: every request carries `MCP-Protocol-Version` and `Mcp-Method` (and
+  `Mcp-Name` where the method names a tool, resource or prompt), and `initialize` under a modern header is refused. The
+  SDK's clients send them; nothing changes for the 2025 era or the web app.
+- **Brand: Multi-MCP.** The display name "TykoTech MCP" is now "Multi-MCP" (page title, `serverInfo.title`,
+  instructions, A2A card); the wire name `tykotech-mcp` is unchanged.
+- **The web app is redesigned.** It is built on Web Awesome 3.14 with Lucide icons, in dark and light themes, with a
+  rail of five sections: **Sessions** (session cards with memory, Watch and Close; admin memory meters; the Live View;
+  Workspaces with a file tree, an editor, a live shell and the workspace's A2UI surfaces), **Resources** (one tree of
+  everything the credential reaches, each group with its tools), **Agents** (a **Chat** where every send starts its own
+  task, `#/agents/chat/<task>`, and **Tasks** with each task's run log), **Users**, and **System** (Overview, MCP,
+  Agents, Configuration). Destructive actions confirm in a popover. The Live View's URL field also navigates while
+  nobody holds the session. Every screen but Connect, Sessions and the Live View is a lazy chunk with its own
+  stylesheet; first paint stays under 160 KB of gzip JavaScript and 50 KB of gzip CSS. After a redeploy an open tab
+  whose screen chunk is gone reloads itself once; an unknown route while signed in opens `#/sessions`.
+- **In the default scope an allowlisted browser briefly pauses fetch, XHR and EventSource requests for inspection (about
+  0.5 ms each).** A refused subresource or hint appears in `browser_network_log` as
+  `net::ERR_BLOCKED_BY_CLIENT.Inspector` and in the log at `info` (origin only, rate-limited).
+- **Every coding-sandbox tool names a failure by the sandbox's code in fixed words.**
+- **Finished agent tasks are kept 24 h by default (was 1 h); execution bounds follow the task's kind:** `sandbox_exec`
+  timeout + 150 s, `browser_wait_for` timeout + 30 s, other tools 120 s, text and delegation `TTK_AGENT_TASK_TIMEOUT_S`.
+  The agent card says `extendedAgentCard: true` and lists the HTTP+JSON interface.
+- **`users.json` is schema version 2 with a one-time upgrade;** the bind policy counts user accounts as credentials.
+  Traversal spellings of file ids answer `400` instead of `404`.
+- **`TTK_MAX_BODY_KB` is enforced.** Base images are pinned by digest, and every image and CI run Deno 2.9.7.
+- **`deno task dev`, `stdio` and `doctor` deny FFI first;** `dev` and `stdio` grant the resolved browser and
+  `TTK_FFMPEG`, pin `TTK_BROWSER_PATH` and run with `--no-prompt`. The task gate enforces `--deny-ffi` on each Deno
+  invocation's own flags (rule T4). `deno task test:unit` includes `packages/cli/`.
+- **`test:compose` requires `--tag <t>` and runs images built from this tree;** deployed tags are refused and nothing is
+  pulled.
+- **`deno task build:web` also writes the MCP Apps embeds (`dist/embed_*.html`);** `/assets/embed_*` is not served.
+- **`accept_downloads` applies at run time;** the serializer no longer treats `pointer-events: none` layers as covering;
+  `browser_element_at` and the live view's hover resolve pseudo-element hits.
+- **The coverage gate is 60%** line coverage over `packages/mcp` and `packages/gateway` (was 80%).
+- **The documentation is six pages:** `docs/guide.md`, `docs/security.md`, `docs/development.md` and
+  `docs/reference/{mcp,api,environment-variables}.md`.
+
+### Removed
+
+- **`QUICK-START.md`, `docs/guide.md`, `docs/development.md`, `docs/security.md` and `docs/reference/api.md`.** Their
+  content moved, unchanged in substance, into the Diátaxis pages above: the quick start into
+  `docs/getting-started/01-installation.md`, the guide into `docs/guides/`, development into
+  `getting-started/03-local-development.md`, `guides/run-tests.md`, `guides/development-planning.md` and
+  `reference/commands-scripts.md`, security into `concepts/security-model.md`, and the API page into
+  `reference/api-endpoints.md`, `reference/data-model.md` and `reference/docker-reference.md`.
+- **The `healthcheck` CLI subcommand.** The image's `HEALTHCHECK` runs `scripts/healthcheck.ts`, which is unchanged;
+  nothing ran the subcommand.
+- **Cluster mode.** `TTK_CLUSTER_KV`, `TTK_ROLE`, `TTK_NODE_ID`, `TTK_NODE_URL`, the `serve:cluster` task and the
+  `--unstable-kv` flag are gone; the server is one node. **Upgrading:** a deployment that set these variables starts as
+  a single node.
+- **The OAuth resource server.** `TTK_OAUTH_ISSUER`, `TTK_OAUTH_AUDIENCE`, `TTK_OAUTH_JWKS_URL` and the
+  `/.well-known/oauth-*` routes are gone; API keys and accounts authenticate. `jose` is no longer a dependency.
+- **The slim image and the compiled binary.** `Dockerfile.slim`, `scripts/compile.ts` and the `compile`,
+  `build:image:slim`, `test:compile` and `test:container:slim` tasks are gone; one image ships.
+- **The ACP agent runner.** `docker-compose.agents.yml`, `docker/Dockerfile.agent-runner`, the `acp` command and task,
+  the `agent_prompt` tool, the `TTK_AGENT_BRIDGE_*`, `TTK_AGENT_DEFAULT`, `TTK_AGENT_AUTH_METHOD` and
+  `TTK_AGENT_MCP_URL` variables and delegated `ttkd_` bearers are gone. Text tasks run on the built-in model agent.
+- **`docker-compose.sandbox.yml`.** The coding sandbox runs in `docker-compose.yml`, which mounts
+  `secrets/ttk_sandbox_token` read-only into the gateway and the sandbox. The gateway no longer `depends_on` the
+  sandbox: it starts without it and offers the sandbox tools while the sandbox answers. **Upgrading:** drop
+  `-f docker-compose.sandbox.yml` from your command and run `deno task setup` once before `docker compose up -d`.
+- **The `admin:generate` task.** `setup` creates the administrator; `doctor --new-admin <user> --force` replaces one.
+- **The old documentation tree and the hand-maintained SBOM** (`docs/guides/`, `docs/concepts/`, `docs/design/`,
+  `docs/index.md`, `docs/reference/sbom.md` and its CycloneDX file); `deno.lock` and the digest-pinned images are the
+  inventory.
+
+### Fixed
+
+- **A button's accessible name no longer comes from the last tooltip shown on it.** The shared tooltip stayed linked
+  through `aria-labelledby`, which outranks `aria-label`, so the Agents send button was announced as "Loading the
+  targets…" after the targets had loaded. The tooltip still shows; names come from the elements themselves.
+- **The agent run log's bounds count UTF-8 bytes.** Its 128 KiB per task and 4 KiB per value were measured in UTF-16
+  code units, so non-ASCII text could pass them up to three times over. Clipped text, there and in the model loop, no
+  longer splits a character.
+- **The disk budget's entry cap is shared honestly across the share and the recordings:** every entry the first walk
+  visits, links included, is spent before the second starts.
+- **A2A errors say the same thing on every binding, as A2A 1.0 specifies.** Cancelling a finished task answered `409`
+  over HTTP+JSON but a bare `400` with no detail on `/api/v1/agent/tasks/{id}/cancel`. Now every binding takes its
+  status from the spec's table (`400` here) and gives the runtime's message:
+  `Task cannot be canceled: it has already ended (completed)`. HTTP+JSON errors are `google.rpc.Status` bodies with an
+  `ErrorInfo` reason, and JSON-RPC errors carry the same `ErrorInfo` in `data`. An unconfigured extended card is
+  `-32007`, and a scope the runtime refuses is `403` over HTTP.
+- **The takeover lock is proven over the whole catalog.** A test now walks every mutating tool and requires
+  `human-has-control` while a person holds the session, so a new tool cannot skip the check. `tools_withheld` no longer
+  lists `human-has-control` as a possible reason: the lock refuses a call, it never hides a tool.
+- **`last_input_at` reports a person's live-view input.** Nothing set it, so `browser_get_session` and
+  `browser_list_sessions` always answered `null`, and an agent waiting out `human-has-control` could not tell a person
+  at work from one who walked away.
+- **Closing a browser on Windows no longer leaves its processes running.** The kill reached only the spawned process, so
+  the browser's helpers (one holding the debug port) survived every close that skipped CDP `Browser.close`; the launcher
+  now sends `Browser.close` first. A launch that never opens its debug port can still leave Edge running on Windows
+  ([test tiers](docs/guides/run-tests.md)).
+- **A live viewer whose browser crashed gets a `bye` the web app understands.** It carried `reason: browser-crashed`,
+  outside the wire's three reasons, so a strict client dropped it; it now says `session-closed` after the
+  `browser-crashed` error frame.
+- **The image's health check runs with `--deny-ffi`,** like every other Deno command the images run.
+- **Messages and docs match the code.** The Host-refusal warning names `400 host-forbidden`; setup's AppArmor error no
+  longer says the gateway waits for the sandbox; `network:read` is described as what it gates (full URLs and response
+  bodies, not headers); the signed-links default no longer mentions a single node; `docs/` was checked line by line
+  against the code.
+- **The origins tests clean up after themselves** instead of leaving about 15 folders in `tests/.scratch` per run.
+- **A memory reading no longer outlives its browser.** A dump in flight when its session or the gateway closed waited
+  out its 10 s timeout; it now ends when the browser does.
+- **The CDP client's real-browser tests run.** They sat in the unit tier, which grants no browser, so they always
+  skipped, and failed the coverage job under `BUA_REQUIRE_BROWSER`; they now run in the browser tier.
+- **The coding sandbox starts on AppArmor hosts (Ubuntu, Debian; AppArmor 4 included).** Docker's `docker-default`
+  profile denies every mount, so bubblewrap could not build a cage. The sandbox now runs under `tykotech-sandbox`
+  (`docker/apparmor-sandbox`): `docker-default` with only that denial lifted, pinned to the 3.0 policy ABI.
+  `deno task setup` installs and loads it through `sudo` on an AppArmor host, and when it cannot, exits 1 naming
+  AppArmor as the cause, with the commands to run by hand. **Upgrading:** on an AppArmor host, run
+  `deno task setup --only apparmor` before the next `docker compose up`. Hosts without AppArmor need nothing.
+- **API-key reload works in the containers.** `docker/seccomp-chromium.json` lacked `inotify_init1`, so the key-file
+  watcher never started under the stack's profile and a key added to the file waited for a restart.
+- **`a2ui_publish` accepts specification clients.** A message sent as JSON text, without `version`, or naming the A2UI
+  basic catalog's id now publishes; a refusal names the field and the closest message shape instead of `Invalid input`.
+  `a2ui_delete` and `a2ui_publish` on a missing surface answer `invalid-arguments: you have no A2UI surface "<id>"`, and
+  store refusals carry their own words.
+- **`browser_wait_for` with `selector` or `text` never matched a page no tool had read yet.** The search now requests
+  the document first (`browser_find` and `browser_verify_locator` share it).
+- **`browser_verify_locator` with a bare `id`, `testid` or `name` value counted plain-text matches;** a bare value now
+  means its selector (`#username`, `[data-testid="…"]`, `[name="…"]`).
+- **A read-only browser tool with no default session answered `no session with id default`;** it now says the default
+  session is created by the first tool that opens a page (same `unknown-session` code).
+- **Every tool: a value sent as JSON text where the schema wants a number, boolean, object or array** (`{"limit": "5"}`)
+  is read as the value it spells and validated again, instead of failing with `expected number, received string`.
+- **A late `browser_run_task` answer for a replaced run no longer drives the new run.**
+- **A HEAD on `/api/v1/sessions/{id}/files/{fileId}` releases the file at once**; it held the file lease until the
+  session closed.
+- **Live View: a ticket refused as `unknown-session` ends the view at once**, with one way back, instead of retrying for
+  ten minutes.
+- **The control plane runs Zod `jitless` from its entry**, so the first Live View no longer reports a `script-src eval`
+  violation.
+- **`browser_head` reports refused, TLS and DNS failures as `refused`, `tls` and `dns`** instead of `protocol`.
+- **Diagnostics `hasAdminUser` is `true` only when an enabled account holds `admin`.**
+- **Sign-out clears the cookie even if the server cannot end the session and is never rate-limited;** share uploads keep
+  their content type, so binary files no longer fail as invalid JSON; `/api/v1/auth/me` is not cacheable.
+- **`browser_element_at` answered `none` under `pointer-events: none` covers, icon `::before` glyphs and stretched
+  links; `browser_health` reported a wedged Chromium healthy; `accept_downloads` was always unsupported.**
+- **A `sandbox_exec` submitted as an A2A or REST task is no longer cut at 120 s.** The sandbox client keeps
+  `file_timeout` and `file_failed` instead of reporting `unavailable`.
+- **`deno task stdio` can launch a browser when an MCP client starts it.**
+- **Finished agent tasks no longer hold the task caps for their retention.**
+- **`browser_wait_for` with `until: { dialog: true }` arms dialog handling while it waits,** so the dialog it reports is
+  held and `browser_handle_dialog` can answer it by the returned `dialog_id`; before, the policy answered it first and
+  the event carried an empty id.
+- **The sign-in form sends the password exactly as typed** (leading and trailing spaces included) and asks for the
+  password instead of sending a bare username as an API key.
 
 ### Security
 
@@ -184,507 +488,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   tokens are sealed and never returned.
 - **Agent HTML is served under `sandbox; default-src 'none'` and framed with an empty sandbox attribute.**
 
-### Added
-
-- **One-step start.** `start.cmd` / `start.ps1` (Windows) and `start.sh` (macOS, Linux) check Docker, build the images,
-  run `setup` inside the gateway image (no Deno needed), load the sandbox's AppArmor profile on Linux hosts that use
-  AppArmor, start `docker-compose.yml` and open the web app. They stop with a plain explanation when an earlier
-  install's data volume survives its key. `.env.example` holds the settings most people change.
-- **`deno task setup` writes every file the Compose stack mounts** — the database key, the administrator, the `client`
-  API key, the browser-secrets (`{}`) and git-remotes placeholders, the sandbox token — and `.env` from `.env.example`,
-  and on an AppArmor host loads the sandbox's profile. `--only <names>` limits it to some files and, with `--force`,
-  rotates exactly those. `secrets/` is `0700` and its files `0644`, so the containers read them without `sudo`. The
-  `client` key holds the scopes the stack's features need (`mcp:invoke`, `view:watch`, `view:control`, `files:read`,
-  `files:write`, `sandbox:execute`, `agent:invoke`, `model:invoke`, `a2ui:publish`), and the administrator account every
-  scope (`doctor --new-admin` too, `admin` always included); `DEFAULT_SCOPES` is unchanged. Every file is described in
-  `secrets/README.md`. **Upgrading:** run `deno task setup` before the next `docker compose up`; it adds the new files
-  and keeps yours.
-- **Admin recovery by regenerating the record.** An administrator record `setup --only admin --force` (or
-  `doctor --new-admin --force`) rewrites while the stack is down replaces that account's password and scopes at the next
-  start, re-enables it and ends its sign-ins; its API keys stay. `users.json` keeps a fingerprint of the record applied,
-  so an unchanged record never overrides what the web app changed since.
-- **The default Compose stack** runs the gateway and the coding sandbox, mounts browser-typed secrets
-  (`TTK_SECRETS_FILE`) and credentialed git remotes (`TTK_SANDBOX_GIT_REMOTES_FILE`) from `setup`'s placeholders, reads
-  `TTK_ALLOWED_DOMAINS` from `.env`, and gives the gateway `mem_limit: ${TTK_GATEWAY_MEMORY:-1536m}` and a heap of
-  `${TTK_GATEWAY_HEAP_MB:-1024}` MiB.
-- **`ttk.db`, a SQLite database with sealed secrets.** It holds model providers, browser secrets and the link-signing
-  key (AES-256-GCM) and the agents' vector memory. New commands: `setup` and `seed` (both `--force`/`-Force`),
-  `doctor --new-db-key`, and `ttk` inside the gateway image; stdio opens the same database. QUICK-START.md.
-- **Agent memory:** `memory_save`, `memory_search`, `memory_delete`, `memory_list` (built-in lexical embedder or a
-  provider's `/embeddings`), `GET`/`PUT /api/v1/system/memory`.
-- **`doctor --new-key <id> --save`** adds (or replaces, by id) the record in `secrets/ttk_api_keys.json` in place, so
-  the running gateway admits the key without a restart. **`doctor --grant`** repairs an account's scopes offline.
-- **Every task has a description**, so `deno task` lists what each does.
-- **Grouped tool lists.** On stdio and on a 2025-era client's stateful session, `tools/list` starts with one entry tool
-  per group — `use_browser`, `use_library`, `use_sandbox`, `use_agent`, `use_memory`, `use_a2ui`. Calling one adds that
-  group's tools to the connection's list, announces `tools/list_changed` once, and returns each tool's name, title and
-  description. Every tool still answers `tools/call` by name; the stateless 2026-07-28 mount and the web app list every
-  tool. `capabilities.tykotech.tool_groups` names the groups; `TTK_MCP_TOOL_GROUPS=false` restores the flat list.
-- **MCP change push.** 2025-era clients get stateful sessions by default (`TTK_MCP_STATEFUL` defaults on), whose
-  standalone stream carries `notifications/tools/list_changed`. Session records (no token or scope) survive a restart in
-  `<TTK_DATA_DIR>/mcp/sessions.json`, so a reconnecting client is told to re-list. A scope change rebuilds that
-  credential's sessions; a revoked credential closes them. A session answers only the principal that opened it.
-- **MCP protocol completeness.** A cancelled call stops the tool; calls past one second send `notifications/progress` to
-  a caller with a `progressToken`, with a total from `browser_run_task`, `sandbox_exec`, `browser_wait_for` and
-  `browser_download`; the stateful mount and stdio push `resources/list_changed` and `resources/updated`
-  (`resources/subscribe` is served); `completion/complete` completes session ids, resource kinds, file ids, share paths
-  and skill names; `tools_withheld` names every tool family; the sandbox is re-probed every 30 s, its tools appearing
-  and disappearing with it. Every tool states `openWorldHint`, and mutating tools state `destructiveHint` and
-  `idempotentHint`. Every `sandbox_`, `agent_`, `a2ui_`, `file_`, `skill_` and `prompt_` tool has a typed `outputSchema`
-  inside `{ result }`.
-- **A library on the data volume:** `file_*` (list, stat, read, write, mkdir, delete, move), `skill_*` (list, get,
-  read_file, put, delete) and `prompt_*` (list, get, put, delete, render) tools; `ttk://share/{path}` and
-  `ttk://skill/{name}` resources; every stored prompt and skill served as a native MCP prompt; `/api/v1/share` routes
-  for binary upload and download. New scopes `files:read` (default) and `files:write` (explicit).
-- **Browser tools.** `browser_network_log`, `browser_console_log` and `browser_har_export` (full URLs and response
-  bodies need the new explicit scope `network:read`); `browser_pdf` and server-made session artifacts;
-  `browser_save_to_share` (`files:write`); `browser_accessibility_snapshot` and `browser_performance`;
-  `browser_request_human`, which hands a session to a person through the live view, offered over HTTP while
-  `TTK_HUMAN_HANDOFF` is on (the default); `browser_file_link` and the public `GET`/`HEAD /api/v1/links/file`, with
-  `TTK_SIGNED_LINKS`, `TTK_SIGNED_LINK_TTL_S` (10–3600, default 3600) and `TTK_SIGNED_LINK_KEY_FILE`.
-  `browser_health.sessions.browser_unresponsive`; navigation events gain `blocked` and `containment`.
-- **Confirmations:** with `TTK_CONFIRM_DESTRUCTIVE` (default on), clients that declare form elicitation are asked to
-  confirm `browser_close_all`, `sandbox_delete`, `file_delete`, `skill_delete`, `prompt_delete`, `a2ui_delete` and
-  `memory_delete`; a refusal is the new tool error `user-declined`. `browser_fill_secret` lets a form-capable client's
-  human choose a permitted secret by name. `browser_run_task` hands its actions to clients that declare
-  `sampling.tools`.
-- **`TTK_ALLOWED_DOMAINS_SCOPE=all`:** with an allowlist, the browser refuses every off-list request before it is sent —
-  subresources, `fetch`/XHR (including `browser_evaluate`), beacons, workers and service workers — and a resolver layer
-  makes off-list names, IP literals and WebSockets unresolvable in a locally launched browser. Allowlist entries a
-  resolver rule cannot express are left out with a startup warning. The default, `documents`, is unchanged.
-- **`TTK_SESSION_OWNERSHIP=owner`** binds each browser session to the principal that created it at every surface; other
-  principals get `unknown-session`, `admin` reaches everything, and `default` is per owner.
-- **External secret providers:** `TTK_API_KEYS_REF` and `TTK_SECRETS_REF` read API keys and browser secrets at startup
-  from HashiCorp Vault KV v2 or 1Password Connect (`TTK_VAULT_ADDR`, `TTK_VAULT_TOKEN_FILE`, `TTK_VAULT_NAMESPACE`,
-  `TTK_OP_CONNECT_URL`, `TTK_OP_CONNECT_TOKEN_FILE`, `TTK_SECRET_PROVIDER_CA_FILE`).
-- **Server identity:** a title, description, website and icon, plus per-credential `instructions`, on `initialize` and
-  `server/discover`; `server.json` (an MCP Registry entry, not published) and the `io.modelcontextprotocol.server.name`
-  image label.
-- **Accounts and sign-in:** user management over `/api/v1/users` and the Users screen (add, scopes, account API keys,
-  disable, password reset, sign-out everywhere; the last enabled administrator cannot be removed); accounts and sign-ins
-  persist in `TTK_DATA_DIR` (`users.json`, `logins.json` with token hashes only); cookie sign-in with
-  `"session": "cookie"` (`ttk_session`, or `__Host-ttk_session` on https) and the problem slug `csrf-failed`;
-  `TTK_LOGIN_TTL_S` (default 604800).
-- **`GET /metrics`** with `TTK_METRICS=true`, readable with the new explicit scope `metrics:read` or `admin`. Startup
-  warns when no enabled account or key holds `admin`.
-- **The built-in model agent.** A text task runs inside the server on an OpenAI-compatible or Anthropic provider: a
-  bounded tool-calling loop over the caller's own taskable catalog, each call re-authorized and passed through the
-  scope, takeover-lock and confirmation checks (`max_steps` 24, `token_budget` 400 000, a 768 KiB transcript), the key
-  redacted from everything the task emits. Providers live in `ttk.db`, edited in System › Agents (which can fetch a
-  provider's model list) or seeded from `TTK_MODEL_PROVIDERS_FILE`; the gateway dials only their `base_url`, with no
-  redirects, and lists a host its `--allow-net` does not cover as `reachable: false` (`no-net-grant`). The new
-  `model:invoke` scope gates naming a provider, and is re-checked before every provider call. `POST /api/v1/agent/tasks`
-  and A2A take `provider` and `model` (a `model` without a `provider` is `-32602 model requires provider`); every task
-  carries `metadata` (`kind`, and for a text task `provider`, `model`, `steps`, `usage`). `GET /api/v1/agent/providers`,
-  `capabilities.tykotech.model`, per-agent settings at `GET`/`PUT /api/v1/system/agents`, and
-  `GET`/`PUT /api/v1/system/model-providers` (`{ seed, store, default, providers }`). `gate:tasks` rule T6 refuses a
-  shipped task that grants or sets a provider-key variable.
-- **SlopLord, the built-in coding agent.** The model agent with a fixed coding prompt and tool list (sandbox, memory and
-  file-share tools, narrowed by the caller's scopes), served as its own A2A agent at `/a2a/agents/sloplord` and as
-  `agent: "sloplord"` on `/a2a` and `POST /api/v1/agent/tasks`. Needs the coding sandbox, a reachable default provider,
-  `agent:invoke`, `model:invoke`, `mcp:invoke` and `sandbox:execute`. It may call `sandbox_delete` only with its owner's
-  approval: the task waits in `INPUT_REQUIRED`, the Agents chat shows **Approve** / **Deny permission**
-  (`POST /api/v1/agent/tasks/{id}/permission`), and the model is told whether the call was denied, timed out (five
-  minutes) or cancelled.
-- **Agent task run logs.** `GET /api/v1/agent/tasks/{id}/log` returns what happened inside a run — provider requests,
-  tool calls and results, approvals, peer requests, state changes — bounded (300 entries, 128 KiB) and kept with the
-  task in `agents/tasks.json`; Agents › Tasks shows it. `GET /api/v1/agent/tasks?workspace_id=<uuid>` lists the tasks
-  that name one coding workspace.
-- **Agent tasks and A2A.** `agent_run_tool` and `agent_list_tasks`; tasks and surfaces persist in `agents/tasks.json`
-  and `agents/surfaces.json` (unfinished work comes back `FAILED` "interrupted by restart" and is never re-run);
-  `TTK_AGENT_TASK_RETENTION_S` (default 86400) and `TTK_AGENT_TASK_TIMEOUT_S` (default 600); each owner runs at most 2
-  of the 4 concurrent tasks. A2A push notifications with `TTK_A2A_PUSH_ALLOWED_HOSTS`, `GetExtendedAgentCard` and
-  `GET /a2a/v1/extendedAgentCard`, and the A2A HTTP+JSON binding at `/a2a/v1`.
-- **A2UI on the v0.9 basic catalog:** Image, Icon, List, Tabs, Modal, Slider, DateTimeInput, ChoicePicker, Video,
-  AudioPlayer and Text variants; `createSurface.theme` and an optional `workspaceId`; the `formatString` and
-  `formatNumber` functions, so a bound input drives computed text; a sandboxed `Html` component served by
-  `GET /api/v1/a2ui/surfaces/{surfaceId}/html/{componentId}`; configured tool actions for buttons (`TTK_A2UI_ACTIONS`).
-  The current specification's basic catalog id is accepted like the older one. `PATCH /api/v1/a2ui/surfaces/{id}` with
-  `{ workspaceId }` attaches a surface to a workspace (`null` detaches).
-- **The coding sandbox:** live shell sessions (`sandbox_session_open`, `_input`, `_read`, `_close`) streamed over
-  `/api/v1/sandbox/sessions`; `sandbox_clone` from an `https://` URL on a host in `TTK_SANDBOX_GIT_HOSTS` or an operator
-  remote in `TTK_SANDBOX_GIT_REMOTES_FILE`; `sandbox_create` can seed from a share folder (`from_share`). An opt-in
-  Docker workspace backend: `TTK_SANDBOX_BACKEND=docker`, `docker-compose.sandbox-docker.yml` and
-  `docker/Dockerfile.sandbox-workspace` — a hardened container per workspace with `NetworkMode: none`; the sandbox's
-  `/healthz` answers `{ ok, backend, clone }`.
-- **MCP Apps, on by default (`control`) wherever the embeds are built.** With `TTK_MCP_APPS`, `TTK_MCP_APPS_ORIGINS` and
-  the optional `TTK_MCP_APPS_DOMAIN`, the gateway serves the live-view, terminal and A2UI embeds and offers
-  `browser_live_view`. The terminal embed's **Attach** streams a shell session and the A2UI embed's **Follow live**
-  renders every new revision, over 30 s single-use tickets minted by the app-only `browser_live_ticket`,
-  `sandbox_session_ticket` and `a2ui_surface_ticket` and redeemed by `/live/{id}/ws`, `/live/terminal/{id}/ws` and
-  `/live/surface/{id}/ws`.
-- **Browser memory and usage.** `GET /api/v1/system/usage` reports each session's browser memory (Chromium's own dump
-  over CDP); `TTK_MEMORY_LIMIT` is the limit the Sessions screen's meters use.
-- **Reporting:** `capabilities.tykotech` gains `sessions.ownership`, `browser.sandboxed`, `sandbox` and `model`; the
-  admin diagnostics report every new switch.
-
-### Changed
-
-- **The web app shows durations and times one way.** Uptime, session idle time and run-log durations read alike
-  (`2 h 5 min`, `3 d 4 h`); relative times (files, skills, prompts, accounts, keys, workspaces) update live; the
-  workspace tree marks each file with its kind's glyph, as Resources does.
-- **Test tiers and CI.** `deno task test:sandbox:docker` runs the Docker-backend proof; `test:container` grants the
-  resolved `docker` path (`resolve:docker`) and no longer needs a `gate:tasks` exemption; CI runs the browser tier once
-  (inside the coverage job, followed by `test:stdio`) and adds a sandbox-tier job; the proxy-environment handshake test
-  now runs.
-- **Dependencies updated.** The MCP TypeScript SDK (`@modelcontextprotocol/server` and `client`) 2.0.0 → 2.4.0,
-  `@modelcontextprotocol/hono` 2.0.2, `hono` 4.13.19, `zod` 4.6.7, and the `@std/*` packages to their latest 1.x. SDK
-  2.4.0 enforces SEP-2243 on the 2026-07-28 HTTP era: every request carries `MCP-Protocol-Version` and `Mcp-Method` (and
-  `Mcp-Name` where the method names a tool, resource or prompt), and `initialize` under a modern header is refused. The
-  SDK's clients send them; nothing changes for the 2025 era or the web app.
-- **Brand: Multi-MCP.** The display name "TykoTech MCP" is now "Multi-MCP" (page title, `serverInfo.title`,
-  instructions, A2A card); the wire name `tykotech-mcp` is unchanged.
-- **The web app is redesigned.** It is built on Web Awesome 3.14 with Lucide icons, in dark and light themes, with a
-  rail of five sections: **Sessions** (session cards with memory, Watch and Close; admin memory meters; the Live View;
-  Workspaces with a file tree, an editor, a live shell and the workspace's A2UI surfaces), **Resources** (one tree of
-  everything the credential reaches, each group with its tools), **Agents** (a **Chat** where every send starts its own
-  task, `#/agents/chat/<task>`, and **Tasks** with each task's run log), **Users**, and **System** (Overview, MCP,
-  Agents, Configuration). Destructive actions confirm in a popover. The Live View's URL field also navigates while
-  nobody holds the session. Every screen but Connect, Sessions and the Live View is a lazy chunk with its own
-  stylesheet; first paint stays under 160 KB of gzip JavaScript and 50 KB of gzip CSS. After a redeploy an open tab
-  whose screen chunk is gone reloads itself once; an unknown route while signed in opens `#/sessions`.
-- **In the default scope an allowlisted browser briefly pauses fetch, XHR and EventSource requests for inspection (about
-  0.5 ms each).** A refused subresource or hint appears in `browser_network_log` as
-  `net::ERR_BLOCKED_BY_CLIENT.Inspector` and in the log at `info` (origin only, rate-limited).
-- **Every coding-sandbox tool names a failure by the sandbox's code in fixed words.**
-- **Finished agent tasks are kept 24 h by default (was 1 h); execution bounds follow the task's kind:** `sandbox_exec`
-  timeout + 150 s, `browser_wait_for` timeout + 30 s, other tools 120 s, text and delegation `TTK_AGENT_TASK_TIMEOUT_S`.
-  The agent card says `extendedAgentCard: true` and lists the HTTP+JSON interface.
-- **`users.json` is schema version 2 with a one-time upgrade;** the bind policy counts user accounts as credentials.
-  Traversal spellings of file ids answer `400` instead of `404`.
-- **`TTK_MAX_BODY_KB` is enforced.** Base images are pinned by digest, and every image and CI run Deno 2.9.7.
-- **`deno task dev`, `stdio` and `doctor` deny FFI first;** `dev` and `stdio` grant the resolved browser and
-  `TTK_FFMPEG`, pin `TTK_BROWSER_PATH` and run with `--no-prompt`. The task gate enforces `--deny-ffi` on each Deno
-  invocation's own flags (rule T4). `deno task test:unit` includes `packages/cli/`.
-- **`test:compose` requires `--tag <t>` and runs images built from this tree;** deployed tags are refused and nothing is
-  pulled.
-- **`deno task build:web` also writes the MCP Apps embeds (`dist/embed_*.html`);** `/assets/embed_*` is not served.
-- **`accept_downloads` applies at run time;** the serializer no longer treats `pointer-events: none` layers as covering;
-  `browser_element_at` and the live view's hover resolve pseudo-element hits.
-- **The coverage gate is 60%** line coverage over `packages/mcp` and `packages/gateway` (was 80%).
-- **The documentation is six pages:** `docs/guide.md`, `docs/security.md`, `docs/development.md` and
-  `docs/reference/{mcp,api,environment-variables}.md`.
-
-### Removed
-
-- **The `healthcheck` CLI subcommand.** The image's `HEALTHCHECK` runs `scripts/healthcheck.ts`, which is unchanged;
-  nothing ran the subcommand.
-- **Cluster mode.** `TTK_CLUSTER_KV`, `TTK_ROLE`, `TTK_NODE_ID`, `TTK_NODE_URL`, the `serve:cluster` task and the
-  `--unstable-kv` flag are gone; the server is one node. **Upgrading:** a deployment that set these variables starts as
-  a single node.
-- **The OAuth resource server.** `TTK_OAUTH_ISSUER`, `TTK_OAUTH_AUDIENCE`, `TTK_OAUTH_JWKS_URL` and the
-  `/.well-known/oauth-*` routes are gone; API keys and accounts authenticate. `jose` is no longer a dependency.
-- **The slim image and the compiled binary.** `Dockerfile.slim`, `scripts/compile.ts` and the `compile`,
-  `build:image:slim`, `test:compile` and `test:container:slim` tasks are gone; one image ships.
-- **The ACP agent runner.** `docker-compose.agents.yml`, `docker/Dockerfile.agent-runner`, the `acp` command and task,
-  the `agent_prompt` tool, the `TTK_AGENT_BRIDGE_*`, `TTK_AGENT_DEFAULT`, `TTK_AGENT_AUTH_METHOD` and
-  `TTK_AGENT_MCP_URL` variables and delegated `ttkd_` bearers are gone. Text tasks run on the built-in model agent.
-- **`docker-compose.sandbox.yml`.** The coding sandbox runs in `docker-compose.yml`, which mounts
-  `secrets/ttk_sandbox_token` read-only into the gateway and the sandbox. The gateway no longer `depends_on` the
-  sandbox: it starts without it and offers the sandbox tools while the sandbox answers. **Upgrading:** drop
-  `-f docker-compose.sandbox.yml` from your command and run `deno task setup` once before `docker compose up -d`.
-- **The `admin:generate` task.** `setup` creates the administrator; `doctor --new-admin <user> --force` replaces one.
-- **The old documentation tree and the hand-maintained SBOM** (`docs/guides/`, `docs/concepts/`, `docs/design/`,
-  `docs/index.md`, `docs/reference/sbom.md` and its CycloneDX file); `deno.lock` and the digest-pinned images are the
-  inventory.
-
-### Fixed
-
-- **A button's accessible name no longer comes from the last tooltip shown on it.** The shared tooltip stayed linked
-  through `aria-labelledby`, which outranks `aria-label`, so the Agents send button was announced as "Loading the
-  targets…" after the targets had loaded. The tooltip still shows; names come from the elements themselves.
-- **The agent run log's bounds count UTF-8 bytes.** Its 128 KiB per task and 4 KiB per value were measured in UTF-16
-  code units, so non-ASCII text could pass them up to three times over. Clipped text, there and in the model loop, no
-  longer splits a character.
-- **The disk budget's entry cap is shared honestly across the share and the recordings:** every entry the first walk
-  visits, links included, is spent before the second starts.
-- **A2A errors say the same thing on every binding, as A2A 1.0 specifies.** Cancelling a finished task answered `409`
-  over HTTP+JSON but a bare `400` with no detail on `/api/v1/agent/tasks/{id}/cancel`. Now every binding takes its
-  status from the spec's table (`400` here) and gives the runtime's message:
-  `Task cannot be canceled: it has already ended (completed)`. HTTP+JSON errors are `google.rpc.Status` bodies with an
-  `ErrorInfo` reason, and JSON-RPC errors carry the same `ErrorInfo` in `data`. An unconfigured extended card is
-  `-32007`, and a scope the runtime refuses is `403` over HTTP.
-- **The takeover lock is proven over the whole catalog.** A test now walks every mutating tool and requires
-  `human-has-control` while a person holds the session, so a new tool cannot skip the check. `tools_withheld` no longer
-  lists `human-has-control` as a possible reason: the lock refuses a call, it never hides a tool.
-- **`last_input_at` reports a person's live-view input.** Nothing set it, so `browser_get_session` and
-  `browser_list_sessions` always answered `null`, and an agent waiting out `human-has-control` could not tell a person
-  at work from one who walked away.
-- **Closing a browser on Windows no longer leaves its processes running.** The kill reached only the spawned process, so
-  the browser's helpers (one holding the debug port) survived every close that skipped CDP `Browser.close`; the launcher
-  now sends `Browser.close` first. A launch that never opens its debug port can still leave Edge running on Windows
-  ([development](docs/development.md#test-tiers)).
-- **A live viewer whose browser crashed gets a `bye` the web app understands.** It carried `reason: browser-crashed`,
-  outside the wire's three reasons, so a strict client dropped it; it now says `session-closed` after the
-  `browser-crashed` error frame.
-- **The image's health check runs with `--deny-ffi`,** like every other Deno command the images run.
-- **Messages and docs match the code.** The Host-refusal warning names `400 host-forbidden`; setup's AppArmor error no
-  longer says the gateway waits for the sandbox; `network:read` is described as what it gates (full URLs and response
-  bodies, not headers); the signed-links default no longer mentions a single node; `docs/` was checked line by line
-  against the code.
-- **The origins tests clean up after themselves** instead of leaving about 15 folders in `tests/.scratch` per run.
-- **A memory reading no longer outlives its browser.** A dump in flight when its session or the gateway closed waited
-  out its 10 s timeout; it now ends when the browser does.
-- **The CDP client's real-browser tests run.** They sat in the unit tier, which grants no browser, so they always
-  skipped, and failed the coverage job under `BUA_REQUIRE_BROWSER`; they now run in the browser tier.
-- **The coding sandbox starts on AppArmor hosts (Ubuntu, Debian; AppArmor 4 included).** Docker's `docker-default`
-  profile denies every mount, so bubblewrap could not build a cage. The sandbox now runs under `tykotech-sandbox`
-  (`docker/apparmor-sandbox`): `docker-default` with only that denial lifted, pinned to the 3.0 policy ABI.
-  `deno task setup` installs and loads it through `sudo` on an AppArmor host, and when it cannot, exits 1 naming
-  AppArmor as the cause, with the commands to run by hand. **Upgrading:** on an AppArmor host, run
-  `deno task setup --only apparmor` before the next `docker compose up`. Hosts without AppArmor need nothing.
-- **API-key reload works in the containers.** `docker/seccomp-chromium.json` lacked `inotify_init1`, so the key-file
-  watcher never started under the stack's profile and a key added to the file waited for a restart.
-- **`a2ui_publish` accepts specification clients.** A message sent as JSON text, without `version`, or naming the A2UI
-  basic catalog's id now publishes; a refusal names the field and the closest message shape instead of `Invalid input`.
-  `a2ui_delete` and `a2ui_publish` on a missing surface answer `invalid-arguments: you have no A2UI surface "<id>"`, and
-  store refusals carry their own words.
-- **`browser_wait_for` with `selector` or `text` never matched a page no tool had read yet.** The search now requests
-  the document first (`browser_find` and `browser_verify_locator` share it).
-- **`browser_verify_locator` with a bare `id`, `testid` or `name` value counted plain-text matches;** a bare value now
-  means its selector (`#username`, `[data-testid="…"]`, `[name="…"]`).
-- **A read-only browser tool with no default session answered `no session with id default`;** it now says the default
-  session is created by the first tool that opens a page (same `unknown-session` code).
-- **Every tool: a value sent as JSON text where the schema wants a number, boolean, object or array** (`{"limit": "5"}`)
-  is read as the value it spells and validated again, instead of failing with `expected number, received string`.
-- **A late `browser_run_task` answer for a replaced run no longer drives the new run.**
-- **A HEAD on `/api/v1/sessions/{id}/files/{fileId}` releases the file at once**; it held the file lease until the
-  session closed.
-- **Live View: a ticket refused as `unknown-session` ends the view at once**, with one way back, instead of retrying for
-  ten minutes.
-- **The control plane runs Zod `jitless` from its entry**, so the first Live View no longer reports a `script-src eval`
-  violation.
-- **`browser_head` reports refused, TLS and DNS failures as `refused`, `tls` and `dns`** instead of `protocol`.
-- **Diagnostics `hasAdminUser` is `true` only when an enabled account holds `admin`.**
-- **Sign-out clears the cookie even if the server cannot end the session and is never rate-limited;** share uploads keep
-  their content type, so binary files no longer fail as invalid JSON; `/api/v1/auth/me` is not cacheable.
-- **`browser_element_at` answered `none` under `pointer-events: none` covers, icon `::before` glyphs and stretched
-  links; `browser_health` reported a wedged Chromium healthy; `accept_downloads` was always unsupported.**
-- **A `sandbox_exec` submitted as an A2A or REST task is no longer cut at 120 s.** The sandbox client keeps
-  `file_timeout` and `file_failed` instead of reporting `unavailable`.
-- **`deno task stdio` can launch a browser when an MCP client starts it.**
-- **Finished agent tasks no longer hold the task caps for their retention.**
-- **`browser_wait_for` with `until: { dialog: true }` arms dialog handling while it waits,** so the dialog it reports is
-  held and `browser_handle_dialog` can answer it by the returned `dialog_id`; before, the policy answered it first and
-  the event carried an empty id.
-- **The sign-in form sends the password exactly as typed** (leading and trailing spaces included) and asks for the
-  password instead of sending a bare username as an API key.
-
 ## [0.2.0] - 2026-09-10
-
-### Breaking
-
-- **A scheme-less `TTK_SECRETS` `domains` pattern now covers `https:` only (SEC-FH-23, D-063).** The secret pin is
-  evaluated by the secret-scoping rule instead of the navigation one, so a pattern like `"bank.example.com"` no longer
-  permits the credential over plaintext `http:`. A secret that genuinely belongs on a plaintext host needs an explicit
-  `http://host` pattern. The full entry — what was reachable before, and why — is under **Security** below; it is
-  repeated here because it is the one change in this release that can break a working deployment without any code change
-  on your side.
-
-- **`task` must now be named to be held: the autonomous loop is no longer in the default grant (SEC-01b, D-024).**
-  `browser_run_task` drives the browser by itself, spending the caller's model and acting without a per-action
-  confirmation — a different grant from ordinary tool use, which is why D-024 gave it its own scope. Until 0.2.0 every
-  default-grant site handed it out anyway, so that separation described intent rather than behaviour. **What is removed,
-  and from whom:** `task` moves from `DEFAULT_SCOPES` to `EXPLICIT_SCOPES`, so a credential whose record omits `scopes`
-  no longer holds it, and neither does the anonymous loopback principal or the stdio mount unless `TTK_ANON_SCOPES`
-  names it. An OAuth token that _names_ `task` in its scope claim still receives it — that is the explicit grant, not a
-  hole. **The remedy is one flag:** `deno task doctor --new-key <id> --scopes mcp:invoke,task`, or
-  `deno task doctor --new-key-set <prefix>`, which mints one single-scope key per scope and therefore already includes a
-  `task`-only key; for stdio and loopback, name it in `TTK_ANON_SCOPES`. Nothing else about a credential changes and no
-  tool name or parameter moves; a principal that never used `browser_run_task` sees only that the tool is absent from
-  `tools/list`. This is the intended effect rather than a side effect — nobody ever chose to grant autonomous browser
-  control — and the version stays 0.2.0 deliberately: an honest breaking minor rather than a 1.0.0 bump.
-
-- **`browser_evaluate {frame_id}` compiles an EXPRESSION on the repaired same-process frame path, so a multi-statement
-  program that used to be accepted there is now a syntax error (E-75, D-054).** The E-75 repair — see **Security** and
-  **Fixed** — moved that one path from a receiver-less `Runtime.evaluate` to a `Runtime.callFunctionOn` against a handle
-  on the frame's own `window`. The tool's contract has always said it evaluates an expression, and now it does so
-  everywhere; until this release a _program_ aimed at a same-process child was accepted, because it was running in the
-  top document, where the old call shape allowed one. **Measured:** `const a = 1; a + 1` answers `ok: false` with a
-  `SyntaxError` in a same-process child frame and `ok: true, value: 2` on the top document. **The remedy is one
-  wrapper:** `(() => { const a = 1; return a + 1; })()`. **Who is affected:** callers passing multi-statement text with
-  a `frame_id` naming a same-process child. Two paths are untouched and stay byte for byte what 0.2.0 sent — the focused
-  top document, including when it is named by its own frame id, and every out-of-process frame. This is a breaking
-  _evaluation-shape_ change, not an authorization one; the release still carries exactly one breaking authorization
-  change, the `task` scope above. It cannot regress a correct client, because what it replaces was an evaluation in a
-  document the caller did not ask for.
-
-### Specified and not built
-
-Two things a reader of this release could reasonably have expected to exist — one because the requirement asked for it
-and the discovery block reads as though it shipped, one because four shipped documents said it was enforced. They are
-listed here rather than left to be found on the wire.
-
-- **`browser_get_state` accepts no `since_token`, and answers no `{changed: false}` (D-050).**
-  `needed-browser-functions.md` §1.2 asked for a diff mode alongside `state_token`, as a P0 item; `state_token` ships
-  and the diff does not. The owner recorded it as a deferral on 2026-09-10 rather than building it, because the need it
-  exists for — a settle loop that cannot tell "unchanged" from "changed back to the same element count" — is met by
-  three shipped mechanisms: the **`dom.settled` event**, whose `token` is the `state_token` a read would return at
-  settle and which costs no poll at all; **`browser_wait_for {until: {state_token_changes: '<token>'}}`**, which blocks
-  until the table moves; and **comparing `state_token` client-side**, which is one string equality, and from which
-  `indices_stable` is computable because both halves of the token are on the wire. **What is not met is the saving**: a
-  poll that finds nothing changed still pays a full DOM build and a full state payload, which is §1.2's own argument for
-  the diff. `capabilities.tykotech.state_token`'s `indices_stable: true` describes the token's format, not a server-side
-  operation. The plan's acceptance row `AC-P0-12` is retired on this rationale; `SPECS/API-CONTRACT.md` §7.2 is the
-  contract and D-050 carries the reopen trigger — ADM reporting the client-side comparison insufficient.
-- **`TTK_MAX_BODY_KB` is parsed and never read, so no REST request body is capped (G-8).** The limits tables in
-  `SPECS/API-CONTRACT.md`, `SPECS/BACKEND.md`, `docs/reference/api-endpoints.md` and
-  `docs/reference/environment-variables.md` presented a 256 KiB REST cap as a control in force; it is not, and they now
-  say so. The one body bound actually enforced is the MCP adapter's own 4 MiB default on `/mcp` (E-06), which cannot be
-  overridden on the published adapter version. Bound REST bodies at your reverse proxy if you need one. Wiring the value
-  in would be a behaviour change, which this release does not make; the reopen trigger is in `SPECS/API-CONTRACT.md` §7.
-
-### Security
-
-- **Fixed: a domain-pinned secret could be typed at origins the pin was supposed to exclude — `about:blank`, `data:`,
-  `blob:` and plaintext `http:` (SEC-FH-23, D-063).** **Read this if you configure `TTK_SECRETS` with `domains`.** The
-  pin was evaluated by the **navigation** policy predicate instead of the secret-scoping one. That predicate exists to
-  answer "may the agent go here", and it deliberately allows three classes of URL before it consults any allowlist:
-  `about:blank` and the `chrome://newtab` spellings, `data:` and `blob:` unconditionally, and — for a pattern written
-  without a scheme — `http:` as well as `https:`. Used as a credential pin it therefore **failed open**, and this was
-  measured through the shipped `browser_fill_secret` handler with a secret pinned to one host: the credential was typed
-  at `about:blank`; at a `data:` document; at `blob:https://<attacker-origin>/…`, **with the audit ledger recording the
-  spend at the attacker's origin**; and over plaintext `http` to the pinned host. `browser_type`'s `<secret>`
-  placeholder took the same path. It was reachable without any exotic step: a page can navigate **itself** to a `blob:`
-  URL of its own origin, and from that moment the pin stopped applying to it.
-
-  **`browser_get_state` amplified it rather than merely permitting it.** `available_secrets` resolves through the same
-  predicate, so on such a page the server actively **told the model** the pinned credential was usable there. Both
-  consumers are corrected at the one shared predicate, so the advertisement and the pin cannot disagree.
-
-  **What changes for an operator.** The pin is now `urlMatch(url, pattern, 'secret')`: a scheme-less pattern covers
-  **`https:` only**, and the match fails closed on a host-less, unparseable or new-tab URL, so `about:blank`,
-  `about:srcdoc`, `data:`, `blob:` and `javascript:` are refused for any pinned secret. **A pattern such as
-  `"domains": ["intranet.corp"]` no longer permits `http://intranet.corp/` — that is the intended narrowing, and it is
-  the one change that can break a working deployment.** The remedy is one character-for-character edit:
-  `"domains": ["http://intranet.corp"]`, the explicit escape hatch of the matcher's scheme rule, which still works and
-  now says out loud that a credential is permitted over plaintext. Ordinary `https` pins are unaffected, including
-  wildcard (`*.corp.example`), port and `www.` forms, and an **unpinned** secret — `domains` absent or empty — is
-  unchanged, as is `browser_fill_secret`'s existing refusal of one.
-
-  **Second half, same finding.** `browser_fill_secret`'s cross-origin confinement compared `URL.origin` strings, and
-  that accessor answers `"null"` for **every** opaque origin — so an `about:blank` top document and a `data:` child, two
-  different opaque origins that cannot script each other, compared **same-origin**. It now uses the same fail-closed
-  predicate as `browser_get_html`'s cross-origin gate, under which an origin that cannot be named counts as a different
-  one. Everything SEC-07 already got right is unchanged: the pin is still taken against the **live** frame URL read
-  immediately before the dispatch, the stale-`state_token` refusal still fires before any URL is read, and the refusal
-  codes are the same.
-
-  **Not introduced by this release** — the defect predates it and lives in files this release does not otherwise touch.
-  There is no configuration that mitigated it: an operator could not write a pattern that excluded `blob:`.
-
-- **Reading a `browser_get_html` frame whose origin differs from the top document requires the `evaluate` scope, and is
-  audited (D-055, D-056, D-058).** The tool returns a document **verbatim** — it is the documented exception to the
-  password-masking predicate — so pointing it at a frame extends that verbatim read to any frame the caller names, and a
-  login or payment frame is exactly where a `value=` on a password input, a CSRF token in a hidden field or a bearer
-  token rendered into markup lives. A **same-origin** frame needs nothing beyond the grant a principal already holds —
-  and what that does and does not extend is stated precisely rather than waved at. It **is** an extension: a child
-  frame's serialized markup was not reachable by any unscoped route before, because the top document's `outerHTML` does
-  not serialize a child's document, and a verbatim frame read discloses things `browser_get_state` masks or omits — a
-  `value=` attribute and a hidden CSRF token among them (measured). It is bounded in the direction that matters: the
-  disclosure is of **serialized markup**, so a value a user typed lives in the live `.value` property and does **not**
-  appear. The acceptance rests on the documented masking exception and on the origin boundary, not on the claim that
-  nothing is conferred. A **cross-origin** frame needs `evaluate`, the scope that already governs reaching another
-  origin's content, and writes one `read-frame-html` audit row carrying the frame id, the **origin** (scheme, host and
-  port — never the path or the query), the size returned and the outcome. It never carries a document byte, a prefix of
-  one or a digest of one. That size, `result_bytes`, is **UTF-8 bytes** of the HTML actually carried back — the same
-  unit the `evaluate` rows it shares the column with have used since B2.8, because one ledger column that meant
-  characters in some rows and bytes in others would be unreadable. The result's `returned_length` is **characters** of
-  the same text, in the units the rest of this tool's contract uses. Neither counts the truncation notice: that is the
-  server's own boilerplate, and counting it would make the ledger overstate what left the page.
-
-  **The gate is a per-call check inside the handler, not a scope on the catalog entry, and that is deliberate.** A
-  catalog scope removes the tool from `tools/list` entirely, which would have taken the **top-document** read away from
-  every principal that has it today — a removal, not an extension. `browser_get_html` is therefore still listed and
-  still callable for every `mcp:invoke` principal, and nothing about the default `browser_get_html {}` call changed.
-
-  **Origin decides, never process-ness.** Chromium's site isolation keys on scheme+site and ignores the port, so a
-  cross-origin frame is routinely in the _same_ renderer as its parent; a gate written on "is this frame out-of-process"
-  would have handed an unscoped principal a cross-origin document. Both URLs are read live from the frame tree at the
-  moment of the call rather than from the last capture. An origin that cannot be named — `about:blank`, `about:srcdoc`,
-  a `javascript:` frame, an empty URL — is treated as **cross-origin** and requires the scope; this is stricter than the
-  web platform, where a `srcdoc` frame inherits its parent's origin, and is the direction an unknown must fail in. The
-  focused top document is unaffected and stays readable on `about:blank` as before.
-
-  **The refusal is `scope-required` and never names the scope** — an error message is a probe result, so the _tool
-  description_ documents the requirement instead. Every refusal on the frame path is raised before the extraction
-  exists, so a refused read cannot return a byte of the top document; there is a test per refusal condition asserting
-  exactly that.
-
-  **The origin is checked against the document that answered, not against the one the frame tree named (SEC-FH-17).** A
-  frame's origin read from `Page.getFrameTree` is five CDP round trips older than the bytes, and a frame that commits a
-  new document in that window — an SSO hop, a `meta refresh`, an ad rotation, a link the caller itself clicked — would
-  have answered with another origin's markup under a verdict computed from the URL it used to have, on the default grant
-  and with no ledger row. The extraction therefore returns `location.origin` **beside** the HTML, out of the same
-  receiver on the same round trip, and the gate is decided from that: there is no window between the check and the use
-  to navigate in, rather than a smaller one. A frame that answers without it is refused rather than read. The same value
-  is what the audit row's `origin` now records, so the ledger names the document whose bytes were handed over. A read
-  refused by this second check writes **no** row, like every other refusal: nothing privileged reached the principal.
-
-  **The origin is read off the frame's own `Document`, which is where the unforgeability actually lives.** `location` is
-  an **own, non-configurable** property of a `Document` — redefining it throws, and patching `Document.prototype` loses
-  to the own property — so the value the gate decides from is one a page cannot shadow, redefine or proxy. That the
-  _value_ is unforgeable was never the whole claim, and this release states the other half rather than relying on it:
-  the **handle** the value is read from is one the browser resolved (`DOM.resolveNode` on the owner element's pierced
-  `contentDocument`), with no page-controlled accessor between the server and the document it names. A page still
-  chooses its own **content** — `outerHTML` is whatever it exposed, and that is the documented exception to masking —
-  but it does not choose the origin that content is attributed to, and therefore cannot suppress, misdirect or mint the
-  ledger row for its own document.
-
-- **`browser_get_html`'s size cap is enforced by the server, so a page cannot choose how much it returns (SEC-FH-24,
-  D-062).** The 200 000-character cap moved into the page during this release for the bandwidth (D-057), and for that
-  window it was also the **only** thing bounding the answer. The in-page extraction reads exactly `h.length` and
-  `h.slice(0, limit)` off whatever `documentElement.outerHTML` returned, and `outerHTML` is an ordinary configurable
-  accessor — so a getter returning an object with its own `length` and `slice` satisfied the extraction and chose the
-  payload. Measured through the shipped handler in a real Chromium: **20 000 034 characters delivered in 564 ms**
-  through `browser_get_html {}` — the default call, no `frame_id`, no scope required — reported back as
-  `length: 200001, truncated: true`. The tool's own description, which the model reads at runtime, said "truncated at
-  200000 characters"; against such a page it was false, as were `length`, `truncated` and `returned_length`.
-
-  **What changed.** The server re-clamps what it received, out of the string it is holding, before the value leaves the
-  read: `returned_length` is the length of the text block and can no longer exceed the cap, and `truncated` is
-  `returned_length < length` rather than a comparison against a bound the page was trusted to have applied. **The
-  in-page slice stays** — it is still why an honest 40 MB document never crosses the CDP channel, which is the whole of
-  D-057's win; it is simply no longer the thing that enforces anything.
-
-  **`length` is floored, not replaced**, so F-3 is untouched: it stays the document's **true** character count wherever
-  the page reports one truthfully, because an honest renderer always reports at least what it sends. A page that
-  under-reports its own size to make an over-limit payload look bounded has its claim replaced by the number of
-  characters that actually arrived, and the field then reads as "at least this many". It can never be smaller than
-  `returned_length`. A page can still over-state `length` — that is not checkable without transferring the whole
-  document, which is the cost the in-page slice exists to avoid — and it changes no resource decision and no
-  authorization. A reported length that is not a character count at all (`NaN`, `Infinity`, negative, non-integer) is
-  refused as the existing "the frame returned no document" error, naming the frame and carrying no byte of what the
-  frame answered with. **No CDP round trip was added on any path**, and the default call still spends exactly
-  `[Page.getFrameTree, Runtime.evaluate]`.
-
-- **Every `browser_evaluate {frame_id}` audit row written before this release names the wrong document when that frame
-  was a same-process child (E-75).** An expression aimed at such a frame ran in the **top** document while the
-  `frame_id` and `origin` the caller asked for were echoed back on the result and written into the ledger — so a
-  deployment reviewing that ledger to find out where privileged code ran was told, and was told wrong. **Those rows
-  cannot be corrected after the fact** and should be read as naming the tab's **top** document wherever their `frame_id`
-  is a same-process child frame; the frames that were never affected are the focused document and every out-of-process
-  frame, each of which already _is_ its own session's default execution context. This is an **audit-integrity** change,
-  and it is why the repair is called out here and not filed as a correctness fix. The _disclosure_ impact is bounded,
-  though **not** by top-document access — the same-origin policy means reaching the top document does not reach a
-  cross-origin child — but by capability class: the `evaluate` scope has reached a cross-origin frame's own main world
-  since B2.7 wherever that frame happened to be out-of-process, so the repair removes a limitation that depended on
-  Chromium's process allocation rather than on any boundary this server draws. **`browser_fill_secret` is not affected
-  and never was**: it resolves a frame only to read that frame's own live URL for the SEC-07 domain pin, and types on
-  the element node the index table resolved. The repair also changes two observable behaviours on the repaired path —
-  see **Breaking** for the expression-versus-program change, and **Fixed** for the full account and the `timeout` half.
-
-- **`admin` is in the default grant, and 0.2.0 put two new surfaces behind it. Recorded as an accepted risk (D-051).** A
-  key record that omits `scopes` holds `admin`, as do the anonymous loopback principal, every stdio client, and every
-  key `doctor --new-key <id>` mints without `--scopes`. This release added the **unfiltered, cross-principal
-  `browser_audit` read** and the **`GET`/`PUT /api/v1/live/origins` overlay** to that scope, so on an unconfigured
-  deployment a default credential holds both. The ledger carries no secret value, length or prefix —
-  `SPECS/SECURITY-AUTH.md` §7.4 is that contract — so what an unfiltered read discloses is metadata about other
-  principals' credential use, not a credential. It stays in the default grant deliberately: unlike `task`, `admin` has
-  gated destructive session control since 0.1.0, so moving it would break far more than the `task` change did, and
-  **0.2.0 carries one breaking authorization change, not two**. The remedy is the same one flag —
-  `deno task doctor --new-key <id> --scopes mcp:invoke,view:watch,view:control` mints a key without it, `--new-key-set`
-  mints one single-scope key per scope, and `TTK_ANON_SCOPES` governs the credential-less mounts.
 
 ### Added
 
@@ -1119,53 +923,135 @@ listed here rather than left to be found on the wire.
   cluster). `browser_click` appends the download it detected. Downloads keep the logged-in browser's cookies; files live
   as long as the session.
 
-### Fixed — the Live View can be left watching (B6, D-052)
+### Changed
 
-The container acceptance verification drove the shipped image in a real browser and then **left it idle**, which no
-earlier pass had done. Six defects fell out; five are fixed here, plus three more found by the audit that followed. All
-of them are in the bundled SPA and the socket that feeds it — none is in the MCP surface, the tool wire, or the
-container's security posture.
+#### Breaking
 
-- **A viewer that only watched was disconnected every 45 seconds (F1).** The server's keep-alive is an application-level
-  JSON `ping`, not a WebSocket control frame, so the browser never answered it, and the SPA discarded it deliberately.
-  The liveness timer was refreshed only by an inbound message, so a client that was _watching_ rather than _driving_ had
-  no way to stay alive and was closed as unresponsive on a fixed timer. **`{type:'pong'}` is now a member of the client
-  message union** and the SPA answers every ping with it. The reap deadline is now evidence-based: **300 s** until a
-  socket proves it can answer, **45 s** after that. A client that never pongs — ADM's own page, any non-browser socket
-  consumer, a 0.1.0 client — gets the long window; one that has ponged and then goes quiet is genuinely gone and its
-  connection slot is freed promptly.
-- **The disconnect overlay stacked, and Reconnect stopped being clickable (F2).** Each drop appended another full-stage
-  overlay; the topmost one intercepted every click meant for the button underneath, so the only way back was a full
-  document reload. There is now **one overlay**, replaced in place.
-- **A dropped view now keeps trying for ten minutes, not for eight attempts (F2, F3).** With exponential backoff the old
-  budget gave up after about a minute — shorter than a laptop coming off standby or a server restart. The window resets
-  on every good connection. When it does run out, the view says **`Session and recovery window expired`** and offers
-  **Start a new session**, because by then the ticket is dead and the session behind it may have been reaped. A `429` on
-  the ticket mint now imposes a cool-off (honouring `Retry-After`) instead of retrying into a cap the principal has
-  already hit.
-- **The page's own CSP blocked the page's own layout (F4).** `style-src 'self'` blocks style _attributes_, so the viewer
-  shell's `display:flex` never applied, costing a flex column and leaving ~105 px of dead space under the canvas plus a
-  console error on every load. The declaration moved to a class in `app.css`.
-- **`frame-ancestors 'none'` is now actually in force (F5).** It was declared only in a `<meta>` CSP, which **browsers
-  ignore** for that directive, so the page holding a live credential in memory was framable. `GET /` now sends it as a
-  response header alongside `X-Frame-Options: DENY`.
-- **`/favicon.ico` no longer answers `401` with an OAuth challenge (F6).** The catch-all bearer gate runs ahead of
-  routing, so the request every browser makes on its own put an auth error in the console of every page load. It is now
-  a public path answering `204` with no body. The broader deviation — unknown paths answer `401`, where
-  `SPECS/API-CONTRACT.md` said `404` — is **recorded rather than changed**, and the document now describes what the
-  server does and why; see D-052.
-- **Three defects found by the audit that followed.** A `createImageBitmap` still in flight when the viewer was
-  navigated away painted into a detached canvas and leaked its decoded bitmap; nothing ordered concurrent decodes, so an
-  older frame could paint over a newer one; and the tab list overwrote the address field while the user was typing in
-  it, where the state handler already guarded against exactly that.
+- **A scheme-less `TTK_SECRETS` `domains` pattern now covers `https:` only (SEC-FH-23, D-063).** The secret pin is
+  evaluated by the secret-scoping rule instead of the navigation one, so a pattern like `"bank.example.com"` no longer
+  permits the credential over plaintext `http:`. A secret that genuinely belongs on a plaintext host needs an explicit
+  `http://host` pattern. The full entry — what was reachable before, and why — is under **Security** below; it is
+  repeated here because it is the one change in this release that can break a working deployment without any code change
+  on your side.
 
-`packages/web` was scoped out of this delivery by D-A7, so F1, F2, F4 and F5 are **pre-existing 0.1.0 defects rather
-than regressions** — they survived because no earlier pass stood the SPA up and watched it idle. F3 is the one
-interaction the delivery caused, and neither reading of it is quite true: the per-principal connection cap had been
-published since 0.1.0 and enforced by no code until B2, so enforcing a documented promise turned a latent client defect
-into a visible one.
+- **`task` must now be named to be held: the autonomous loop is no longer in the default grant (SEC-01b, D-024).**
+  `browser_run_task` drives the browser by itself, spending the caller's model and acting without a per-action
+  confirmation — a different grant from ordinary tool use, which is why D-024 gave it its own scope. Until 0.2.0 every
+  default-grant site handed it out anyway, so that separation described intent rather than behaviour. **What is removed,
+  and from whom:** `task` moves from `DEFAULT_SCOPES` to `EXPLICIT_SCOPES`, so a credential whose record omits `scopes`
+  no longer holds it, and neither does the anonymous loopback principal or the stdio mount unless `TTK_ANON_SCOPES`
+  names it. An OAuth token that _names_ `task` in its scope claim still receives it — that is the explicit grant, not a
+  hole. **The remedy is one flag:** `deno task doctor --new-key <id> --scopes mcp:invoke,task`, or
+  `deno task doctor --new-key-set <prefix>`, which mints one single-scope key per scope and therefore already includes a
+  `task`-only key; for stdio and loopback, name it in `TTK_ANON_SCOPES`. Nothing else about a credential changes and no
+  tool name or parameter moves; a principal that never used `browser_run_task` sees only that the tool is absent from
+  `tools/list`. This is the intended effect rather than a side effect — nobody ever chose to grant autonomous browser
+  control — and the version stays 0.2.0 deliberately: an honest breaking minor rather than a 1.0.0 bump.
+
+- **`browser_evaluate {frame_id}` compiles an EXPRESSION on the repaired same-process frame path, so a multi-statement
+  program that used to be accepted there is now a syntax error (E-75, D-054).** The E-75 repair — see **Security** and
+  **Fixed** — moved that one path from a receiver-less `Runtime.evaluate` to a `Runtime.callFunctionOn` against a handle
+  on the frame's own `window`. The tool's contract has always said it evaluates an expression, and now it does so
+  everywhere; until this release a _program_ aimed at a same-process child was accepted, because it was running in the
+  top document, where the old call shape allowed one. **Measured:** `const a = 1; a + 1` answers `ok: false` with a
+  `SyntaxError` in a same-process child frame and `ok: true, value: 2` on the top document. **The remedy is one
+  wrapper:** `(() => { const a = 1; return a + 1; })()`. **Who is affected:** callers passing multi-statement text with
+  a `frame_id` naming a same-process child. Two paths are untouched and stay byte for byte what 0.2.0 sent — the focused
+  top document, including when it is named by its own frame id, and every out-of-process frame. This is a breaking
+  _evaluation-shape_ change, not an authorization one; the release still carries exactly one breaking authorization
+  change, the `task` scope above. It cannot regress a correct client, because what it replaces was an evaluation in a
+  document the caller did not ask for.
+
+#### Other changes
+
+- **`browser_head` is withheld, and refuses if called anyway, where the browser has its own proxy (SR3-M2).** This
+  server's HEAD is a server-side `fetch` and follows the process `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`; the browser
+  follows Chromium's proxy flags. A deployment configuring both got two different network paths from one tool surface,
+  and the tool's answer might not describe what the browser would fetch. From 0.2.0, any proxy flag in
+  `TTK_BROWSER_ARGS` (`--proxy-server`, `--proxy-pac-url`, `--proxy-auto-detect`, `--no-proxy-server`,
+  `--proxy-bypass-list`) withholds the tool from `tools/list` and makes a direct call answer
+  `feature-unavailable {feature: 'egress'}` naming the flag and the remedy — the handler holds the control too, because
+  one that lives only in the tool list is one an out-of-band call walks past. **This is a deliberate behaviour change in
+  a minor release**: a deployment with a browser proxy that saw `browser_head` listed will not any more. It refuses
+  rather than compares because a Chromium proxy list and the `HTTP_PROXY` family are different configuration languages,
+  and it cannot simply read the process side — Deno proxies this `fetch` whether or not `--allow-env` names those
+  variables, measured, while `Deno.env.get` throws `NotCapable` under the shipped grant. Configure the proxy in one
+  place: give the process the proxy environment and remove the Chromium flag, or bound both paths with a network-level
+  egress control. See `SPECS/DECISION-REGISTER.md` D-049.
+
+- **Every key a human sends through the live view now arrives with a real `keyCode`.** It arrived as `0` before, on
+  every keystroke: the Live-View path forwarded `{key, code}` and set no `windowsVirtualKeyCode`, so a page switching on
+  `event.keyCode` — most pages with a keyboard shortcut, and every `Enter`-to-submit handler predating `event.key` — saw
+  nothing it recognised. The server now resolves each key through the same tables the agent's own typing path has always
+  used, so what a human does through the socket is reproducible by the tools with the same events. `Enter` carries its
+  carriage return (which is what makes `keypress` fire), a chord suppresses insertion, and `input.key` gains optional
+  `windowsVirtualKeyCode`, `location` and `autoRepeat` for a client that wants to override any of it. A key name this
+  server cannot describe is now **answered** rather than dispatched with `keyCode: 0`.
+- `modifiers` accepts an array (`["ctrl","shift"]`) as well as the bitmask, additively; an empty array is legal and
+  means no modifiers.
+- **The server now refuses to start on a `TTK_ALLOWED_ORIGINS` entry that could never match.** The comparison is against
+  `new URL(origin).hostname`, so an entry carrying a scheme or a port — `https://app.example:3000`, which is what you
+  get by copying an address bar — matched nothing at all, silently, and every browser call was refused with a 403 that
+  could not be traced back to this list. The refusal names the entries and prints the corrected list, and
+  `deno task doctor` reports the same fault before a restart does. The deployments this breaks are exactly the ones
+  whose origin policy already did nothing.
+- **The server also refuses to start when `TTK_DATA_DIR` contains the Chromium or ffmpeg executable it is granted
+  `--allow-run` for.** A writable data root holding an executable this process may run turns a write primitive into an
+  execute primitive, which is a different class of exposure from anything the data itself carries.
+- **Breaking for one field's content, not its shape: the live view no longer receives a page's query string or
+  fragment.** The `state` message and every entry in a `tabs` list now carry **origin plus path** instead of the full
+  navigation URL. The message types and their `url: string` fields are unchanged, so a client still parses the socket
+  exactly as before; what narrowed is what the field contains. A live-view ticket is minted on `view:watch` or
+  `view:control`, neither of which carries `mcp:invoke`, and a navigation URL is precisely where a magic-link token, a
+  one-time code or an OAuth implicit fragment lives — so a watcher with no authority to read page content was being
+  handed one, on the same connection whose new `navigation` event records were already redacted for that reason. The
+  same reduction applies to a `title` that **is** the URL, which is what Chromium supplies for a page with no `<title>`
+  — a rule covering two of three URL-bearing fields is not a rule, and the pinning test caught the third. This is a
+  **deliberate behaviour change shipped in a minor release**; every other wire change in this release is additive, and
+  this is the one exception. Two consequences, stated rather than discovered: `state.url` can no longer be followed back
+  to a page distinguished only by its query, and the live view's address field — which now shows what the socket sends —
+  re-navigates without the query if a human presses Enter in it without editing. See `SPECS/SECURITY-AUTH.md` §8.3,
+  `SPECS/API-CONTRACT.md` §5.2 and decision D-037.
+- Tool error codes gained `unknown-file` and `file-unavailable`; the catalog is 21 tools. The browser tier proves a
+  cancelled transfer end to end — an export advertising more than the per-file limit is cancelled through
+  `Browser.cancelDownload` and leaves no partial behind — and the 2025-era stateful mount is covered for the new tools.
+  The container verification now drives a real attachment download inside the image — captured under `/data`, read back
+  inline over MCP and byte-identical over the authenticated file route, with an anonymous read refused.
+- `deno.json` excludes `skillset-saves`, `.harness-state` and `.codex` from formatting, linting and checking: they hold
+  delivery-run records, not project source, and the Markdown formatter rewrapped their JSON. `.gitignore` keeps those
+  three and `MCP-FILE-TOOL-PLAN.md` out of the product tree.
+- Reformatted 27 documentation files (`README.md`, `AGENTS.md`, `SECURITY.md`, the issue templates, the `docs/` tree,
+  the three SVG diagrams and the CycloneDX SBOM) that had drifted from `deno fmt` under Deno 2.9.6. Whitespace only: the
+  SVG text nodes and the SBOM's 36 components are unchanged.
+
+#### Specified and not built
+
+Two things a reader of this release could reasonably have expected to exist — one because the requirement asked for it
+and the discovery block reads as though it shipped, one because four shipped documents said it was enforced. They are
+listed here rather than left to be found on the wire.
+
+- **`browser_get_state` accepts no `since_token`, and answers no `{changed: false}` (D-050).**
+  `needed-browser-functions.md` §1.2 asked for a diff mode alongside `state_token`, as a P0 item; `state_token` ships
+  and the diff does not. The owner recorded it as a deferral on 2026-09-10 rather than building it, because the need it
+  exists for — a settle loop that cannot tell "unchanged" from "changed back to the same element count" — is met by
+  three shipped mechanisms: the **`dom.settled` event**, whose `token` is the `state_token` a read would return at
+  settle and which costs no poll at all; **`browser_wait_for {until: {state_token_changes: '<token>'}}`**, which blocks
+  until the table moves; and **comparing `state_token` client-side**, which is one string equality, and from which
+  `indices_stable` is computable because both halves of the token are on the wire. **What is not met is the saving**: a
+  poll that finds nothing changed still pays a full DOM build and a full state payload, which is §1.2's own argument for
+  the diff. `capabilities.tykotech.state_token`'s `indices_stable: true` describes the token's format, not a server-side
+  operation. The plan's acceptance row `AC-P0-12` is retired on this rationale; `SPECS/API-CONTRACT.md` §7.2 is the
+  contract and D-050 carries the reopen trigger — ADM reporting the client-side comparison insufficient.
+- **`TTK_MAX_BODY_KB` is parsed and never read, so no REST request body is capped (G-8).** The limits tables in
+  `SPECS/API-CONTRACT.md`, `SPECS/BACKEND.md`, `docs/reference/api-endpoints.md` and
+  `docs/reference/environment-variables.md` presented a 256 KiB REST cap as a control in force; it is not, and they now
+  say so. The one body bound actually enforced is the MCP adapter's own 4 MiB default on `/mcp` (E-06), which cannot be
+  overridden on the published adapter version. Bound REST bodies at your reverse proxy if you need one. Wiring the value
+  in would be a behaviour change, which this release does not make; the reopen trigger is in `SPECS/API-CONTRACT.md` §7.
 
 ### Fixed
+
+#### Other changes
 
 - **`browser_get_html` reports the document's TRUE length when it truncates; until this release it reported the cap
   (F-3).** On a document longer than 200 000 characters the result carried `length: 200000`, so a caller could not tell
@@ -1324,67 +1210,203 @@ into a visible one.
   door cannot go stale again. Historical counts in the journal, the decision register and this file's own 0.1.0 section
   are deliberately not pinned: they were correct when written.
 
-### Changed
+#### The Live View can be left watching (B6, D-052)
 
-- **`browser_head` is withheld, and refuses if called anyway, where the browser has its own proxy (SR3-M2).** This
-  server's HEAD is a server-side `fetch` and follows the process `HTTP_PROXY` / `HTTPS_PROXY` / `NO_PROXY`; the browser
-  follows Chromium's proxy flags. A deployment configuring both got two different network paths from one tool surface,
-  and the tool's answer might not describe what the browser would fetch. From 0.2.0, any proxy flag in
-  `TTK_BROWSER_ARGS` (`--proxy-server`, `--proxy-pac-url`, `--proxy-auto-detect`, `--no-proxy-server`,
-  `--proxy-bypass-list`) withholds the tool from `tools/list` and makes a direct call answer
-  `feature-unavailable {feature: 'egress'}` naming the flag and the remedy — the handler holds the control too, because
-  one that lives only in the tool list is one an out-of-band call walks past. **This is a deliberate behaviour change in
-  a minor release**: a deployment with a browser proxy that saw `browser_head` listed will not any more. It refuses
-  rather than compares because a Chromium proxy list and the `HTTP_PROXY` family are different configuration languages,
-  and it cannot simply read the process side — Deno proxies this `fetch` whether or not `--allow-env` names those
-  variables, measured, while `Deno.env.get` throws `NotCapable` under the shipped grant. Configure the proxy in one
-  place: give the process the proxy environment and remove the Chromium flag, or bound both paths with a network-level
-  egress control. See `SPECS/DECISION-REGISTER.md` D-049.
+The container acceptance verification drove the shipped image in a real browser and then **left it idle**, which no
+earlier pass had done. Six defects fell out; five are fixed here, plus three more found by the audit that followed. All
+of them are in the bundled SPA and the socket that feeds it — none is in the MCP surface, the tool wire, or the
+container's security posture.
 
-- **Every key a human sends through the live view now arrives with a real `keyCode`.** It arrived as `0` before, on
-  every keystroke: the Live-View path forwarded `{key, code}` and set no `windowsVirtualKeyCode`, so a page switching on
-  `event.keyCode` — most pages with a keyboard shortcut, and every `Enter`-to-submit handler predating `event.key` — saw
-  nothing it recognised. The server now resolves each key through the same tables the agent's own typing path has always
-  used, so what a human does through the socket is reproducible by the tools with the same events. `Enter` carries its
-  carriage return (which is what makes `keypress` fire), a chord suppresses insertion, and `input.key` gains optional
-  `windowsVirtualKeyCode`, `location` and `autoRepeat` for a client that wants to override any of it. A key name this
-  server cannot describe is now **answered** rather than dispatched with `keyCode: 0`.
-- `modifiers` accepts an array (`["ctrl","shift"]`) as well as the bitmask, additively; an empty array is legal and
-  means no modifiers.
-- **The server now refuses to start on a `TTK_ALLOWED_ORIGINS` entry that could never match.** The comparison is against
-  `new URL(origin).hostname`, so an entry carrying a scheme or a port — `https://app.example:3000`, which is what you
-  get by copying an address bar — matched nothing at all, silently, and every browser call was refused with a 403 that
-  could not be traced back to this list. The refusal names the entries and prints the corrected list, and
-  `deno task doctor` reports the same fault before a restart does. The deployments this breaks are exactly the ones
-  whose origin policy already did nothing.
-- **The server also refuses to start when `TTK_DATA_DIR` contains the Chromium or ffmpeg executable it is granted
-  `--allow-run` for.** A writable data root holding an executable this process may run turns a write primitive into an
-  execute primitive, which is a different class of exposure from anything the data itself carries.
-- **Breaking for one field's content, not its shape: the live view no longer receives a page's query string or
-  fragment.** The `state` message and every entry in a `tabs` list now carry **origin plus path** instead of the full
-  navigation URL. The message types and their `url: string` fields are unchanged, so a client still parses the socket
-  exactly as before; what narrowed is what the field contains. A live-view ticket is minted on `view:watch` or
-  `view:control`, neither of which carries `mcp:invoke`, and a navigation URL is precisely where a magic-link token, a
-  one-time code or an OAuth implicit fragment lives — so a watcher with no authority to read page content was being
-  handed one, on the same connection whose new `navigation` event records were already redacted for that reason. The
-  same reduction applies to a `title` that **is** the URL, which is what Chromium supplies for a page with no `<title>`
-  — a rule covering two of three URL-bearing fields is not a rule, and the pinning test caught the third. This is a
-  **deliberate behaviour change shipped in a minor release**; every other wire change in this release is additive, and
-  this is the one exception. Two consequences, stated rather than discovered: `state.url` can no longer be followed back
-  to a page distinguished only by its query, and the live view's address field — which now shows what the socket sends —
-  re-navigates without the query if a human presses Enter in it without editing. See `SPECS/SECURITY-AUTH.md` §8.3,
-  `SPECS/API-CONTRACT.md` §5.2 and decision D-037.
-- Tool error codes gained `unknown-file` and `file-unavailable`; the catalog is 21 tools. The browser tier proves a
-  cancelled transfer end to end — an export advertising more than the per-file limit is cancelled through
-  `Browser.cancelDownload` and leaves no partial behind — and the 2025-era stateful mount is covered for the new tools.
-  The container verification now drives a real attachment download inside the image — captured under `/data`, read back
-  inline over MCP and byte-identical over the authenticated file route, with an anonymous read refused.
-- `deno.json` excludes `skillset-saves`, `.harness-state` and `.codex` from formatting, linting and checking: they hold
-  delivery-run records, not project source, and the Markdown formatter rewrapped their JSON. `.gitignore` keeps those
-  three and `MCP-FILE-TOOL-PLAN.md` out of the product tree.
-- Reformatted 27 documentation files (`README.md`, `AGENTS.md`, `SECURITY.md`, the issue templates, the `docs/` tree,
-  the three SVG diagrams and the CycloneDX SBOM) that had drifted from `deno fmt` under Deno 2.9.6. Whitespace only: the
-  SVG text nodes and the SBOM's 36 components are unchanged.
+- **A viewer that only watched was disconnected every 45 seconds (F1).** The server's keep-alive is an application-level
+  JSON `ping`, not a WebSocket control frame, so the browser never answered it, and the SPA discarded it deliberately.
+  The liveness timer was refreshed only by an inbound message, so a client that was _watching_ rather than _driving_ had
+  no way to stay alive and was closed as unresponsive on a fixed timer. **`{type:'pong'}` is now a member of the client
+  message union** and the SPA answers every ping with it. The reap deadline is now evidence-based: **300 s** until a
+  socket proves it can answer, **45 s** after that. A client that never pongs — ADM's own page, any non-browser socket
+  consumer, a 0.1.0 client — gets the long window; one that has ponged and then goes quiet is genuinely gone and its
+  connection slot is freed promptly.
+- **The disconnect overlay stacked, and Reconnect stopped being clickable (F2).** Each drop appended another full-stage
+  overlay; the topmost one intercepted every click meant for the button underneath, so the only way back was a full
+  document reload. There is now **one overlay**, replaced in place.
+- **A dropped view now keeps trying for ten minutes, not for eight attempts (F2, F3).** With exponential backoff the old
+  budget gave up after about a minute — shorter than a laptop coming off standby or a server restart. The window resets
+  on every good connection. When it does run out, the view says **`Session and recovery window expired`** and offers
+  **Start a new session**, because by then the ticket is dead and the session behind it may have been reaped. A `429` on
+  the ticket mint now imposes a cool-off (honouring `Retry-After`) instead of retrying into a cap the principal has
+  already hit.
+- **The page's own CSP blocked the page's own layout (F4).** `style-src 'self'` blocks style _attributes_, so the viewer
+  shell's `display:flex` never applied, costing a flex column and leaving ~105 px of dead space under the canvas plus a
+  console error on every load. The declaration moved to a class in `app.css`.
+- **`frame-ancestors 'none'` is now actually in force (F5).** It was declared only in a `<meta>` CSP, which **browsers
+  ignore** for that directive, so the page holding a live credential in memory was framable. `GET /` now sends it as a
+  response header alongside `X-Frame-Options: DENY`.
+- **`/favicon.ico` no longer answers `401` with an OAuth challenge (F6).** The catch-all bearer gate runs ahead of
+  routing, so the request every browser makes on its own put an auth error in the console of every page load. It is now
+  a public path answering `204` with no body. The broader deviation — unknown paths answer `401`, where
+  `SPECS/API-CONTRACT.md` said `404` — is **recorded rather than changed**, and the document now describes what the
+  server does and why; see D-052.
+- **Three defects found by the audit that followed.** A `createImageBitmap` still in flight when the viewer was
+  navigated away painted into a detached canvas and leaked its decoded bitmap; nothing ordered concurrent decodes, so an
+  older frame could paint over a newer one; and the tab list overwrote the address field while the user was typing in
+  it, where the state handler already guarded against exactly that.
+
+`packages/web` was scoped out of this delivery by D-A7, so F1, F2, F4 and F5 are **pre-existing 0.1.0 defects rather
+than regressions** — they survived because no earlier pass stood the SPA up and watched it idle. F3 is the one
+interaction the delivery caused, and neither reading of it is quite true: the per-principal connection cap had been
+published since 0.1.0 and enforced by no code until B2, so enforcing a documented promise turned a latent client defect
+into a visible one.
+
+### Security
+
+- **Fixed: a domain-pinned secret could be typed at origins the pin was supposed to exclude — `about:blank`, `data:`,
+  `blob:` and plaintext `http:` (SEC-FH-23, D-063).** **Read this if you configure `TTK_SECRETS` with `domains`.** The
+  pin was evaluated by the **navigation** policy predicate instead of the secret-scoping one. That predicate exists to
+  answer "may the agent go here", and it deliberately allows three classes of URL before it consults any allowlist:
+  `about:blank` and the `chrome://newtab` spellings, `data:` and `blob:` unconditionally, and — for a pattern written
+  without a scheme — `http:` as well as `https:`. Used as a credential pin it therefore **failed open**, and this was
+  measured through the shipped `browser_fill_secret` handler with a secret pinned to one host: the credential was typed
+  at `about:blank`; at a `data:` document; at `blob:https://<attacker-origin>/…`, **with the audit ledger recording the
+  spend at the attacker's origin**; and over plaintext `http` to the pinned host. `browser_type`'s `<secret>`
+  placeholder took the same path. It was reachable without any exotic step: a page can navigate **itself** to a `blob:`
+  URL of its own origin, and from that moment the pin stopped applying to it.
+
+  **`browser_get_state` amplified it rather than merely permitting it.** `available_secrets` resolves through the same
+  predicate, so on such a page the server actively **told the model** the pinned credential was usable there. Both
+  consumers are corrected at the one shared predicate, so the advertisement and the pin cannot disagree.
+
+  **What changes for an operator.** The pin is now `urlMatch(url, pattern, 'secret')`: a scheme-less pattern covers
+  **`https:` only**, and the match fails closed on a host-less, unparseable or new-tab URL, so `about:blank`,
+  `about:srcdoc`, `data:`, `blob:` and `javascript:` are refused for any pinned secret. **A pattern such as
+  `"domains": ["intranet.corp"]` no longer permits `http://intranet.corp/` — that is the intended narrowing, and it is
+  the one change that can break a working deployment.** The remedy is one character-for-character edit:
+  `"domains": ["http://intranet.corp"]`, the explicit escape hatch of the matcher's scheme rule, which still works and
+  now says out loud that a credential is permitted over plaintext. Ordinary `https` pins are unaffected, including
+  wildcard (`*.corp.example`), port and `www.` forms, and an **unpinned** secret — `domains` absent or empty — is
+  unchanged, as is `browser_fill_secret`'s existing refusal of one.
+
+  **Second half, same finding.** `browser_fill_secret`'s cross-origin confinement compared `URL.origin` strings, and
+  that accessor answers `"null"` for **every** opaque origin — so an `about:blank` top document and a `data:` child, two
+  different opaque origins that cannot script each other, compared **same-origin**. It now uses the same fail-closed
+  predicate as `browser_get_html`'s cross-origin gate, under which an origin that cannot be named counts as a different
+  one. Everything SEC-07 already got right is unchanged: the pin is still taken against the **live** frame URL read
+  immediately before the dispatch, the stale-`state_token` refusal still fires before any URL is read, and the refusal
+  codes are the same.
+
+  **Not introduced by this release** — the defect predates it and lives in files this release does not otherwise touch.
+  There is no configuration that mitigated it: an operator could not write a pattern that excluded `blob:`.
+
+- **Reading a `browser_get_html` frame whose origin differs from the top document requires the `evaluate` scope, and is
+  audited (D-055, D-056, D-058).** The tool returns a document **verbatim** — it is the documented exception to the
+  password-masking predicate — so pointing it at a frame extends that verbatim read to any frame the caller names, and a
+  login or payment frame is exactly where a `value=` on a password input, a CSRF token in a hidden field or a bearer
+  token rendered into markup lives. A **same-origin** frame needs nothing beyond the grant a principal already holds —
+  and what that does and does not extend is stated precisely rather than waved at. It **is** an extension: a child
+  frame's serialized markup was not reachable by any unscoped route before, because the top document's `outerHTML` does
+  not serialize a child's document, and a verbatim frame read discloses things `browser_get_state` masks or omits — a
+  `value=` attribute and a hidden CSRF token among them (measured). It is bounded in the direction that matters: the
+  disclosure is of **serialized markup**, so a value a user typed lives in the live `.value` property and does **not**
+  appear. The acceptance rests on the documented masking exception and on the origin boundary, not on the claim that
+  nothing is conferred. A **cross-origin** frame needs `evaluate`, the scope that already governs reaching another
+  origin's content, and writes one `read-frame-html` audit row carrying the frame id, the **origin** (scheme, host and
+  port — never the path or the query), the size returned and the outcome. It never carries a document byte, a prefix of
+  one or a digest of one. That size, `result_bytes`, is **UTF-8 bytes** of the HTML actually carried back — the same
+  unit the `evaluate` rows it shares the column with have used since B2.8, because one ledger column that meant
+  characters in some rows and bytes in others would be unreadable. The result's `returned_length` is **characters** of
+  the same text, in the units the rest of this tool's contract uses. Neither counts the truncation notice: that is the
+  server's own boilerplate, and counting it would make the ledger overstate what left the page.
+
+  **The gate is a per-call check inside the handler, not a scope on the catalog entry, and that is deliberate.** A
+  catalog scope removes the tool from `tools/list` entirely, which would have taken the **top-document** read away from
+  every principal that has it today — a removal, not an extension. `browser_get_html` is therefore still listed and
+  still callable for every `mcp:invoke` principal, and nothing about the default `browser_get_html {}` call changed.
+
+  **Origin decides, never process-ness.** Chromium's site isolation keys on scheme+site and ignores the port, so a
+  cross-origin frame is routinely in the _same_ renderer as its parent; a gate written on "is this frame out-of-process"
+  would have handed an unscoped principal a cross-origin document. Both URLs are read live from the frame tree at the
+  moment of the call rather than from the last capture. An origin that cannot be named — `about:blank`, `about:srcdoc`,
+  a `javascript:` frame, an empty URL — is treated as **cross-origin** and requires the scope; this is stricter than the
+  web platform, where a `srcdoc` frame inherits its parent's origin, and is the direction an unknown must fail in. The
+  focused top document is unaffected and stays readable on `about:blank` as before.
+
+  **The refusal is `scope-required` and never names the scope** — an error message is a probe result, so the _tool
+  description_ documents the requirement instead. Every refusal on the frame path is raised before the extraction
+  exists, so a refused read cannot return a byte of the top document; there is a test per refusal condition asserting
+  exactly that.
+
+  **The origin is checked against the document that answered, not against the one the frame tree named (SEC-FH-17).** A
+  frame's origin read from `Page.getFrameTree` is five CDP round trips older than the bytes, and a frame that commits a
+  new document in that window — an SSO hop, a `meta refresh`, an ad rotation, a link the caller itself clicked — would
+  have answered with another origin's markup under a verdict computed from the URL it used to have, on the default grant
+  and with no ledger row. The extraction therefore returns `location.origin` **beside** the HTML, out of the same
+  receiver on the same round trip, and the gate is decided from that: there is no window between the check and the use
+  to navigate in, rather than a smaller one. A frame that answers without it is refused rather than read. The same value
+  is what the audit row's `origin` now records, so the ledger names the document whose bytes were handed over. A read
+  refused by this second check writes **no** row, like every other refusal: nothing privileged reached the principal.
+
+  **The origin is read off the frame's own `Document`, which is where the unforgeability actually lives.** `location` is
+  an **own, non-configurable** property of a `Document` — redefining it throws, and patching `Document.prototype` loses
+  to the own property — so the value the gate decides from is one a page cannot shadow, redefine or proxy. That the
+  _value_ is unforgeable was never the whole claim, and this release states the other half rather than relying on it:
+  the **handle** the value is read from is one the browser resolved (`DOM.resolveNode` on the owner element's pierced
+  `contentDocument`), with no page-controlled accessor between the server and the document it names. A page still
+  chooses its own **content** — `outerHTML` is whatever it exposed, and that is the documented exception to masking —
+  but it does not choose the origin that content is attributed to, and therefore cannot suppress, misdirect or mint the
+  ledger row for its own document.
+
+- **`browser_get_html`'s size cap is enforced by the server, so a page cannot choose how much it returns (SEC-FH-24,
+  D-062).** The 200 000-character cap moved into the page during this release for the bandwidth (D-057), and for that
+  window it was also the **only** thing bounding the answer. The in-page extraction reads exactly `h.length` and
+  `h.slice(0, limit)` off whatever `documentElement.outerHTML` returned, and `outerHTML` is an ordinary configurable
+  accessor — so a getter returning an object with its own `length` and `slice` satisfied the extraction and chose the
+  payload. Measured through the shipped handler in a real Chromium: **20 000 034 characters delivered in 564 ms**
+  through `browser_get_html {}` — the default call, no `frame_id`, no scope required — reported back as
+  `length: 200001, truncated: true`. The tool's own description, which the model reads at runtime, said "truncated at
+  200000 characters"; against such a page it was false, as were `length`, `truncated` and `returned_length`.
+
+  **What changed.** The server re-clamps what it received, out of the string it is holding, before the value leaves the
+  read: `returned_length` is the length of the text block and can no longer exceed the cap, and `truncated` is
+  `returned_length < length` rather than a comparison against a bound the page was trusted to have applied. **The
+  in-page slice stays** — it is still why an honest 40 MB document never crosses the CDP channel, which is the whole of
+  D-057's win; it is simply no longer the thing that enforces anything.
+
+  **`length` is floored, not replaced**, so F-3 is untouched: it stays the document's **true** character count wherever
+  the page reports one truthfully, because an honest renderer always reports at least what it sends. A page that
+  under-reports its own size to make an over-limit payload look bounded has its claim replaced by the number of
+  characters that actually arrived, and the field then reads as "at least this many". It can never be smaller than
+  `returned_length`. A page can still over-state `length` — that is not checkable without transferring the whole
+  document, which is the cost the in-page slice exists to avoid — and it changes no resource decision and no
+  authorization. A reported length that is not a character count at all (`NaN`, `Infinity`, negative, non-integer) is
+  refused as the existing "the frame returned no document" error, naming the frame and carrying no byte of what the
+  frame answered with. **No CDP round trip was added on any path**, and the default call still spends exactly
+  `[Page.getFrameTree, Runtime.evaluate]`.
+
+- **Every `browser_evaluate {frame_id}` audit row written before this release names the wrong document when that frame
+  was a same-process child (E-75).** An expression aimed at such a frame ran in the **top** document while the
+  `frame_id` and `origin` the caller asked for were echoed back on the result and written into the ledger — so a
+  deployment reviewing that ledger to find out where privileged code ran was told, and was told wrong. **Those rows
+  cannot be corrected after the fact** and should be read as naming the tab's **top** document wherever their `frame_id`
+  is a same-process child frame; the frames that were never affected are the focused document and every out-of-process
+  frame, each of which already _is_ its own session's default execution context. This is an **audit-integrity** change,
+  and it is why the repair is called out here and not filed as a correctness fix. The _disclosure_ impact is bounded,
+  though **not** by top-document access — the same-origin policy means reaching the top document does not reach a
+  cross-origin child — but by capability class: the `evaluate` scope has reached a cross-origin frame's own main world
+  since B2.7 wherever that frame happened to be out-of-process, so the repair removes a limitation that depended on
+  Chromium's process allocation rather than on any boundary this server draws. **`browser_fill_secret` is not affected
+  and never was**: it resolves a frame only to read that frame's own live URL for the SEC-07 domain pin, and types on
+  the element node the index table resolved. The repair also changes two observable behaviours on the repaired path —
+  see **Breaking** for the expression-versus-program change, and **Fixed** for the full account and the `timeout` half.
+
+- **`admin` is in the default grant, and 0.2.0 put two new surfaces behind it. Recorded as an accepted risk (D-051).** A
+  key record that omits `scopes` holds `admin`, as do the anonymous loopback principal, every stdio client, and every
+  key `doctor --new-key <id>` mints without `--scopes`. This release added the **unfiltered, cross-principal
+  `browser_audit` read** and the **`GET`/`PUT /api/v1/live/origins` overlay** to that scope, so on an unconfigured
+  deployment a default credential holds both. The ledger carries no secret value, length or prefix —
+  `SPECS/SECURITY-AUTH.md` §7.4 is that contract — so what an unfiltered read discloses is metadata about other
+  principals' credential use, not a credential. It stays in the default grant deliberately: unlike `task`, `admin` has
+  gated destructive session control since 0.1.0, so moving it would break far more than the `task` change did, and
+  **0.2.0 carries one breaking authorization change, not two**. The remedy is the same one flag —
+  `deno task doctor --new-key <id> --scopes mcp:invoke,view:watch,view:control` mints a key without it, `--new-key-set`
+  mints one single-scope key per scope, and `TTK_ANON_SCOPES` governs the credential-less mounts.
 
 ## [0.1.0] - 2026-08-30
 
@@ -1433,7 +1455,9 @@ considered frozen from this release.
   absolute path.
 - A non-loopback bind refuses to start without credentials; Host and Origin allowlists derive from `TTK_PUBLIC_URL`.
 
-<!-- Update these links to the project's actual repository host once published. -->
+<!-- No release is tagged in the repository yet; replace these with compare links (…/compare/v0.2.0...HEAD) once
+     v0.1.0 and v0.2.0 are tagged. -->
 
-[0.2.0]: ./CHANGELOG.md
-[0.1.0]: ./CHANGELOG.md
+[Unreleased]: https://github.com/TykoDev/Multi-MCP
+[0.2.0]: https://github.com/TykoDev/Multi-MCP
+[0.1.0]: https://github.com/TykoDev/Multi-MCP

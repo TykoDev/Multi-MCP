@@ -1,5 +1,5 @@
 {
-	"_comment": "Bundled-browser seccomp profile. deny-by-default: any syscall not listed returns EPERM. Built from a measured trace of this image's own server and browser, not transcribed. See docs/reference/api.md (Chromium sandbox) for how it is applied.",
+	"_comment": "Bundled-browser seccomp profile. deny-by-default: any syscall not listed returns EPERM. Built from a measured trace of this image's own server and browser, not transcribed. See docs/reference/docker-reference.md (Chromium sandbox) for how it is applied.",
 	"defaultAction": "SCMP_ACT_ERRNO",
 	"defaultErrnoRet": 1,
 	"archMap": [

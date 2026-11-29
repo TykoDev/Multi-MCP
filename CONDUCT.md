@@ -9,6 +9,16 @@ race, religion, or sexual identity and orientation.
 
 We pledge to act and interact in ways that contribute to an open, welcoming, diverse, inclusive, and healthy community.
 
+## Taking part
+
+Everyone is welcome to contribute: reporting bugs, suggesting features, writing code and tests, and improving the
+documentation. How to set up the development environment (cloning, installing dependencies, setting up `.env` and
+`secrets/`, running the test suite, building), and how to submit a change (`feature/…` and `bugfix/…` branches,
+Conventional Commits, the pull request template, the coding standards and linters), is in
+[CONTRIBUTING.md](CONTRIBUTING.md). Security vulnerabilities are reported privately ([SECURITY.md](SECURITY.md)), never
+in a public issue. Every one of those spaces — issues, pull requests, reviews, discussions — is covered by this Code of
+Conduct.
+
 ## Our standards
 
 Examples of behavior that contributes to a positive environment:

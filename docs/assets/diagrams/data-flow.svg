@@ -1,0 +1,602 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1200" viewBox="0 0 1900 1200" role="img"
+	aria-labelledby="title desc">
+	<title id="title">Multi-MCP data flow: external entities, processes and data stores</title>
+	<desc
+		id="desc">Data-flow diagram of Multi-MCP: MCP clients, people in the web app and A2A peers send data through the gateway pipeline and authentication to tool dispatch, browser sessions, the live view, the library and memory, the agents and the coding sandbox; the data each writes to ttk.db, the JSON stores, the data directory, in-memory rings and the sandbox volume; and what crosses to websites, model providers, push receivers, secret providers, git hosts and package registries. Flows carrying credentials or secrets are drawn thick magenta with a padlock.</desc>
+	<defs>
+		<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#1F2937" />
+		</marker>
+		<marker id="arrow-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#B91C1C" />
+		</marker>
+		<marker id="arrow-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#0E7490" />
+		</marker>
+		<marker id="arrow-sens" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#9D174D" />
+		</marker>
+		<marker id="arrow-cfg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#4B5563" />
+		</marker>
+	</defs>
+	<rect id="canvas" x="0" y="0" width="1900" height="1200" fill="#FFFFFF" />
+	<g id="layer-title">
+		<text x="40.0" y="44.0" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold"
+			text-anchor="start" fill="#111827">Multi-MCP · Data flow — what moves where, and which flows carry secrets</text>
+		<text x="40.0" y="68.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal"
+			text-anchor="start"
+			fill="#374151">Level-1 DFD verified against packages/gateway/src (app.ts, auth.ts, vault.ts, database.ts, memory.ts, recorder.ts, liveview.ts), packages/mcp/src (dispatch.ts, registry.ts, library.ts), packages/agents and packages/sandbox.</text>
+	</g>
+	<g id="layer-external-entities" aria-label="External entities">
+		<rect x="30" y="120" width="200" height="64" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="130.0" y="146.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">MCP client (model)</text>
+		<text x="130.0" y="162.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">HTTP /mcp or stdio</text>
+		<rect x="30" y="330" width="200" height="64" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="130.0" y="356.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Person in the web app</text>
+		<text x="130.0" y="372.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">sign-in, live view, takeover</text>
+		<rect x="30" y="560" width="200" height="64" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="130.0" y="586.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">A2A peer agent</text>
+		<text x="130.0" y="602.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">/a2a JSON-RPC, HTTP+JSON</text>
+		<rect x="30" y="880" width="200" height="72" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="130.0" y="903.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Secret providers</text>
+		<text x="130.0" y="918.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">Vault KV v2, 1Password</text>
+		<text x="130.0" y="934.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">Connect (optional)</text>
+		<rect x="1680" y="115" width="200" height="90" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1780.0" y="146.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Websites</text>
+		<text x="1780.0" y="162.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">the open web, bounded by</text>
+		<text x="1780.0" y="177.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_ALLOWED_DOMAINS</text>
+		<rect x="1680" y="330" width="200" height="90" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1780.0" y="361.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Model providers</text>
+		<text x="1780.0" y="377.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">OpenAI-compatible or</text>
+		<text x="1780.0" y="392.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">Anthropic (saved base_url)</text>
+		<rect x="1680" y="470" width="200" height="80" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1780.0" y="496.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">A2A push receivers</text>
+		<text x="1780.0" y="512.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_A2A_PUSH_</text>
+		<text x="1780.0" y="528.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ALLOWED_HOSTS only</text>
+		<rect x="1680" y="590" width="200" height="80" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1780.0" y="617.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Package registries</text>
+		<text x="1780.0" y="632.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">and git hosts</text>
+		<text x="1780.0" y="648.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">(sandbox egress)</text>
+	</g>
+	<g id="layer-processes" aria-label="Processes">
+		<rect x="270" y="110" width="190" height="570" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="365.0" y="281.2" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">1 · Gateway &amp; auth</text>
+		<text x="365.0" y="296.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">app.ts pipeline:</text>
+		<text x="365.0" y="312.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">Host / Origin check,</text>
+		<text x="365.0" y="327.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">body cap, request id</text>
+		<text x="365.0" y="343.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827"></text>
+		<text x="365.0" y="358.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">VerifierChain:</text>
+		<text x="365.0" y="374.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">SHA-256 of ttk_ keys,</text>
+		<text x="365.0" y="389.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ttks_ sign-in tokens,</text>
+		<text x="365.0" y="405.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">account keys</text>
+		<text x="365.0" y="420.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827"></text>
+		<text x="365.0" y="436.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">cookie + x-ttk-csrf,</text>
+		<text x="365.0" y="451.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">per-credential origins,</text>
+		<text x="365.0" y="467.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">rate limit, routing</text>
+		<text x="365.0" y="482.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827"></text>
+		<text x="365.0" y="498.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">principal + scopes</text>
+		<text x="365.0" y="513.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">attached to the request</text>
+		<rect x="540" y="110" width="220" height="100" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="650.0" y="146.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">2 · MCP dispatch</text>
+		<text x="650.0" y="162.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">dispatch.ts: Zod-parse args,</text>
+		<text x="650.0" y="177.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">check output, redactDeep</text>
+		<rect x="540" y="330" width="220" height="110" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="650.0" y="364.2" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">3 · Library and memory</text>
+		<text x="650.0" y="379.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">library.ts, share.ts: files,</text>
+		<text x="650.0" y="395.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">skills, prompts;</text>
+		<text x="650.0" y="410.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">memory.ts: embed + search</text>
+		<rect x="540" y="560" width="220" height="110" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="650.0" y="594.2" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">4 · Agents and A2A</text>
+		<text x="650.0" y="609.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">runtime.ts tasks, a2a.ts,</text>
+		<text x="650.0" y="625.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">model/ loop + transport,</text>
+		<text x="650.0" y="640.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">push.ts webhooks</text>
+		<rect x="540" y="730" width="220" height="100" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="650.0" y="767.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">5 · Vault and seeding</text>
+		<text x="650.0" y="782.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">vault.ts AES-256-GCM, AAD</text>
+		<text x="650.0" y="798.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">= name; seed.ts copies once</text>
+		<rect x="860" y="110" width="220" height="100" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="970.0" y="146.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">6 · Browser sessions</text>
+		<text x="970.0" y="162.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">registry.ts → browser →</text>
+		<text x="970.0" y="177.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">cdp; owner check, lock</text>
+		<rect x="860" y="330" width="220" height="110" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="970.0" y="364.2" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">7 · Live view, recorder</text>
+		<text x="970.0" y="379.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">liveview.ts: lvt_ tickets,</text>
+		<text x="970.0" y="395.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">JPEG frames, human input;</text>
+		<text x="970.0" y="410.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">recorder.ts → ffmpeg</text>
+		<rect x="1170" y="110" width="220" height="100" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1280.0" y="146.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Chromium</text>
+		<text x="1280.0" y="162.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">own sandbox, profile per</text>
+		<text x="1280.0" y="177.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">session; &lt;secret&gt; typed in</text>
+		<rect x="1170" y="560" width="220" height="110" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1280.0" y="594.2" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">8 · Sandbox client</text>
+		<text x="1280.0" y="609.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">SandboxClient (packages/</text>
+		<text x="1280.0" y="625.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">sandbox): POST /v1/{op},</text>
+		<text x="1280.0" y="640.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">shared bearer</text>
+		<rect x="1440" y="560" width="200" height="110" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1540.0" y="594.2" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">9 · Sandbox service</text>
+		<text x="1540.0" y="609.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">own container: bwrap</text>
+		<text x="1540.0" y="625.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">cages, registry and git</text>
+		<text x="1540.0" y="640.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">proxies</text>
+	</g>
+	<g id="layer-stores" aria-label="Data stores">
+		<path d="M270,729 A95.0,9 0 0 1 460,729 L460,823 A95.0,9 0 0 1 270,823 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M270,729 A95.0,9 0 0 0 460,729" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="365.0" y="759.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Account stores</text>
+		<text x="365.0" y="775.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">users.json: PBKDF2 hashes,</text>
+		<text x="365.0" y="790.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">logins.json: ttks_ SHA-256,</text>
+		<text x="365.0" y="806.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">origins.json</text>
+		<path d="M30,699 A100.0,9 0 0 1 230,699 L230,801 A100.0,9 0 0 1 30,801 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M30,699 A100.0,9 0 0 0 230,699" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="130.0" y="733.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">/run/secrets/* (read-only)</text>
+		<text x="130.0" y="749.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">API-key file (SHA-256),</text>
+		<text x="130.0" y="764.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">admin user, db key, seeds:</text>
+		<text x="130.0" y="780.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">providers, TTK_SECRETS</text>
+		<path d="M860,569 A110.0,9 0 0 1 1080,569 L1080,663 A110.0,9 0 0 1 860,663 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M860,569 A110.0,9 0 0 0 1080,569" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="970.0" y="599.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Files in TTK_DATA_DIR</text>
+		<text x="970.0" y="615.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">share/ skills/ prompts/</text>
+		<text x="970.0" y="630.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">recordings/*.webm</text>
+		<text x="970.0" y="646.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_DISK_BUDGET_MB</text>
+		<path d="M1170,339 A110.0,9 0 0 1 1390,339 L1390,433 A110.0,9 0 0 1 1170,433 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" stroke-dasharray="6 4" />
+		<path d="M1170,339 A110.0,9 0 0 0 1390,339" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="1280.0" y="369.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">In memory only</text>
+		<text x="1280.0" y="385.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">event ring 512, network</text>
+		<text x="1280.0" y="400.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">log 500, audit 200,</text>
+		<text x="1280.0" y="416.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">lvt_ tickets, rate counters</text>
+		<path d="M540,929 A110.0,9 0 0 1 760,929 L760,1031 A110.0,9 0 0 1 540,1031 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M540,929 A110.0,9 0 0 0 760,929" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="650.0" y="963.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">ttk.db (SQLite, WAL)</text>
+		<text x="650.0" y="979.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">secrets: sealed BLOB + nonce</text>
+		<text x="650.0" y="994.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">model_providers, settings</text>
+		<text x="650.0" y="1010.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">memory_* (Float32 vectors)</text>
+		<path d="M860,929 A110.0,9 0 0 1 1080,929 L1080,1031 A110.0,9 0 0 1 860,1031 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M860,929 A110.0,9 0 0 0 1080,929" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="970.0" y="963.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Agent and MCP state</text>
+		<text x="970.0" y="979.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">agents/tasks.json (0600)</text>
+		<text x="970.0" y="994.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">agents/surfaces.json</text>
+		<text x="970.0" y="1010.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">mcp/sessions.json</text>
+		<path d="M1170,929 A110.0,9 0 0 1 1390,929 L1390,1031 A110.0,9 0 0 1 1170,1031 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M1170,929 A110.0,9 0 0 0 1390,929" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="1280.0" y="963.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Browser state</text>
+		<text x="1280.0" y="979.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">profiles/ storage/</text>
+		<text x="1280.0" y="994.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">sessions/ downloads/</text>
+		<text x="1280.0" y="1010.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">(not encrypted)</text>
+		<path d="M1440,929 A100.0,9 0 0 1 1640,929 L1640,1031 A100.0,9 0 0 1 1440,1031 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M1440,929 A100.0,9 0 0 0 1640,929" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="1540.0" y="963.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">ttk-code volume</text>
+		<text x="1540.0" y="979.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">/work: one checkout per</text>
+		<text x="1540.0" y="994.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">workspace, homes,</text>
+		<text x="1540.0" y="1010.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">.owners (SHA-256)</text>
+	</g>
+	<g id="layer-flows" aria-label="Data flows">
+		<path d="M1080.0,195.0 L1125.0,195.0 L1125.0,975.0 L1170.0,975.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1080.0,195.0 L1125.0,195.0 L1125.0,975.0 L1170.0,975.0" fill="none" stroke="#1F2937" stroke-width="1.8"
+			marker-end="url(#arrow)" />
+		<rect x="1028.8" y="800.0" width="93.2" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1118.0" y="811.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="end" fill="#111827">storage states,</text>
+		<rect x="1059.0" y="816.0" width="63.0" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1118.0" y="827.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="end" fill="#111827">downloads</text>
+		<path d="M740.0,210.0 L740.0,250.0 L1140.0,250.0 L1140.0,600.0 L1170.0,600.0" fill="none" stroke="#FFFFFF"
+			stroke-width="8.8" />
+		<path d="M740.0,210.0 L740.0,250.0 L1140.0,250.0 L1140.0,600.0 L1170.0,600.0" fill="none" stroke="#1F2937"
+			stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="796.7" y="234.0" width="116.7" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="855.0" y="245.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">sandbox_* tool calls</text>
+		<path d="M540.0,430.0 L515.0,430.0 L515.0,975.0 L540.0,975.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M540.0,430.0 L515.0,430.0 L515.0,975.0 L540.0,975.0" fill="none" stroke="#1F2937" stroke-width="1.8"
+			marker-end="url(#arrow)" />
+		<rect x="463.6" y="780.0" width="50.3" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="510.0" y="791.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="end" fill="#111827">vectors</text>
+		<path d="M760.0,650.0 L830.0,650.0 L830.0,975.0 L860.0,975.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M760.0,650.0 L830.0,650.0 L830.0,975.0 L860.0,975.0" fill="none" stroke="#1F2937" stroke-width="1.8"
+			marker-end="url(#arrow)" />
+		<rect x="832.0" y="890.0" width="41.5" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="836.0" y="901.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">tasks,</text>
+		<rect x="832.0" y="906.0" width="56.4" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="836.0" y="917.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">surfaces</text>
+		<path d="M760.0,420.0 L815.0,420.0 L815.0,600.0 L860.0,600.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M760.0,420.0 L815.0,420.0 L815.0,600.0 L860.0,600.0" fill="none" stroke="#1F2937" stroke-width="1.8"
+			marker-end="url(#arrow)" />
+		<rect x="818.0" y="580.0" width="32.8" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="822.0" y="591.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">files</text>
+		<path d="M970.0,210.0 L970.0,330.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M970.0,210.0 L970.0,330.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="972.0" y="290.0" width="111.4" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="976.0" y="301.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">screencast frames</text>
+		<path d="M970.0,440.0 L970.0,560.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M970.0,440.0 L970.0,560.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="972.0" y="460.0" width="94.3" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="976.0" y="471.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">frames → .webm</text>
+		<path d="M1280.0,210.0 L1280.0,330.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1280.0,210.0 L1280.0,330.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1282.0" y="290.0" width="142.8" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1286.0" y="301.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">events, network, console</text>
+		<path d="M650.0,210.0 L650.0,330.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M650.0,210.0 L650.0,330.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="652.0" y="308.0" width="131.2" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="656.0" y="319.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">library + memory tools</text>
+		<path d="M365.0,680.0 L365.0,720.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M365.0,680.0 L365.0,720.0" fill="none" stroke="#9D174D" stroke-width="3.2" marker-end="url(#arrow-sens)"
+			marker-start="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M375,696 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="372" y="696" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="380" cy="702" r="1.8" fill="#FFFFFF" />
+		</g>
+		<path d="M1540.0,670.0 L1540.0,920.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1540.0,670.0 L1540.0,920.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1542.0" y="790.0" width="54.7" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1546.0" y="801.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">files, git</text>
+		<path d="M125.0,810.0 L125.0,860.0 L600.0,860.0 L600.0,830.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M125.0,810.0 L125.0,860.0 L600.0,860.0 L600.0,830.0" fill="none" stroke="#9D174D" stroke-width="3.2"
+			marker-end="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M303,864 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="300" y="864" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="308" cy="870" r="1.8" fill="#FFFFFF" />
+		</g>
+		<rect x="345.3" y="868.0" width="149.4" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="420.0" y="879.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">db key, seeds (copied once)</text>
+		<path d="M230.0,905.0 L620.0,905.0 L620.0,830.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M230.0,905.0 L620.0,905.0 L620.0,830.0" fill="none" stroke="#9D174D" stroke-width="3.2"
+			marker-end="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M563,909 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="560" y="909" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="568" cy="915" r="1.8" fill="#FFFFFF" />
+		</g>
+		<rect x="364.6" y="914.0" width="110.7" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="420.0" y="925.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_*_REF values</text>
+		<path d="M125.0,690.0 L125.0,655.0 L270.0,655.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M125.0,690.0 L125.0,655.0 L270.0,655.0" fill="none" stroke="#9D174D" stroke-width="3.2"
+			marker-end="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M239,659 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="236" y="659" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="244" cy="665" r="1.8" fill="#FFFFFF" />
+		</g>
+		<rect x="145.1" y="666.0" width="65.8" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="178.0" y="677.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">key hashes</text>
+		<path d="M650.0,830.0 L650.0,920.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M650.0,830.0 L650.0,920.0" fill="none" stroke="#9D174D" stroke-width="3.2" marker-end="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M660,868 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="657" y="868" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="665" cy="874" r="1.8" fill="#FFFFFF" />
+		</g>
+		<rect x="676.0" y="890.0" width="41.5" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="680.0" y="901.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">sealed</text>
+		<path d="M650.0,730.0 L650.0,670.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M650.0,730.0 L650.0,670.0" fill="none" stroke="#9D174D" stroke-width="3.2" marker-end="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M660,694 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="657" y="694" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="665" cy="700" r="1.8" fill="#FFFFFF" />
+		</g>
+		<rect x="676.0" y="698.0" width="75.1" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="680.0" y="709.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">provider key</text>
+		<path d="M230.0,140.0 L270.0,140.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M230.0,140.0 L270.0,140.0" fill="none" stroke="#9D174D" stroke-width="3.2" marker-end="url(#arrow-sens)" />
+		<path d="M270.0,168.0 L230.0,168.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M270.0,168.0 L230.0,168.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<g aria-label="sensitive">
+			<path d="M245,124 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="242" y="124" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="250" cy="130" r="1.8" fill="#FFFFFF" />
+		</g>
+		<path d="M230.0,350.0 L270.0,350.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M230.0,350.0 L270.0,350.0" fill="none" stroke="#9D174D" stroke-width="3.2" marker-end="url(#arrow-sens)" />
+		<path d="M270.0,378.0 L230.0,378.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M270.0,378.0 L230.0,378.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<g aria-label="sensitive">
+			<path d="M245,334 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="242" y="334" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="250" cy="340" r="1.8" fill="#FFFFFF" />
+		</g>
+		<path d="M230.0,580.0 L270.0,580.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M230.0,580.0 L270.0,580.0" fill="none" stroke="#9D174D" stroke-width="3.2" marker-end="url(#arrow-sens)" />
+		<path d="M270.0,608.0 L230.0,608.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M270.0,608.0 L230.0,608.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<g aria-label="sensitive">
+			<path d="M245,564 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="242" y="564" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="250" cy="570" r="1.8" fill="#FFFFFF" />
+		</g>
+		<text x="130.0" y="206.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#374151">bearer ttk_ / ttks_ →  ← results</text>
+		<text x="130.0" y="416.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#374151">password, cookie + CSRF →</text>
+		<text x="130.0" y="642.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#374151">bearer + message → ← status</text>
+		<path d="M460.0,146.0 L540.0,146.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M460.0,146.0 L540.0,146.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M540.0,174.0 L460.0,174.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M540.0,174.0 L460.0,174.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="486.6" y="130.0" width="26.7" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="500.0" y="141.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">call</text>
+		<rect x="479.2" y="180.0" width="41.5" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="500.0" y="191.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">result</text>
+		<path d="M460.0,371.0 L540.0,371.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M460.0,371.0 L540.0,371.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M540.0,399.0 L460.0,399.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M540.0,399.0 L460.0,399.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="479.2" y="355.0" width="41.5" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="500.0" y="366.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">upload</text>
+		<rect x="471.5" y="405.0" width="56.9" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="500.0" y="416.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">download</text>
+		<path d="M460.0,601.0 L540.0,601.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M460.0,601.0 L540.0,601.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M540.0,629.0 L460.0,629.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M540.0,629.0 L460.0,629.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="483.9" y="585.0" width="32.2" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="500.0" y="596.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">task</text>
+		<rect x="477.9" y="635.0" width="44.3" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="500.0" y="646.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">events</text>
+		<path d="M460.0,285.0 L845.0,285.0 L845.0,385.0 L860.0,385.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M460.0,285.0 L845.0,285.0 L845.0,385.0 L860.0,385.0" fill="none" stroke="#1F2937" stroke-width="1.8"
+			marker-end="url(#arrow)" marker-start="url(#arrow)" />
+		<rect x="556.0" y="269.0" width="226.9" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="560.0" y="280.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">live-view socket (ticket): frames ⇄ input</text>
+		<path d="M760.0,146.0 L860.0,146.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M760.0,146.0 L860.0,146.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M860.0,174.0 L760.0,174.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M860.0,174.0 L760.0,174.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="793.9" y="130.0" width="32.2" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="810.0" y="141.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">args</text>
+		<rect x="780.1" y="180.0" width="59.7" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="810.0" y="191.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">page data</text>
+		<path d="M1080.0,146.0 L1170.0,146.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M1080.0,146.0 L1170.0,146.0" fill="none" stroke="#9D174D" stroke-width="3.2"
+			marker-end="url(#arrow-sens)" />
+		<path d="M1170.0,174.0 L1080.0,174.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1170.0,174.0 L1080.0,174.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<g aria-label="sensitive">
+			<path d="M1120,128 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="1117" y="128" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="1125" cy="134" r="1.8" fill="#FFFFFF" />
+		</g>
+		<rect x="1098.1" y="180.0" width="53.9" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1125.0" y="191.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">DOM, AX</text>
+		<rect x="1093.2" y="94.0" width="63.7" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1125.0" y="105.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">CDP JSON</text>
+		<path d="M1390.0,146.0 L1680.0,146.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1390.0,146.0 L1680.0,146.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M1680.0,174.0 L1390.0,174.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1680.0,174.0 L1390.0,174.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1433.4" y="130.0" width="203.3" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1535.0" y="141.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">HTTP(S) requests (allowlist per hop)</text>
+		<rect x="1485.1" y="180.0" width="99.8" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1535.0" y="191.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">pages, downloads</text>
+		<path d="M760.0,575.0 L790.0,575.0 L790.0,490.0 L1655.0,490.0 L1655.0,375.0 L1680.0,375.0" fill="none"
+			stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M760.0,575.0 L790.0,575.0 L790.0,490.0 L1655.0,490.0 L1655.0,375.0 L1680.0,375.0" fill="none"
+			stroke="#9D174D" stroke-width="3.2" marker-end="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M1503,474 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="1500" y="474" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="1508" cy="480" r="1.8" fill="#FFFFFF" />
+		</g>
+		<rect x="1184.1" y="474.0" width="231.9" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1300.0" y="485.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">messages + provider key (redirect: error)</text>
+		<path d="M760.0,595.0 L800.0,595.0 L800.0,512.0 L1680.0,512.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M760.0,595.0 L800.0,595.0 L800.0,512.0 L1680.0,512.0" fill="none" stroke="#9D174D" stroke-width="3.2"
+			marker-end="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M1503,516 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="1500" y="516" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="1508" cy="522" r="1.8" fill="#FFFFFF" />
+		</g>
+		<rect x="1224.2" y="520.0" width="151.6" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1300.0" y="531.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">task status + sealed token</text>
+		<path d="M1390.0,615.0 L1440.0,615.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M1390.0,615.0 L1440.0,615.0" fill="none" stroke="#9D174D" stroke-width="3.2"
+			marker-end="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M1410,597 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="1407" y="597" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="1415" cy="603" r="1.8" fill="#FFFFFF" />
+		</g>
+		<path d="M1640.0,630.0 L1680.0,630.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1640.0,630.0 L1680.0,630.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+	</g>
+	<g id="layer-notes">
+		<text x="1172.0" y="720.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#374151">Secrets never leave sealed form at</text>
+		<text x="1172.0" y="735.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#374151">rest: ttk.db holds AES-256-GCM BLOBs;</text>
+		<text x="1172.0" y="750.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#374151">the key (TTK_DB_KEY_FILE) is never</text>
+		<text x="1172.0" y="765.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#374151">on the data volume. Push tokens in</text>
+		<text x="1172.0" y="780.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#374151">tasks.json use an HKDF subkey.</text>
+		<text x="1680.0" y="720.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#374151">Every tool result passes</text>
+		<text x="1680.0" y="735.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#374151">redactDeep: a typed secret</text>
+		<text x="1680.0" y="750.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#374151">never reads back out.</text>
+	</g>
+	<g id="layer-legend" aria-label="Legend">
+		<rect x="20" y="1060" width="1860" height="124" rx="6" fill="#FFFFFF" stroke="#374151" stroke-width="1.4" />
+		<text x="32.0" y="1080.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold"
+			text-anchor="start" fill="#111827">Legend</text>
+		<rect x="32.0" y="1104.5" width="50" height="20" rx="2" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="94.0" y="1118.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Process (numbered)</text>
+		<path d="M496.0,1110.5 A20.0,9 0 0 1 536.0,1110.5 L536.0,1118.5 A20.0,9 0 0 1 496.0,1118.5 Z" fill="#DCFCE7"
+			stroke="#15803D" stroke-width="1.6" />
+		<path d="M496.0,1110.5 A20.0,9 0 0 0 536.0,1110.5" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="553.0" y="1118.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Data store (persistent)</text>
+		<rect x="950.0" y="1104.5" width="50" height="20" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1012.0" y="1118.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">External entity</text>
+		<path d="M1409.0,1114.5 L1459.0,1114.5" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<text x="1471.0" y="1118.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Data flow</text>
+		<path d="M32.0,1159.5 L82.0,1159.5" fill="none" stroke="#9D174D" stroke-width="3.2" marker-end="url(#arrow-sens)" />
+		<text x="94.0" y="1163.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Sensitive flow: credentials or secrets</text>
+		<g aria-label="sensitive">
+			<path d="M511.0,1155.5 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="508.0" y="1155.5" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="516.0" cy="1161.5" r="1.8" fill="#FFFFFF" />
+		</g>
+		<text x="553.0" y="1163.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Padlock marks a sensitive flow</text>
+		<path d="M955.0,1155.5 A20.0,9 0 0 1 995.0,1155.5 L995.0,1163.5 A20.0,9 0 0 1 955.0,1163.5 Z" fill="#DCFCE7"
+			stroke="#15803D" stroke-width="1.6" stroke-dasharray="6 4" />
+		<path d="M955.0,1155.5 A20.0,9 0 0 0 995.0,1155.5" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="1012.0" y="1163.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Dashed store: in memory only (lost on restart)</text>
+	</g>
+</svg>

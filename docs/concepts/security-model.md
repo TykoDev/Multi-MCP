@@ -1,8 +1,8 @@
-# Security
+# Security model
 
 The server loads untrusted pages for a model, lets a person take over the same browser, runs code in workspaces, and
 keeps credentials at rest. This page lists what guards each boundary, where the guard ends, and how secrets reach the
-processes. How to report a vulnerability: [SECURITY.md](../SECURITY.md).
+processes. How to report a vulnerability: [SECURITY.md](../../SECURITY.md).
 
 ```mermaid
 flowchart LR
@@ -14,6 +14,27 @@ flowchart LR
   T --> V[(ttk.db<br/>secrets AES-256-GCM)]
   K[TTK_DB_KEY_FILE<br/>off the data volume] -.unseals.-> V
 ```
+
+The sensitive paths — credentials, tokens, sealed secrets — are marked in the
+[data-flow diagram](architectural-overview.md#data-flow); the container boundaries, networks and secret mounts are in
+the [resource-flow diagram](architectural-overview.md#resource-flow).
+
+## Why it is built this way
+
+- **Untrusted input is the normal case.** Every page the browser loads, every argument a model sends and every command a
+  workspace runs is treated as hostile, so each sits behind its own boundary: Chromium's sandbox inside a hardened
+  container, scope and schema checks in the dispatcher, a fresh bubblewrap cage in a separate container.
+- **Least privilege at every layer.** Credentials name scopes and hold only the four defaults otherwise; every launcher
+  names exact Deno permissions with `--deny-ffi` first; containers drop what they do not need; allowlists can only be
+  narrowed by clients. A mistake in one layer is meant to meet the next.
+- **Secrets never travel as values.** They are files resolved inside the process and threaded by argument, so they
+  cannot leak through `Deno.env` into Chromium, ffmpeg or a log line, and at rest they are sealed with a key that lives
+  off the data volume. A stolen volume alone yields no secret.
+- **Failures are visible, not silent.** A bad setting refuses start-up with one line naming the variable; a weakened
+  sandbox (`TTK_CHROMIUM_NO_SANDBOX`) logs a loud warning and shows in diagnostics; tools that cannot run are withheld
+  and listed with the reason rather than failing later.
+- **Revocation is immediate.** Everything derived from a credential — sign-ins, tasks, streams, live-view sockets,
+  signed links — is re-checked and ends when that credential is revoked.
 
 ## Threats and defences
 
@@ -43,9 +64,9 @@ One bearer gate runs a verifier chain (sign-in session → API key → loopback 
 read only without an `Authorization` header, and never on the live-view socket; a duplicated or malformed one is refused
 and cleared. Every cookie-authenticated change needs the own origin and `x-ttk-csrf`.
 
-14 scopes ([table](guide.md#scopes)): four make the default grant, the other ten are held only when named. A tool
-outside the caller's scopes is not registered and is listed as withheld; REST routes answer `403 forbidden-scope`.
-Allowlists and per-credential origins can only be narrowed by clients.
+14 scopes ([table](../guides/managing-access.md#scopes)): four make the default grant, the other ten are held only when
+named. A tool outside the caller's scopes is not registered and is listed as withheld; REST routes answer
+`403 forbidden-scope`. Allowlists and per-credential origins can only be narrowed by clients.
 
 ## Network posture
 
@@ -54,7 +75,7 @@ Allowlists and per-credential origins can only be narrowed by clients.
 - Foreign `Host`: `400`. Foreign `Origin`: `403`. No CORS. TLS is the reverse proxy's job.
 - The web app is served with a strict CSP, `frame-ancestors 'none'` and `X-Frame-Options: DENY`.
 - Non-canonical paths are refused and bodies capped before authentication and routing
-  ([limits](reference/api.md#conventions)); each principal is rate-limited (`TTK_RATE_RPM`).
+  ([limits](../reference/api-endpoints.md#conventions)); each principal is rate-limited (`TTK_RATE_RPM`).
 
 ## The browser
 
@@ -116,8 +137,8 @@ returned and redacted from task output.
 
 Secrets are files, resolved from `*_FILE` variables and threaded by argument: none enters `Deno.env`, a log line or a
 response, and provider keys stay out of the compose files and the tasks. `deno task setup` (which the start scripts run
-inside the image) creates every file a shipped Compose file mounts; [secrets/README.md](../secrets/README.md) describes
-each file, its `--only` name and how to rotate it.
+inside the image) creates every file a shipped Compose file mounts; [secrets/README.md](../../secrets/README.md)
+describes each file, its `--only` name and how to rotate it.
 
 - **Permissions.** `secrets/` is `0700` and every file in it `0644`, applied on every run. Compose file secrets are bind
   mounts that keep the host's owner and mode, and the containers run as uid 1993: the directory gives confidentiality on
@@ -140,9 +161,10 @@ each file, its `--only` name and how to rotate it.
   account that omits `scopes` gets `task`, `evaluate`, `metrics:read` or `network:read`: the defaults never include
   them.
 - **Admin recovery.** A changed `TTK_ADMIN_USER` record replaces that account's credentials once at the next start and
-  ends its sign-ins ([procedure](../secrets/README.md#administrator-account)); `users.json` keeps a SHA-256 fingerprint
-  of the record applied, never a copy of its hash, so an unchanged record never overrides the control plane. The record
-  is an operator secret on the host, outside the data volume, so whoever can rewrite it already holds the deployment.
+  ends its sign-ins ([procedure](../../secrets/README.md#administrator-account)); `users.json` keeps a SHA-256
+  fingerprint of the record applied, never a copy of its hash, so an unchanged record never overrides the control plane.
+  The record is an operator secret on the host, outside the data volume, so whoever can rewrite it already holds the
+  deployment.
 - **External stores.** API keys and browser secrets can come from Vault or 1Password instead (`TTK_API_KEYS_REF`,
   `TTK_SECRETS_REF`), read once at start-up and never copied into `ttk.db`.
 
@@ -151,14 +173,14 @@ each file, its `--only` name and how to rotate it.
 Every launcher — task, image `CMD`, test tier — names its Deno permissions, `--deny-ffi` first and `--allow-run` as
 absolute paths. `gate:tasks` (`scripts/check_tasks.ts`) enforces this for every task; its `MATRIX_EXEMPTIONS` excuse a
 few tooling tasks from named rules, each with its reason, and never a shipped task or a helper one reaches
-([tasks](development.md#tasks)). `tests/unit/images_test.ts` pins the image `CMD`s.
+([tasks](../reference/commands-scripts.md#the-task-gate)). `tests/unit/images_test.ts` pins the image `CMD`s.
 
 The gateway image grants unscoped `--allow-net` so `browser_head`, model providers, secret providers, A2A peers and push
 work; the code that dials bounds each (above), and a Compose `command:` override can narrow it
-([how](guide.md#scope-back-egress)). The `dev` and `stdio` tasks grant loopback only. The sandbox's `CMD` grants
-unscoped `--allow-net` too; its registry proxy and git transports, the only parts that dial out, reach only fixed or
-operator-named hosts on public addresses. The gateway's `CMD` reads `/run/secrets`; the sandbox's reads only its token
-and `/run/secrets/ttk_git_remotes`.
+([how](../guides/deploying-to-production.md#scope-back-egress)). The `dev` and `stdio` tasks grant loopback only. The
+sandbox's `CMD` grants unscoped `--allow-net` too; its registry proxy and git transports, the only parts that dial out,
+reach only fixed or operator-named hosts on public addresses. The gateway's `CMD` reads `/run/secrets`; the sandbox's
+reads only its token and `/run/secrets/ttk_git_remotes`.
 
 Chromium and ffmpeg start with the inline secret variables, the `OTEL_*` exporter variables and `ANTHROPIC_API_KEY`,
 `OPENAI_API_KEY` and `TTK_MODEL_API_KEY` set empty. The server reads none of the `OTEL_*` or model-key names (no

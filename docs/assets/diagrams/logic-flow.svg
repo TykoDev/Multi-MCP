@@ -1,0 +1,659 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1710" viewBox="0 0 1800 1710" role="img"
+	aria-labelledby="title desc">
+	<title id="title">Multi-MCP logic flow: the request lifecycle in the gateway</title>
+	<desc
+		id="desc">Control flow of one HTTP request through the Multi-MCP gateway: the front gate (drain, Host, Origin, path and body checks), the authentication middleware (public paths, anonymous loopback, the verifier chain, CSRF, per-credential origins, rate limit), routing, and MCP tool dispatch down to Chromium, with every refusal as a red dashed path to its problem document or tool error, and the background loops that run beside requests.</desc>
+	<defs>
+		<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#1F2937" />
+		</marker>
+		<marker id="arrow-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#B91C1C" />
+		</marker>
+		<marker id="arrow-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#0E7490" />
+		</marker>
+		<marker id="arrow-sens" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#9D174D" />
+		</marker>
+		<marker id="arrow-cfg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#4B5563" />
+		</marker>
+	</defs>
+	<rect id="canvas" x="0" y="0" width="1800" height="1710" fill="#FFFFFF" />
+	<g id="layer-title">
+		<text x="40.0" y="44.0" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold"
+			text-anchor="start" fill="#111827">Multi-MCP · Logic flow — one request through the gateway</text>
+		<text x="40.0" y="68.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal"
+			text-anchor="start"
+			fill="#374151">Verified against packages/gateway/src/app.ts (front gate, middleware order, routes), auth.ts, packages/mcp/src/dispatch.ts and registry.ts. A stdio client (deno task stdio) enters at stage 3’s server build and skips stages 1–2.</text>
+	</g>
+	<g id="layer-stage1-front-gate" aria-label="Stage 1: front gate">
+		<rect x="20" y="88" width="1760" height="250" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4" />
+		<text x="32.0" y="107.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="start"
+			fill="#334155">STAGE 1 · Front gate — the outer `front` Hono app in app.ts, before anything reads the body</text>
+		<g id="layer-clients">
+			<rect x="36" y="160" width="196" height="46" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+			<text x="134.0" y="177.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+				text-anchor="middle" fill="#111827">MCP client</text>
+			<text x="134.0" y="193.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+				text-anchor="middle" fill="#111827">POST/GET/DELETE /mcp</text>
+			<rect x="36" y="216" width="196" height="46" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+			<text x="134.0" y="233.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+				text-anchor="middle" fill="#111827">Web app or REST client</text>
+			<text x="134.0" y="249.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+				text-anchor="middle" fill="#111827">cookie or bearer, /api/v1/*</text>
+			<rect x="36" y="272" width="196" height="46" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+			<text x="134.0" y="289.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+				text-anchor="middle" fill="#111827">A2A peer agent</text>
+			<text x="134.0" y="305.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+				text-anchor="middle" fill="#111827">/a2a, agent cards</text>
+		</g>
+		<path d="M232.0,183.0 L254.0,183.0" fill="none" stroke="#1F2937" stroke-width="1.8" />
+		<path d="M232.0,239.0 L254.0,239.0" fill="none" stroke="#1F2937" stroke-width="1.8" />
+		<path d="M232.0,295.0 L254.0,295.0" fill="none" stroke="#1F2937" stroke-width="1.8" />
+		<path d="M254.0,183.0 L254.0,295.0" fill="none" stroke="#1F2937" stroke-width="1.8" />
+		<polygon points="400,202.0 505.0,262 400,322.0 295.0,262" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="400.0" y="248.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Draining, and the</text>
+		<text x="400.0" y="264.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">request opens work?</text>
+		<text x="400.0" y="279.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">(session, ticket, /live)</text>
+		<path d="M254.0,262.0 L295.0,262.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<polygon points="700,202.0 805.0,262 700,322.0 595.0,262" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="700.0" y="256.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Host header in</text>
+		<text x="700.0" y="272.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_ALLOWED_HOSTS?</text>
+		<polygon points="1000,202.0 1105.0,262 1000,322.0 895.0,262" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="1000.0" y="256.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Origin absent or in</text>
+		<text x="1000.0" y="272.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_ALLOWED_ORIGINS?</text>
+		<polygon points="1300,202.0 1405.0,262 1300,322.0 1195.0,262" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="1300.0" y="248.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Raw path reads</text>
+		<text x="1300.0" y="264.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">the same to auth and</text>
+		<text x="1300.0" y="279.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">router? (request_path)</text>
+		<polygon points="1600,202.0 1705.0,262 1600,322.0 1495.0,262" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="1600.0" y="248.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Body within cap?</text>
+		<text x="1600.0" y="264.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_MAX_BODY_KB;</text>
+		<text x="1600.0" y="279.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">/mcp 4 MiB (body_cap)</text>
+		<path d="M505.0,262.0 L595.0,262.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="539.4" y="243.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="550.0" y="255.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">no</text>
+		<path d="M805.0,262.0 L895.0,262.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="836.1" y="243.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="850.0" y="255.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes</text>
+		<path d="M1105.0,262.0 L1195.0,262.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1136.1" y="243.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1150.0" y="255.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes</text>
+		<path d="M1405.0,262.0 L1495.0,262.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1436.1" y="243.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1450.0" y="255.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes</text>
+		<rect x="289.0" y="112" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="400.0" y="129.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">503 service-unavailable</text>
+		<text x="400.0" y="145.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">Retry-After: 5</text>
+		<path d="M400.0,202.0 L400.0,158.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="412.0" y="173.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="416.0" y="185.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">yes</text>
+		<rect x="589.0" y="112" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="700.0" y="129.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">400 host-forbidden</text>
+		<text x="700.0" y="145.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">problem+json</text>
+		<path d="M700.0,202.0 L700.0,158.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="712.0" y="173.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="716.0" y="185.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="889.0" y="112" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1000.0" y="129.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">403 origin-forbidden</text>
+		<text x="1000.0" y="145.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">problem+json</text>
+		<path d="M1000.0,202.0 L1000.0,158.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="1012.0" y="173.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1016.0" y="185.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="1189.0" y="112" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1300.0" y="129.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">400 invalid-request</text>
+		<text x="1300.0" y="145.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">refused before the body</text>
+		<path d="M1300.0,202.0 L1300.0,158.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="1312.0" y="173.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1316.0" y="185.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="1489.0" y="112" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1600.0" y="129.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">413 payload-too-large</text>
+		<text x="1600.0" y="145.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">counted as it streams</text>
+		<path d="M1600.0,202.0 L1600.0,158.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="1612.0" y="173.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1616.0" y="185.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+	</g>
+	<path d="M1705.0,262.0 L1760.0,262.0 L1760.0,356.0 L60.0,356.0 L60.0,548.0 L92.0,548.0" fill="none" stroke="#1F2937"
+		stroke-width="1.8" marker-end="url(#arrow)" />
+	<rect x="1719.1" y="243.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+	<text x="1733.0" y="255.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+		text-anchor="middle" fill="#111827">yes</text>
+	<g id="layer-stage2-auth" aria-label="Stage 2: authentication middleware">
+		<rect x="20" y="372" width="1760" height="330" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4" />
+		<text x="32.0" y="391.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="start"
+			fill="#334155">STAGE 2 · Inner app — createMcpHonoApp, then app.use(): request id → auth → per-credential origins → rate limit</text>
+		<rect x="92" y="512" width="170" height="72" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="177.0" y="535.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Assign request id</text>
+		<text x="177.0" y="550.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">x-request-id or ULID,</text>
+		<text x="177.0" y="566.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">echoed on the answer</text>
+		<polygon points="400,483.0 505.0,548 400,613.0 295.0,548" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="400.0" y="535.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Public path?</text>
+		<text x="400.0" y="550.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">/healthz, sign-in, /live/*,</text>
+		<text x="400.0" y="566.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">agent cards, SPA assets</text>
+		<polygon points="645,483.0 750.0,548 645,613.0 540.0,548" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="645.0" y="535.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">No credential set</text>
+		<text x="645.0" y="550.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">and a loopback</text>
+		<text x="645.0" y="566.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">bind? (anonymous)</text>
+		<polygon points="890,483.0 1000.0,548 890,613.0 780.0,548" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="890.0" y="527.2" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Credential valid?</text>
+		<text x="890.0" y="542.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">VerifierChain: ttks_</text>
+		<text x="890.0" y="558.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">sign-in → API key →</text>
+		<text x="890.0" y="573.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">account key</text>
+		<polygon points="1140,483.0 1250.0,548 1140,613.0 1030.0,548" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="1140.0" y="535.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Cookie + unsafe</text>
+		<text x="1140.0" y="550.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">method: own Origin</text>
+		<text x="1140.0" y="566.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">and x-ttk-csrf?</text>
+		<polygon points="1390,483.0 1495.0,548 1390,613.0 1285.0,548" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="1390.0" y="535.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Origin allowed by</text>
+		<text x="1390.0" y="550.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">the credential’s</text>
+		<text x="1390.0" y="566.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">list? (origins.json)</text>
+		<polygon points="1630,483.0 1735.0,548 1630,613.0 1525.0,548" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="1630.0" y="535.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Within the rate</text>
+		<text x="1630.0" y="550.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">budget? TTK_RATE_RPM</text>
+		<text x="1630.0" y="566.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">per principal</text>
+		<path d="M262.0,548.0 L295.0,548.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M505.0,548.0 L540.0,548.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="511.9" y="529.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="522.5" y="541.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">no</text>
+		<path d="M750.0,548.0 L780.0,548.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="754.4" y="529.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="765.0" y="541.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">no</text>
+		<path d="M1000.0,548.0 L1030.0,548.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1001.1" y="529.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1015.0" y="541.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes</text>
+		<path d="M1250.0,548.0 L1285.0,548.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1239.8" y="529.0" width="55.4" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1267.5" y="541.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ok / n.a.</text>
+		<path d="M1495.0,548.0 L1525.0,548.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1496.1" y="529.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1510.0" y="541.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes</text>
+		<rect x="779.0" y="398" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="890.0" y="415.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">401 invalid_token</text>
+		<text x="890.0" y="431.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">WWW-Authenticate: Bearer</text>
+		<path d="M890.0,483.0 L890.0,444.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="902.0" y="456.5" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="906.0" y="468.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="1029.0" y="398" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1140.0" y="415.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">403 csrf-failed</text>
+		<text x="1140.0" y="431.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">cookie cleared on refusal</text>
+		<path d="M1140.0,483.0 L1140.0,444.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="1152.0" y="456.5" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1156.0" y="468.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="1279.0" y="398" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1390.0" y="415.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">403 origin-forbidden</text>
+		<text x="1390.0" y="431.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">narrowing only</text>
+		<path d="M1390.0,483.0 L1390.0,444.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="1402.0" y="456.5" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1406.0" y="468.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="1519.0" y="398" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1630.0" y="415.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">429 rate-limited</text>
+		<text x="1630.0" y="431.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">Retry-After, x-ratelimit-*</text>
+		<path d="M1630.0,483.0 L1630.0,444.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="1642.0" y="456.5" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1646.0" y="468.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<path d="M645.0,613.0 L645.0,650.0 L1390.0,650.0 L1390.0,613.0" fill="none" stroke="#1F2937" stroke-width="1.8"
+			marker-end="url(#arrow)" />
+		<rect x="845.8" y="633.0" width="328.4" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1010.0" y="645.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes → anonymous principal holding TTK_ANON_SCOPES</text>
+	</g>
+	<path d="M1735.0,548.0 L1760.0,548.0 L1760.0,720.0 L60.0,720.0 L60.0,892.0 L92.0,892.0" fill="none" stroke="#1F2937"
+		stroke-width="1.8" marker-end="url(#arrow)" />
+	<rect x="1762.1" y="567.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+	<text x="1776.0" y="579.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+		text-anchor="middle" fill="#111827">yes</text>
+	<path d="M400.0,613.0 L400.0,720.0" fill="none" stroke="#1F2937" stroke-width="1.8" />
+	<circle cx="400" cy="720" r="4.5" fill="#1F2937" />
+	<rect x="345.6" y="681.0" width="108.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+	<text x="400.0" y="693.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+		text-anchor="middle" fill="#111827">yes → no principal</text>
+	<g id="layer-stage3-routing" aria-label="Stage 3: routing and MCP server">
+		<rect x="20" y="736" width="1760" height="412" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4" />
+		<text x="32.0" y="755.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="start" fill="#334155">STAGE 3 · Routing (Hono router) and the MCP server built for this caller</text>
+		<rect x="92" y="852" width="170" height="80" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="177.0" y="879.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Hono router</text>
+		<text x="177.0" y="894.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">app.ts routes;</text>
+		<text x="177.0" y="910.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">notFound → 404</text>
+		<polygon points="400,832.0 505.0,892 400,952.0 295.0,892" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="400.0" y="879.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Path is /mcp and</text>
+		<text x="400.0" y="894.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">the caller holds</text>
+		<text x="400.0" y="910.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">mcp:invoke?</text>
+		<polygon points="650,832.0 755.0,892 650,952.0 545.0,892" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="650.0" y="879.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Names or opens an</text>
+		<text x="650.0" y="894.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">Mcp-Session-Id?</text>
+		<text x="650.0" y="910.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">(TTK_MCP_STATEFUL)</text>
+		<rect x="810" y="852" width="210" height="80" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="915.0" y="879.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Per-request server</text>
+		<text x="915.0" y="894.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">createBuildServer(scopes):</text>
+		<text x="915.0" y="910.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">tools/list = what it may do</text>
+		<polygon points="1180,832.0 1285.0,892 1180,952.0 1075.0,892" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="1180.0" y="879.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Tool permitted</text>
+		<text x="1180.0" y="894.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">by the scopes?</text>
+		<text x="1180.0" y="910.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">(dispatchToolCall)</text>
+		<polygon points="1420,832.0 1525.0,892 1420,952.0 1315.0,892" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="1420.0" y="879.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Available on this</text>
+		<text x="1420.0" y="894.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">deployment?</text>
+		<text x="1420.0" y="910.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">(tool.available)</text>
+		<polygon points="1655,832.0 1755.0,892 1655,952.0 1555.0,892" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="1655.0" y="879.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Arguments valid?</text>
+		<text x="1655.0" y="894.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">Zod parse,</text>
+		<text x="1655.0" y="910.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">safe repair</text>
+		<path d="M262.0,892.0 L295.0,892.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="259.5" y="873.0" width="38.0" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="278.5" y="885.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">/mcp</text>
+		<path d="M505.0,892.0 L545.0,892.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="511.1" y="873.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="525.0" y="885.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes</text>
+		<path d="M755.0,892.0 L810.0,892.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="771.9" y="873.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="782.5" y="885.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">no</text>
+		<path d="M1020.0,892.0 L1075.0,892.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M1285.0,892.0 L1315.0,892.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1286.1" y="873.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1300.0" y="885.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes</text>
+		<path d="M1525.0,892.0 L1555.0,892.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1526.1" y="873.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1540.0" y="885.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes</text>
+		<rect x="289.0" y="762" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="400.0" y="779.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">403 forbidden-scope</text>
+		<text x="400.0" y="795.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">problem+json</text>
+		<path d="M400.0,832.0 L400.0,808.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="412.0" y="813.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="416.0" y="825.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="1069.0" y="762" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1180.0" y="779.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">isError: scope-required</text>
+		<text x="1180.0" y="795.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">unknown tool: JSON-RPC -32602</text>
+		<path d="M1180.0,832.0 L1180.0,808.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="1192.0" y="813.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1196.0" y="825.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="1309.0" y="762" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1420.0" y="779.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">isError: feature-unavailable</text>
+		<text x="1420.0" y="795.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">names the missing feature</text>
+		<path d="M1420.0,832.0 L1420.0,808.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="1432.0" y="813.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1436.0" y="825.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="1544.0" y="762" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1655.0" y="779.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">isError: invalid-arguments</text>
+		<text x="1655.0" y="795.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">issue list in the text</text>
+		<path d="M1655.0,832.0 L1655.0,808.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="1667.0" y="813.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1671.0" y="825.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="545" y="1010" width="210" height="72" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="650.0" y="1033.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">StatefulMount (stateful.ts)</text>
+		<text x="650.0" y="1048.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">one server per session; tool</text>
+		<text x="650.0" y="1064.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">groups (use_&lt;group&gt;)</text>
+		<path d="M650.0,952.0 L650.0,1010.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="660.0" y="987.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="664.0" y="999.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">yes</text>
+		<path d="M755.0,1046.0 L1045.0,1046.0 L1045.0,892.0" fill="none" stroke="#1F2937" stroke-width="1.8" />
+		<circle cx="1045" cy="892" r="4.5" fill="#1F2937" />
+		<circle cx="1045" cy="1046" r="4.5" fill="#1F2937" />
+		<rect x="935" y="1076" width="220" height="58" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1045.0" y="1099.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">stdio client</text>
+		<text x="1045.0" y="1115.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">createBuildServer in packages/cli</text>
+		<path d="M1045.0,1076.0 L1045.0,1046.0" fill="none" stroke="#1F2937" stroke-width="1.8" />
+		<rect x="92" y="1010" width="330" height="116" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="257.0" y="1039.5" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">REST, A2A, live view, static</text>
+		<text x="257.0" y="1055.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">/api/v1/* needs(scope) · /a2a · /metrics</text>
+		<text x="257.0" y="1070.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">/live/{id}/ws (single-use ticket)</text>
+		<text x="257.0" y="1086.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">SPA and /assets (attachStatic)</text>
+		<text x="257.0" y="1101.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">→ JSON or problem+json</text>
+		<path d="M177.0,932.0 L177.0,1010.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="182.0" y="987.0" width="84.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="186.0" y="999.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">other routes</text>
+	</g>
+	<path d="M1755.0,892.0 L1772.0,892.0 L1772.0,1164.0 L60.0,1164.0 L60.0,1320.0 L92.0,1320.0" fill="none"
+		stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+	<rect x="1770.1" y="911.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+	<text x="1784.0" y="923.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+		text-anchor="middle" fill="#111827">yes</text>
+	<g id="layer-stage4-execution" aria-label="Stage 4: tool execution">
+		<rect x="20" y="1180" width="1760" height="244" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4" />
+		<text x="32.0" y="1199.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="start"
+			fill="#334155">STAGE 4 · Tool execution — handler, session registry, browser stack, result</text>
+		<polygon points="205,1260.0 318.0,1320 205,1380.0 92.0,1320" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="205.0" y="1307.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Destructive tool and</text>
+		<text x="205.0" y="1322.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">a form-eliciting client:</text>
+		<text x="205.0" y="1338.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">confirmed?</text>
+		<rect x="352" y="1280" width="196" height="80" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="450.0" y="1307.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Tool handler</text>
+		<text x="450.0" y="1322.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">packages/mcp/src/tools/*</text>
+		<text x="450.0" y="1338.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">progress heartbeat 1 s</text>
+		<polygon points="700,1258.0 817.0,1320 700,1382.0 583.0,1320" fill="#F3E8FF" stroke="#7E22CE" stroke-width="1.6" />
+		<text x="700.0" y="1307.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Session found, owned</text>
+		<text x="700.0" y="1322.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">by the caller, not</text>
+		<text x="700.0" y="1338.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">held by a human?</text>
+		<rect x="845" y="1280" width="210" height="80" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="950.0" y="1307.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Browser stack</text>
+		<text x="950.0" y="1322.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">packages/browser → cdp</text>
+		<text x="950.0" y="1338.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">bus; CDP on 127.0.0.1</text>
+		<rect x="1095" y="1280" width="190" height="80" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1190.0" y="1307.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Chromium</text>
+		<text x="1190.0" y="1322.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">own sandbox, one</text>
+		<text x="1190.0" y="1338.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">process per session</text>
+		<rect x="1325" y="1280" width="210" height="80" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1430.0" y="1307.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Check output schema</text>
+		<text x="1430.0" y="1322.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">then redactDeep(secrets)</text>
+		<text x="1430.0" y="1338.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">(dispatch.ts)</text>
+		<rect x="1575" y="1284" width="190" height="72" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1670.0" y="1307.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Answer to the client</text>
+		<text x="1670.0" y="1322.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">structuredContent,</text>
+		<text x="1670.0" y="1338.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">or isError: true</text>
+		<path d="M318.0,1320.0 L352.0,1320.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="286.0" y="1301.0" width="98.0" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="335.0" y="1313.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes / not asked</text>
+		<path d="M548.0,1320.0 L583.0,1320.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M817.0,1320.0 L845.0,1320.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="817.1" y="1301.0" width="27.8" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="831.0" y="1313.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">yes</text>
+		<path d="M1055.0,1320.0 L1095.0,1320.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1058.8" y="1301.0" width="32.5" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1075.0" y="1313.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">CDP</text>
+		<path d="M1285.0,1320.0 L1325.0,1320.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1282.7" y="1301.0" width="44.6" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1305.0" y="1313.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">result</text>
+		<path d="M1535.0,1320.0 L1575.0,1320.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="94.0" y="1204" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="205.0" y="1221.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">isError: user-declined</text>
+		<text x="205.0" y="1237.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_CONFIRM_DESTRUCTIVE</text>
+		<path d="M205.0,1260.0 L205.0,1250.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="217.0" y="1248.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="221.0" y="1260.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="589.0" y="1204" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="700.0" y="1221.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">isError: unknown-session</text>
+		<text x="700.0" y="1237.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">or human-has-control</text>
+		<path d="M700.0,1258.0 L700.0,1250.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="712.0" y="1247.0" width="21.2" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="716.0" y="1259.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">no</text>
+		<rect x="1079.0" y="1204" width="222" height="46" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1190.0" y="1221.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">isError: browser-crashed,</text>
+		<text x="1190.0" y="1237.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">timeout, navigation-blocked</text>
+		<path d="M1190.0,1280.0 L1190.0,1250.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<rect x="1202.0" y="1258.0" width="35.0" height="17" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1206.0" y="1270.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#B91C1C">fails</text>
+	</g>
+	<g id="layer-background" aria-label="Background and asynchronous loops">
+		<rect x="20" y="1440" width="1760" height="160" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.4" />
+		<text x="32.0" y="1459.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="start" fill="#334155">BACKGROUND · loops that run beside requests (dotted = asynchronous)</text>
+		<rect x="40" y="1476" width="150" height="46" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="115.0" y="1493.8" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold"
+			text-anchor="middle" fill="#111827">SessionRegistry</text>
+		<text x="115.0" y="1508.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">reaper (registry.ts)</text>
+		<rect x="210" y="1476" width="172" height="46" rx="3" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.6" />
+		<text x="296.0" y="1493.8" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">Closes idle sessions after</text>
+		<text x="296.0" y="1508.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_SESSION_TTL_S (1800)</text>
+		<path d="M190.0,1499.0 L210.0,1499.0" fill="none" stroke="#0E7490" stroke-width="2.0" stroke-dasharray="2 4"
+			marker-end="url(#arrow-async)" />
+		<rect x="390" y="1476" width="150" height="46" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="465.0" y="1493.8" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold"
+			text-anchor="middle" fill="#111827">ServiceHealth probe</text>
+		<text x="465.0" y="1508.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">every 30 s</text>
+		<rect x="560" y="1476" width="172" height="46" rx="3" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.6" />
+		<text x="646.0" y="1493.8" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">sandbox GET /healthz →</text>
+		<text x="646.0" y="1508.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">tools/list_changed</text>
+		<path d="M540.0,1499.0 L560.0,1499.0" fill="none" stroke="#0E7490" stroke-width="2.0" stroke-dasharray="2 4"
+			marker-end="url(#arrow-async)" />
+		<rect x="740" y="1476" width="150" height="46" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="815.0" y="1493.8" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold"
+			text-anchor="middle" fill="#111827">ApiKeyFileWatcher</text>
+		<text x="815.0" y="1508.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">keyreload.ts</text>
+		<rect x="910" y="1476" width="172" height="46" rx="3" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.6" />
+		<text x="996.0" y="1493.8" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">replaceApiKeys → streams,</text>
+		<text x="996.0" y="1508.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">live view, sessions re-checked</text>
+		<path d="M890.0,1499.0 L910.0,1499.0" fill="none" stroke="#0E7490" stroke-width="2.0" stroke-dasharray="2 4"
+			marker-end="url(#arrow-async)" />
+		<rect x="1090" y="1476" width="150" height="46" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1165.0" y="1493.8" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold"
+			text-anchor="middle" fill="#111827">Agent task runtime</text>
+		<text x="1165.0" y="1508.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">agents/src/runtime.ts</text>
+		<rect x="1260" y="1476" width="172" height="46" rx="3" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.6" />
+		<text x="1346.0" y="1493.8" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">tools via the dispatcher,</text>
+		<text x="1346.0" y="1508.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">re-authorized; reaper 60 s</text>
+		<path d="M1240.0,1499.0 L1260.0,1499.0" fill="none" stroke="#0E7490" stroke-width="2.0" stroke-dasharray="2 4"
+			marker-end="url(#arrow-async)" />
+		<rect x="1440" y="1476" width="150" height="46" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1515.0" y="1493.8" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="bold"
+			text-anchor="middle" fill="#111827">Sweeper, every 300 s</text>
+		<text x="1515.0" y="1508.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">app.ts</text>
+		<rect x="1610" y="1476" width="172" height="46" rx="3" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.6" />
+		<text x="1696.0" y="1493.8" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">rate-limit buckets and</text>
+		<text x="1696.0" y="1508.3" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">the login guard</text>
+		<path d="M1590.0,1499.0 L1610.0,1499.0" fill="none" stroke="#0E7490" stroke-width="2.0" stroke-dasharray="2 4"
+			marker-end="url(#arrow-async)" />
+		<text x="40.0" y="1580.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start"
+			fill="#374151">Live view sockets re-check their credential every 300 s and on every credential change; heartbeats report progress once a second while a tool runs.</text>
+	</g>
+	<g id="layer-legend" aria-label="Legend">
+		<rect x="20" y="1616" width="1760" height="82" rx="6" fill="#FFFFFF" stroke="#374151" stroke-width="1.4" />
+		<text x="32.0" y="1636.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold"
+			text-anchor="start" fill="#111827">Legend</text>
+		<rect x="32.0" y="1650.0" width="50" height="20" rx="2" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="94.0" y="1664.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Component / process</text>
+		<rect x="466.0" y="1650.0" width="50" height="20" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="528.0" y="1664.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">External entity</text>
+		<polygon points="925.0,1648.0 950.0,1660.0 925.0,1672.0 900.0,1660.0" fill="#F3E8FF" stroke="#7E22CE"
+			stroke-width="1.6" />
+		<text x="962.0" y="1664.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Decision point</text>
+		<rect x="1334.0" y="1650.0" width="50" height="20" rx="2" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="1396.0" y="1664.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Error response (problem slug / tool error code)</text>
+		<path d="M32.0,1684.0 L82.0,1684.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<text x="94.0" y="1688.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Happy path (solid)</text>
+		<path d="M466.0,1684.0 L516.0,1684.0" fill="none" stroke="#B91C1C" stroke-width="1.8" stroke-dasharray="7 5"
+			marker-end="url(#arrow-err)" />
+		<text x="528.0" y="1688.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Error path (red dashed)</text>
+		<path d="M900.0,1684.0 L950.0,1684.0" fill="none" stroke="#0E7490" stroke-width="2.0" stroke-dasharray="2 4"
+			marker-end="url(#arrow-async)" />
+		<text x="962.0" y="1688.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Background / asynchronous (dotted)</text>
+		<line x1="1334.0" y1="1684.0" x2="1384.0" y2="1684.0" stroke="#1F2937" stroke-width="1.8" />
+		<circle cx="1359.0" cy="1684.0" r="4.5" fill="#1F2937" />
+		<text x="1396.0" y="1688.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Paths merge</text>
+	</g>
+</svg>

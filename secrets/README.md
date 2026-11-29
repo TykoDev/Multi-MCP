@@ -17,7 +17,7 @@ Linux the files are written as your user. The `--only` and `--force` options bel
 
 Compose mounts each file at `/run/secrets/<name>`, and the server reads it by path through a `*_FILE` variable. Secrets
 never go in the environment: Chromium inherits it
-([Security › Process permissions](../docs/security.md#process-permissions)).
+([Security › Process permissions](../docs/concepts/security-model.md#process-permissions)).
 
 ## Files
 
@@ -70,9 +70,9 @@ default profile denies the mounts the sandbox's cages need, and the sandbox does
 installs and loads it through `sudo` last, after the password and key are shown, and only when the installed copy
 differs from the checkout's or is not loaded; `sudo` asks for your password. When it cannot, `setup` exits 1 naming
 AppArmor, with the two commands to run by hand
-([Sandbox AppArmor profile](../docs/reference/api.md#sandbox-apparmor-profile)). Elsewhere it does nothing, and so does
-Docker: on a host without AppArmor, or without its tools (`aa-enabled`, `apparmor_parser`: the `apparmor` package), the
-sandbox runs without the profile. Install the package and run `setup` again to have it applied.
+([Sandbox AppArmor profile](../docs/reference/docker-reference.md#sandbox-apparmor-profile)). Elsewhere it does nothing,
+and so does Docker: on a host without AppArmor, or without its tools (`aa-enabled`, `apparmor_parser`: the `apparmor`
+package), the sandbox runs without the profile. Install the package and run `setup` again to have it applied.
 
 ## Permissions
 
@@ -124,7 +124,7 @@ running gateway picks it up without a restart. Without `--save` the record is pr
 ```
 
 Without `--scopes` a key gets `mcp:invoke`, `view:watch`, `view:control`, `files:read`, never `admin`. Remove a record
-to revoke its key. Scope list: [Guide › Scopes](../docs/guide.md#scopes).
+to revoke its key. Scope list: [Managing access › Scopes](../docs/guides/managing-access.md#scopes).
 
 ## Administrator account
 
@@ -158,7 +158,8 @@ the list yourself, here or anywhere the gateway can read it, and mount each peer
 
 Mount both into the gateway as file secrets in a Compose override (`docker-compose.override.yml`), set
 `TTK_AGENT_PEERS_FILE=/run/secrets/ttk_agent_peers.json` on it, and `docker compose up -d`. A peer's agent card must
-name the origin it is reached at. Format and limits: [Guide › A2A](../docs/guide.md#a2a).
+name the origin it is reached at. Format and limits:
+[Coding sandbox and agents › A2A](../docs/guides/coding-sandbox-and-agents.md#a2a).
 
 ## Browser-typed secrets
 
@@ -190,7 +191,8 @@ enters a cage. Public clones from GitHub, GitLab, Bitbucket and Codeberg need no
 
 Optional: add providers in the web app (**System › Agents**) instead. To seed them from a file, write
 `ttk_model_providers.json` and mount it into the gateway with a `docker-compose.override.yml` of your own (the override,
-an example file and every field: [Guide › Model providers](../docs/guide.md#model-providers)).
+an example file and every field:
+[Coding sandbox and agents › Model providers](../docs/guides/coding-sandbox-and-agents.md#model-providers)).
 
 - `kind`: `openai` (any OpenAI-compatible endpoint) or `anthropic`. Key: `api_key` or `api_key_file` (absolute path),
   not both. At most 128 KiB, 16 providers.
