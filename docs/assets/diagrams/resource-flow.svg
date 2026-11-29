@@ -1,0 +1,473 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="1260" viewBox="0 0 1900 1260" role="img"
+	aria-labelledby="title desc">
+	<title id="title">Multi-MCP resource flow: containers, networks, ports, volumes and secrets</title>
+	<desc
+		id="desc">Runtime topology of the default Docker Compose stack: the start script, .env, the secrets directory and the security profiles on the host; the Compose project with the tykotech-mcp gateway container (Deno server, Chromium, ffmpeg) and the private sandbox container (sandbox service, bubblewrap cages, egress proxies); the default, sandbox-private and sandbox-egress networks; the published port; the ttk-data and ttk-code volumes; health checks and resource limits; the optional Docker-backend overlay; and the outside services each container reaches.</desc>
+	<defs>
+		<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#1F2937" />
+		</marker>
+		<marker id="arrow-err" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#B91C1C" />
+		</marker>
+		<marker id="arrow-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#0E7490" />
+		</marker>
+		<marker id="arrow-sens" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#9D174D" />
+		</marker>
+		<marker id="arrow-cfg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
+			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+			<path d="M0,0 L10,5 L0,10 Z" fill="#4B5563" />
+		</marker>
+	</defs>
+	<rect id="canvas" x="0" y="0" width="1900" height="1260" fill="#FFFFFF" />
+	<g id="layer-title">
+		<text x="40.0" y="44.0" font-family="Arial, Helvetica, sans-serif" font-size="24" font-weight="bold"
+			text-anchor="start" fill="#111827">Multi-MCP · Resource flow — the default Compose stack at run time</text>
+		<text x="40.0" y="68.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="normal"
+			text-anchor="start"
+			fill="#374151">Verified against docker-compose.yml, docker-compose.sandbox-docker.yml, Dockerfile, docker/Dockerfile.sandbox, docker/Dockerfile.sandbox-workspace, start.sh / start.ps1 and .env.example.</text>
+	</g>
+	<g id="layer-host" aria-label="Host machine">
+		<rect x="18" y="84" width="332" height="1070" rx="8" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4" />
+		<text x="30.0" y="103.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="start" fill="#334155">HOST MACHINE (operator)</text>
+		<rect x="34" y="116" width="300" height="96" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="184.0" y="135.4" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">start.sh / start.ps1 / start.cmd</text>
+		<text x="184.0" y="150.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">1 check Docker, Compose v2, Buildx</text>
+		<text x="184.0" y="166.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">2 docker compose build  3 setup in the image</text>
+		<text x="184.0" y="181.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">(no network)  4 AppArmor profile  5 up -d</text>
+		<text x="184.0" y="197.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">6 wait for (healthy), open the web app</text>
+		<path d="M34,271 A150.0,9 0 0 1 334,271 L334,369 A150.0,9 0 0 1 34,369 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M34,271 A150.0,9 0 0 0 334,271" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="184.0" y="295.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">.env (from .env.example)</text>
+		<text x="184.0" y="311.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_BIND, TTK_PUBLIC_URL,</text>
+		<text x="184.0" y="326.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_ALLOWED_DOMAINS,</text>
+		<text x="184.0" y="342.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_GATEWAY_MEMORY (+ optional</text>
+		<text x="184.0" y="357.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">HOSTS / ORIGINS / HEAP_MB)</text>
+		<path d="M34,429 A150.0,9 0 0 1 334,429 L334,561 A150.0,9 0 0 1 34,561 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M34,429 A150.0,9 0 0 0 334,429" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="184.0" y="463.2" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">secrets/ (written by setup)</text>
+		<text x="184.0" y="478.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ttk_api_keys.json, ttk_admin_user.json,</text>
+		<text x="184.0" y="494.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ttk_db_key (32 bytes), ttk_secrets.json,</text>
+		<text x="184.0" y="509.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ttk_sandbox_token, ttk_git_remotes</text>
+		<text x="184.0" y="525.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827"></text>
+		<text x="184.0" y="540.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">back up ttk_db_key apart from ttk-data</text>
+		<rect x="34" y="620" width="300" height="110" rx="3" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.6" />
+		<text x="184.0" y="646.5" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Security profiles (docker/)</text>
+		<text x="184.0" y="662.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">seccomp-chromium.json (gateway),</text>
+		<text x="184.0" y="677.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">seccomp-sandbox.json, AppArmor</text>
+		<text x="184.0" y="693.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">tykotech-sandbox (loaded by start.sh</text>
+		<text x="184.0" y="708.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">or setup via sudo)</text>
+		<path d="M34,789 A150.0,9 0 0 1 334,789 L334,861 A150.0,9 0 0 1 34,861 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" stroke-dasharray="3 3" />
+		<path d="M34,789 A150.0,9 0 0 0 334,789" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="184.0" y="816.5" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">docker-compose.override.yml</text>
+		<text x="184.0" y="832.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">optional, git-ignored: subnets,</text>
+		<text x="184.0" y="847.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">extra secrets, command:</text>
+	</g>
+	<rect x="250" y="543" width="60" height="18" rx="9" fill="#FDE68A" stroke="#92400E" stroke-width="1.2" />
+	<text x="280.1" y="556.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold"
+		text-anchor="middle" fill="#78350F">BACK UP</text>
+	<g id="layer-compose" aria-label="Docker Compose project">
+		<rect x="370" y="84" width="1140" height="1070" rx="8" fill="#FFFFFF" stroke="#475569" stroke-width="1.4" />
+		<text x="880.0" y="103.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="start"
+			fill="#334155">DOCKER COMPOSE PROJECT · docker-compose.yml (no depends_on between the services)</text>
+		<rect x="410" y="116" width="460" height="50" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="640.0" y="135.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">docker compose</text>
+		<text x="640.0" y="151.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">interpolates ${TTK_*} from .env · mounts secrets · creates the rest</text>
+		<rect x="410" y="190" width="460" height="420" rx="8" fill="#F8FAFC" stroke="#334155" stroke-width="2.4" />
+		<text x="424.0" y="212.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold"
+			text-anchor="start" fill="#0F172A">sandbox · tykotech-sandbox:0.2.0</text>
+		<text x="424.0" y="228.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#334155">docker/Dockerfile.sandbox · user 1993:1993</text>
+		<text x="424.0" y="244.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#334155">read_only · cap_drop ALL · no-new-privileges</text>
+		<text x="424.0" y="260.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#334155">seccomp-sandbox · apparmor · systempaths</text>
+		<text x="424.0" y="276.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#334155">mem 1g · cpus 2 · pids 512 · tmpfs 64m</text>
+		<text x="424.0" y="292.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#334155">HEALTHCHECK 15 s · logs json-file 10m × 3</text>
+		<rect x="430" y="300" width="420" height="64" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="640.0" y="326.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">deno run packages/sandbox/service.ts</text>
+		<text x="640.0" y="342.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">:8080, not published · --allow-run=/usr/bin/bwrap</text>
+		<rect x="430" y="400" width="200" height="70" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="530.0" y="421.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">bubblewrap cages</text>
+		<text x="530.0" y="437.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">one per command; no</text>
+		<text x="530.0" y="452.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">network, empty env</text>
+		<rect x="650" y="400" width="200" height="70" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="750.0" y="421.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Egress proxies</text>
+		<text x="750.0" y="437.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">CONNECT: registry list;</text>
+		<text x="750.0" y="452.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">git: allowlisted hosts</text>
+		<path d="M430,509 A100.0,9 0 0 1 630,509 L630,583 A100.0,9 0 0 1 430,583 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M430,509 A100.0,9 0 0 0 630,509" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="530.0" y="529.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">/run/secrets (ro)</text>
+		<text x="530.0" y="545.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ttk_sandbox_token</text>
+		<text x="530.0" y="560.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">(revoked after read),</text>
+		<text x="530.0" y="576.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ttk_git_remotes</text>
+		<path d="M540.0,364.0 L540.0,400.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M750.0,364.0 L750.0,400.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1030" y="190" width="460" height="420" rx="8" fill="#F8FAFC" stroke="#334155" stroke-width="2.4" />
+		<text x="1044.0" y="212.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold"
+			text-anchor="start" fill="#0F172A">tykotech-mcp · tykotech-mcp:0.2.0</text>
+		<text x="1044.0" y="228.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#334155">Dockerfile · user 1993:1993 · ENTRYPOINT dumb-init</text>
+		<text x="1044.0" y="244.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#334155">shm 1gb · mem_limit ${TTK_GATEWAY_MEMORY:-1536m}</text>
+		<text x="1044.0" y="260.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#334155">pids 4096 · heap ${TTK_GATEWAY_HEAP_MB:-1024} MiB</text>
+		<text x="1044.0" y="276.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#334155">seccomp-chromium · no no-new-privileges</text>
+		<text x="1044.0" y="292.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#334155">HEALTHCHECK 30 s · restart unless-stopped</text>
+		<rect x="1050" y="300" width="420" height="64" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1260.0" y="326.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">deno run packages/cli/mod.ts serve</text>
+		<text x="1260.0" y="342.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">:8787 · --deny-ffi first · unscoped --allow-net</text>
+		<rect x="1050" y="400" width="190" height="70" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1145.0" y="421.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">ffmpeg</text>
+		<text x="1145.0" y="437.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">recordings</text>
+		<text x="1145.0" y="452.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">(TTK_FFMPEG)</text>
+		<rect x="1280" y="400" width="190" height="70" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1375.0" y="421.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Chromium × sessions</text>
+		<text x="1375.0" y="437.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_MAX_SESSIONS 8; CDP</text>
+		<text x="1375.0" y="452.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">127.0.0.1, never published</text>
+		<path d="M1050,509 A210.0,9 0 0 1 1470,509 L1470,583 A210.0,9 0 0 1 1050,583 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M1050,509 A210.0,9 0 0 0 1470,509" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="1260.0" y="537.5" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">/run/secrets (ro) · *_FILE paths</text>
+		<text x="1260.0" y="553.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ttk_api_keys, ttk_admin_user, ttk_db_key,</text>
+		<text x="1260.0" y="568.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ttk_secrets, ttk_sandbox_token</text>
+		<path d="M1145.0,364.0 L1145.0,400.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M1375.0,364.0 L1375.0,400.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="1146.0" y="376.0" width="47.6" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1150.0" y="387.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">spawns</text>
+		<rect x="1376.0" y="376.0" width="76.6" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1380.0" y="387.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">spawns, CDP</text>
+	</g>
+	<g id="layer-networks" aria-label="Networks">
+		<rect x="884" y="250" width="132" height="112" rx="6" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.4"
+			stroke-dasharray="8 3" />
+		<text x="950.0" y="267.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#3730A3">sandbox-private</text>
+		<text x="950.0" y="282.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#3730A3">internal: true</text>
+		<text x="950.0" y="297.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#3730A3">gateway ⇄</text>
+		<text x="950.0" y="312.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#3730A3">sandbox only</text>
+		<rect x="410" y="790" width="400" height="44" rx="6" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.4"
+			stroke-dasharray="8 3" />
+		<text x="610.0" y="807.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#3730A3">sandbox-egress (bridge): proxies only, cages none</text>
+		<rect x="1516" y="120" width="52" height="520" rx="6" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.4"
+			stroke-dasharray="8 3" />
+		<text x="1542.0" y="137.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#3730A3">default</text>
+	</g>
+	<g id="layer-volumes" aria-label="Volumes">
+		<path d="M450,659 A100.0,9 0 0 1 650,659 L650,751 A100.0,9 0 0 1 450,751 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M450,659 A100.0,9 0 0 0 650,659" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="550.0" y="696.5" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">ttk-code → /work</text>
+		<text x="550.0" y="712.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">workspaces (git), homes,</text>
+		<text x="550.0" y="727.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">.owners (SHA-256)</text>
+		<path d="M1150,659 A130.0,9 0 0 1 1410,659 L1410,751 A130.0,9 0 0 1 1150,751 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M1150,659 A130.0,9 0 0 0 1410,659" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="1280.0" y="688.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">ttk-data → /data</text>
+		<text x="1280.0" y="704.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">ttk.db (sealed secrets), users,</text>
+		<text x="1280.0" y="719.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">logins, agents/, mcp/, profiles/,</text>
+		<text x="1280.0" y="735.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">recordings/, share/ …</text>
+		<rect x="560" y="742" width="60" height="18" rx="9" fill="#FDE68A" stroke="#92400E" stroke-width="1.2" />
+		<text x="590.1" y="755.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold"
+			text-anchor="middle" fill="#78350F">BACK UP</text>
+		<rect x="1330" y="742" width="60" height="18" rx="9" fill="#FDE68A" stroke="#92400E" stroke-width="1.2" />
+		<text x="1360.1" y="755.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold"
+			text-anchor="middle" fill="#78350F">BACK UP</text>
+	</g>
+	<g id="layer-overlay" aria-label="Optional overlay">
+		<rect x="410" y="860" width="460" height="200" rx="8" fill="#FAFAF9" stroke="#78716C" stroke-width="1.8"
+			stroke-dasharray="3 3" />
+		<text x="424.0" y="882.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="start" fill="#44403C">Optional · docker-compose.sandbox-docker.yml</text>
+		<text x="424.0" y="900.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#44403C">TTK_SANDBOX_BACKEND=docker replaces the bwrap cages</text>
+		<rect x="424" y="912" width="210" height="66" rx="3" fill="#FEE2E2" stroke="#B91C1C" stroke-width="1.6" />
+		<text x="529.0" y="932.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">/var/run/docker.sock</text>
+		<text x="529.0" y="947.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">mounted in sandbox only;</text>
+		<text x="529.0" y="963.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">root-equivalent on host</text>
+		<path d="M646,921 A105.0,9 0 0 1 856,921 L856,969 A105.0,9 0 0 1 646,969 Z" fill="#DCFCE7" stroke="#15803D"
+			stroke-width="1.6" />
+		<path d="M646,921 A105.0,9 0 0 0 856,921" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="751.0" y="944.2" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">ttk-sandbox-sock</text>
+		<text x="751.0" y="959.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">volume (proxy socket)</text>
+		<rect x="424" y="988" width="432" height="60" rx="3" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="640.0" y="1012.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Workspace containers · tykotech-sandbox-workspace:0.2.0</text>
+		<text x="640.0" y="1028.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">NetworkMode none · uid 1993 · read-only · 1 GiB · 1 CPU · 200 PIDs</text>
+	</g>
+	<g id="layer-notes">
+		<rect x="1030" y="860" width="460" height="200" rx="3" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.6" />
+		<text x="1260.0" y="908.2" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Startup order and health</text>
+		<text x="1260.0" y="923.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">No depends_on: the gateway starts without the sandbox and</text>
+		<text x="1260.0" y="939.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">probes its GET /healthz every 30 s, offering the sandbox_* tools</text>
+		<text x="1260.0" y="954.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">only while it answers. Docker health checks: gateway</text>
+		<text x="1260.0" y="970.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">scripts/healthcheck.ts (30 s, start 20 s, 3 retries, loopback);</text>
+		<text x="1260.0" y="985.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">sandbox scripts/sandbox_healthcheck.ts (15 s, start 30 s).</text>
+		<text x="1260.0" y="1001.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">start.sh waits for tykotech-mcp (healthy). No CPU limit is set</text>
+		<text x="1260.0" y="1016.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">on the gateway; the sandbox has cpus: 2.</text>
+	</g>
+	<g id="layer-external" aria-label="Outside the host">
+		<rect x="1600" y="280" width="280" height="72" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1740.0" y="310.7" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">MCP clients and browsers</text>
+		<text x="1740.0" y="326.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">web app, live view, /mcp, REST</text>
+		<rect x="1600" y="170" width="280" height="72" rx="3" fill="#F3F4F6" stroke="#4B5563" stroke-width="1.6"
+			stroke-dasharray="6 4" />
+		<text x="1740.0" y="192.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">TLS reverse proxy</text>
+		<text x="1740.0" y="208.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">operator-supplied (Caddy, nginx);</text>
+		<text x="1740.0" y="223.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">not in the repo: unverified</text>
+		<rect x="1600" y="400" width="280" height="70" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1740.0" y="421.9" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Websites</text>
+		<text x="1740.0" y="437.4" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">Chromium traffic, bounded by</text>
+		<text x="1740.0" y="452.9" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">TTK_ALLOWED_DOMAINS</text>
+		<rect x="1600" y="520" width="280" height="86" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1740.0" y="550.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Optional outbound from the server</text>
+		<text x="1740.0" y="565.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">model providers, A2A push hosts,</text>
+		<text x="1740.0" y="581.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">secret providers, browser_head</text>
+		<rect x="34" y="1170" width="300" height="66" rx="16" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="184.0" y="1190.0" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold"
+			text-anchor="middle" fill="#111827">Package registries, git hosts</text>
+		<text x="184.0" y="1205.5" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">npm, JSR, PyPI, crates.io, Go proxy;</text>
+		<text x="184.0" y="1221.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="middle" fill="#111827">github, gitlab, bitbucket, codeberg</text>
+	</g>
+	<g id="layer-flows" aria-label="Flows">
+		<path d="M334.0,141.0 L410.0,141.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M334.0,141.0 L410.0,141.0" fill="none" stroke="#4B5563" stroke-width="1.8" stroke-dasharray="9 4 2 4"
+			marker-end="url(#arrow-cfg)" />
+		<rect x="355.9" y="123.0" width="32.2" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="372.0" y="134.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">runs</text>
+		<path d="M334.0,300.0 L390.0,300.0 L390.0,160.0 L410.0,160.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M334.0,300.0 L390.0,300.0 L390.0,160.0 L410.0,160.0" fill="none" stroke="#4B5563" stroke-width="1.8"
+			stroke-dasharray="9 4 2 4" marker-end="url(#arrow-cfg)" />
+		<rect x="347.3" y="282.0" width="29.5" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="362.0" y="293.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">.env</text>
+		<path d="M870.0,141.0 L1260.0,141.0 L1260.0,190.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M870.0,141.0 L1260.0,141.0 L1260.0,190.0" fill="none" stroke="#4B5563" stroke-width="1.8"
+			stroke-dasharray="9 4 2 4" marker-end="url(#arrow-cfg)" />
+		<rect x="884.6" y="124.0" width="360.8" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1065.0" y="135.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">environment: TTK_PUBLIC_URL, allowlists, limits; port mapping</text>
+		<path d="M640.0,166.0 L640.0,190.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M640.0,166.0 L640.0,190.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<path d="M334.0,546.0 L430.0,546.0" fill="none" stroke="#FFFFFF" stroke-width="10.2" />
+		<path d="M334.0,546.0 L430.0,546.0" fill="none" stroke="#9D174D" stroke-width="3.2" marker-end="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M363,528 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="360" y="528" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="368" cy="534" r="1.8" fill="#FFFFFF" />
+		</g>
+		<path d="M334.0,562.0 L360.0,562.0 L360.0,628.0 L1100.0,628.0 L1100.0,592.0" fill="none" stroke="#FFFFFF"
+			stroke-width="10.2" />
+		<path d="M334.0,562.0 L360.0,562.0 L360.0,628.0 L1100.0,628.0 L1100.0,592.0" fill="none" stroke="#9D174D"
+			stroke-width="3.2" marker-end="url(#arrow-sens)" />
+		<g aria-label="sensitive">
+			<path d="M803,612 v-4 a5,5 0 0 1 10,0 v4" fill="none" stroke="#9D174D" stroke-width="2" />
+			<rect x="800" y="612" width="16" height="12" rx="2" fill="#9D174D" />
+			<circle cx="808" cy="618" r="1.8" fill="#FFFFFF" />
+		</g>
+		<rect x="850.7" y="636.0" width="198.6" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="950.0" y="647.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">Docker secrets → /run/secrets (ro)</text>
+		<path d="M334.0,690.0 L395.0,690.0 L395.0,580.0 L410.0,580.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M334.0,690.0 L395.0,690.0 L395.0,580.0 L410.0,580.0" fill="none" stroke="#4B5563" stroke-width="1.8"
+			stroke-dasharray="9 4 2 4" marker-end="url(#arrow-cfg)" />
+		<rect x="324.4" y="698.0" width="79.3" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="364.0" y="709.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">security_opt</text>
+		<path d="M1050.0,332.0 L850.0,332.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1050.0,332.0 L850.0,332.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)"
+			marker-start="url(#arrow)" />
+		<rect x="905.2" y="374.0" width="89.6" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="950.0" y="385.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">POST /v1/{op}</text>
+		<rect x="897.0" y="390.0" width="105.9" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="950.0" y="401.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">+ bearer; /healthz</text>
+		<path d="M540.0,610.0 L540.0,650.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M540.0,610.0 L540.0,650.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)"
+			marker-start="url(#arrow)" />
+		<path d="M1280.0,610.0 L1280.0,650.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1280.0,610.0 L1280.0,650.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)"
+			marker-start="url(#arrow)" />
+		<rect x="542.0" y="630.0" width="41.5" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="546.0" y="641.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">mount</text>
+		<rect x="1282.0" y="630.0" width="41.5" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="1286.0" y="641.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="start" fill="#111827">mount</text>
+		<path d="M830.0,470.0 L830.0,848.0 L352.0,848.0 L352.0,1203.0 L334.0,1203.0" fill="none" stroke="#FFFFFF"
+			stroke-width="8.8" />
+		<path d="M830.0,470.0 L830.0,848.0 L352.0,848.0 L352.0,1203.0 L334.0,1203.0" fill="none" stroke="#1F2937"
+			stroke-width="1.8" marker-end="url(#arrow)" />
+		<rect x="531.6" y="832.0" width="136.7" height="16" fill="#FFFFFF" fill-opacity="0.92" />
+		<text x="600.0" y="843.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+			text-anchor="middle" fill="#111827">registry and git traffic</text>
+		<path d="M1600.0,316.0 L1470.0,316.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1600.0,316.0 L1470.0,316.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)"
+			marker-start="url(#arrow)" />
+		<rect x="1296" y="272" width="173" height="18" rx="9" fill="#FDE68A" stroke="#92400E" stroke-width="1.2" />
+		<text x="1382.5" y="285.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold"
+			text-anchor="middle" fill="#78350F">${TTK_BIND:-127.0.0.1}:8787</text>
+		<path d="M1740.0,242.0 L1740.0,280.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1740.0,242.0 L1740.0,280.0" fill="none" stroke="#4B5563" stroke-width="1.8" stroke-dasharray="9 4 2 4"
+			marker-end="url(#arrow-cfg)" marker-start="url(#arrow-cfg)" />
+		<path d="M1470.0,435.0 L1600.0,435.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1470.0,435.0 L1600.0,435.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)"
+			marker-start="url(#arrow)" />
+		<path d="M1470.0,352.0 L1585.0,352.0 L1585.0,563.0 L1600.0,563.0" fill="none" stroke="#FFFFFF" stroke-width="8.8" />
+		<path d="M1470.0,352.0 L1585.0,352.0 L1585.0,563.0 L1600.0,563.0" fill="none" stroke="#1F2937" stroke-width="1.8"
+			marker-end="url(#arrow)" />
+	</g>
+	<g id="layer-legend" aria-label="Legend">
+		<rect x="1530" y="680" width="360" height="474" rx="6" fill="#FFFFFF" stroke="#374151" stroke-width="1.4" />
+		<text x="1542.0" y="700.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold"
+			text-anchor="start" fill="#111827">Legend</text>
+		<rect x="1542.0" y="724.0" width="50" height="20" rx="6" fill="#F8FAFC" stroke="#334155" stroke-width="2.2" />
+		<text x="1604.0" y="738.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Container (limits in its header)</text>
+		<rect x="1542.0" y="768.0" width="50" height="20" rx="2" fill="#E8F0FE" stroke="#1D4ED8" stroke-width="1.6" />
+		<text x="1604.0" y="782.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Process in a container</text>
+		<path d="M1547.0,818.0 A20.0,9 0 0 1 1587.0,818.0 L1587.0,826.0 A20.0,9 0 0 1 1547.0,826.0 Z" fill="#DCFCE7"
+			stroke="#15803D" stroke-width="1.6" />
+		<path d="M1547.0,818.0 A20.0,9 0 0 0 1587.0,818.0" fill="none" stroke="#15803D" stroke-width="1.6" />
+		<text x="1604.0" y="826.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Volume, file or mounted secret</text>
+		<rect x="1542.0" y="856.0" width="50" height="20" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6" />
+		<text x="1604.0" y="870.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">External system</text>
+		<rect x="1542.0" y="900.0" width="50" height="20" rx="4" fill="#EEF2FF" stroke="#6366F1" stroke-width="1.4"
+			stroke-dasharray="8 3" />
+		<text x="1604.0" y="914.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Docker network</text>
+		<rect x="1542.0" y="944.0" width="50" height="20" rx="6" fill="#FAFAF9" stroke="#78716C" stroke-width="1.6"
+			stroke-dasharray="3 3" />
+		<text x="1604.0" y="958.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Optional overlay / file</text>
+		<rect x="1542.0" y="988.0" width="50" height="20" rx="2" fill="#FFFFFF" stroke="#6B7280" stroke-width="1.6"
+			stroke-dasharray="6 4" />
+		<text x="1604.0" y="1002.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Unverified (not in the repo)</text>
+		<path d="M1542.0,1042.0 L1592.0,1042.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
+		<text x="1604.0" y="1046.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Traffic or mount</text>
+		<path d="M1542.0,1086.0 L1592.0,1086.0" fill="none" stroke="#9D174D" stroke-width="3.2"
+			marker-end="url(#arrow-sens)" />
+		<text x="1604.0" y="1090.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Secret flow (padlock)</text>
+		<path d="M1542.0,1130.0 L1592.0,1130.0" fill="none" stroke="#4B5563" stroke-width="1.8" stroke-dasharray="9 4 2 4"
+			marker-end="url(#arrow-cfg)" />
+		<text x="1604.0" y="1134.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
+			text-anchor="start" fill="#111827">Configuration flow</text>
+	</g>
+	<text x="1530.0" y="664.0" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="normal"
+		text-anchor="start" fill="#374151">Network names are Compose’s, prefixed by the project name.</text>
+</svg>

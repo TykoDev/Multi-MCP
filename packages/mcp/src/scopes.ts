@@ -62,7 +62,7 @@ export const SCOPELESS_ACCOUNT_SCOPES: readonly Scope[] = [
 export const ADMIN_SCOPES: readonly Scope[] = [...SCOPES];
 
 /**
- * What `deno task setup`'s API key holds unless `--scopes` says otherwise (docs/security.md, Secrets):
+ * What `deno task setup`'s API key holds unless `--scopes` says otherwise (docs/concepts/security-model.md, Secrets):
  * the default grant plus every capability the default compose stack runs — the file share and memory writes, the
  * coding sandbox, agents, the built-in model agent and A2UI — so the key the quick start prints reaches all of it.
  */

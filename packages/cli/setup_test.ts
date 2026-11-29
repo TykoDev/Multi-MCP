@@ -1,5 +1,5 @@
 /**
- * `setup` writes every file the shipped compose files mount (design: docs/security.md, Secrets), with
+ * `setup` writes every file the shipped compose files mount (design: docs/concepts/security-model.md, Secrets), with
  * modes the containers can read, the stack's scopes on the credentials it prints, and `.env` from the one template.
  */
 import { assert, assertEquals, assertNotEquals } from '@std/assert';

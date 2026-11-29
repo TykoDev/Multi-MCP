@@ -1,0 +1,4385 @@
+{
+	"bomFormat": "CycloneDX",
+	"specVersion": "1.5",
+	"serialNumber": "urn:uuid:979db2c9-c926-4dad-b455-d43e10222428",
+	"version": 1,
+	"metadata": {
+		"timestamp": "2026-11-29T18:39:32Z",
+		"lifecycles": [
+			{
+				"phase": "pre-build"
+			}
+		],
+		"tools": {
+			"components": [
+				{
+					"type": "application",
+					"name": "gen_sbom.ts (Multi-MCP docs SBOM generator, reads deno.lock and the Deno cache)",
+					"version": "1"
+				},
+				{
+					"type": "application",
+					"name": "deno",
+					"version": "2.9.8"
+				}
+			]
+		},
+		"authors": [
+			{
+				"name": "Generated from the repository manifests during the documentation review"
+			}
+		],
+		"component": {
+			"type": "application",
+			"bom-ref": "tykotech-mcp@0.2.0",
+			"name": "tykotech-mcp",
+			"version": "0.2.0",
+			"description": "Browser control with a live view, a coding sandbox and agents over MCP",
+			"purl": "pkg:generic/tykotech-mcp@0.2.0",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "mcp:registry-name",
+					"value": "eu.tykotech/tykotech-mcp"
+				}
+			]
+		}
+	},
+	"components": [
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/assert@1.0.19",
+			"group": "@std",
+			"name": "assert",
+			"version": "1.0.19",
+			"purl": "pkg:jsr/%40std/assert@1.0.19",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/async@1.5.1",
+			"group": "@std",
+			"name": "async",
+			"version": "1.5.1",
+			"purl": "pkg:jsr/%40std/async@1.5.1",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/bytes@1.0.6",
+			"group": "@std",
+			"name": "bytes",
+			"version": "1.0.6",
+			"purl": "pkg:jsr/%40std/bytes@1.0.6",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/cli@1.0.32",
+			"group": "@std",
+			"name": "cli",
+			"version": "1.0.32",
+			"purl": "pkg:jsr/%40std/cli@1.0.32",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/crypto@1.1.0",
+			"group": "@std",
+			"name": "crypto",
+			"version": "1.1.0",
+			"purl": "pkg:jsr/%40std/crypto@1.1.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/data-structures@1.1.3",
+			"group": "@std",
+			"name": "data-structures",
+			"version": "1.1.3",
+			"purl": "pkg:jsr/%40std/data-structures@1.1.3",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/encoding@1.0.11",
+			"group": "@std",
+			"name": "encoding",
+			"version": "1.0.11",
+			"purl": "pkg:jsr/%40std/encoding@1.0.11",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/expect@1.0.20",
+			"group": "@std",
+			"name": "expect",
+			"version": "1.0.20",
+			"purl": "pkg:jsr/%40std/expect@1.0.20",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/fmt@1.0.10",
+			"group": "@std",
+			"name": "fmt",
+			"version": "1.0.10",
+			"purl": "pkg:jsr/%40std/fmt@1.0.10",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/fs@1.0.24",
+			"group": "@std",
+			"name": "fs",
+			"version": "1.0.24",
+			"purl": "pkg:jsr/%40std/fs@1.0.24",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				},
+				{
+					"name": "ttk:note",
+					"value": "imported directly only by tests; shipped as a dependency of @std/http"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/html@1.0.7",
+			"group": "@std",
+			"name": "html",
+			"version": "1.0.7",
+			"purl": "pkg:jsr/%40std/html@1.0.7",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/http@1.1.4",
+			"group": "@std",
+			"name": "http",
+			"version": "1.1.4",
+			"purl": "pkg:jsr/%40std/http@1.1.4",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/internal@1.0.14",
+			"group": "@std",
+			"name": "internal",
+			"version": "1.0.14",
+			"purl": "pkg:jsr/%40std/internal@1.0.14",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/io@0.225.3",
+			"group": "@std",
+			"name": "io",
+			"version": "0.225.3",
+			"purl": "pkg:jsr/%40std/io@0.225.3",
+			"scope": "optional",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "optional"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/log@0.224.14",
+			"group": "@std",
+			"name": "log",
+			"version": "0.224.14",
+			"purl": "pkg:jsr/%40std/log@0.224.14",
+			"scope": "optional",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "optional"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				},
+				{
+					"name": "ttk:note",
+					"value": "declared in deno.json, never imported"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/media-types@1.1.0",
+			"group": "@std",
+			"name": "media-types",
+			"version": "1.1.0",
+			"purl": "pkg:jsr/%40std/media-types@1.1.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/net@1.0.7",
+			"group": "@std",
+			"name": "net",
+			"version": "1.0.7",
+			"purl": "pkg:jsr/%40std/net@1.0.7",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/path@1.1.6",
+			"group": "@std",
+			"name": "path",
+			"version": "1.1.6",
+			"purl": "pkg:jsr/%40std/path@1.1.6",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/streams@1.2.0",
+			"group": "@std",
+			"name": "streams",
+			"version": "1.2.0",
+			"purl": "pkg:jsr/%40std/streams@1.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				},
+				{
+					"name": "ttk:note",
+					"value": "declared in deno.json, never imported directly; reached transitively"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/testing@1.0.21",
+			"group": "@std",
+			"name": "testing",
+			"version": "1.0.21",
+			"purl": "pkg:jsr/%40std/testing@1.0.21",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/ulid@1.0.0",
+			"group": "@std",
+			"name": "ulid",
+			"version": "1.0.0",
+			"purl": "pkg:jsr/%40std/ulid@1.0.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "jsr:@std/uuid@1.1.2",
+			"group": "@std",
+			"name": "uuid",
+			"version": "1.1.2",
+			"purl": "pkg:jsr/%40std/uuid@1.1.2",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "JSR"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@awesome.me/webawesome@3.14.0",
+			"group": "@awesome.me",
+			"name": "webawesome",
+			"version": "3.14.0",
+			"purl": "pkg:npm/%40awesome.me/webawesome@3.14.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				},
+				{
+					"name": "ttk:note",
+					"value": "bundled into the web app by `deno task build:web`"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@ctrl/tinycolor@4.1.0",
+			"group": "@ctrl",
+			"name": "tinycolor",
+			"version": "4.1.0",
+			"purl": "pkg:npm/%40ctrl/tinycolor@4.1.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@floating-ui/core@1.8.0",
+			"group": "@floating-ui",
+			"name": "core",
+			"version": "1.8.0",
+			"purl": "pkg:npm/%40floating-ui/core@1.8.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@floating-ui/dom@1.8.0",
+			"group": "@floating-ui",
+			"name": "dom",
+			"version": "1.8.0",
+			"purl": "pkg:npm/%40floating-ui/dom@1.8.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@floating-ui/utils@0.2.12",
+			"group": "@floating-ui",
+			"name": "utils",
+			"version": "0.2.12",
+			"purl": "pkg:npm/%40floating-ui/utils@0.2.12",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@konnorr/qr-creator@1.1.0",
+			"group": "@konnorr",
+			"name": "qr-creator",
+			"version": "1.1.0",
+			"purl": "pkg:npm/%40konnorr/qr-creator@1.1.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@lit-labs/ssr-client@1.1.8",
+			"group": "@lit-labs",
+			"name": "ssr-client",
+			"version": "1.1.8",
+			"purl": "pkg:npm/%40lit-labs/ssr-client@1.1.8",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "BSD-3-Clause"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@lit-labs/ssr-dom-shim@1.6.0",
+			"group": "@lit-labs",
+			"name": "ssr-dom-shim",
+			"version": "1.6.0",
+			"purl": "pkg:npm/%40lit-labs/ssr-dom-shim@1.6.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "BSD-3-Clause"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@lit-labs/ssr@4.1.0",
+			"group": "@lit-labs",
+			"name": "ssr",
+			"version": "4.1.0",
+			"purl": "pkg:npm/%40lit-labs/ssr@4.1.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "BSD-3-Clause"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@lit/context@1.1.6",
+			"group": "@lit",
+			"name": "context",
+			"version": "1.1.6",
+			"purl": "pkg:npm/%40lit/context@1.1.6",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "BSD-3-Clause"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@lit/react@1.0.8",
+			"group": "@lit",
+			"name": "react",
+			"version": "1.0.8",
+			"purl": "pkg:npm/%40lit/react@1.0.8",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "BSD-3-Clause"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@lit/reactive-element@2.1.2",
+			"group": "@lit",
+			"name": "reactive-element",
+			"version": "2.1.2",
+			"purl": "pkg:npm/%40lit/reactive-element@2.1.2",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "BSD-3-Clause"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@modelcontextprotocol/client@2.4.0",
+			"group": "@modelcontextprotocol",
+			"name": "client",
+			"version": "2.4.0",
+			"purl": "pkg:npm/%40modelcontextprotocol/client@2.4.0",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "Apache-2.0"
+				},
+				{
+					"name": "ttk:note",
+					"value": "tests and container/compose tiers only"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@modelcontextprotocol/core@2.4.0",
+			"group": "@modelcontextprotocol",
+			"name": "core",
+			"version": "2.4.0",
+			"purl": "pkg:npm/%40modelcontextprotocol/core@2.4.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "Apache-2.0"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@modelcontextprotocol/hono@2.0.2",
+			"group": "@modelcontextprotocol",
+			"name": "hono",
+			"version": "2.0.2",
+			"purl": "pkg:npm/%40modelcontextprotocol/hono@2.0.2",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "Apache-2.0"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@modelcontextprotocol/server@2.4.0",
+			"group": "@modelcontextprotocol",
+			"name": "server",
+			"version": "2.4.0",
+			"purl": "pkg:npm/%40modelcontextprotocol/server@2.4.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "Apache-2.0"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "Apache-2.0"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@parse5/tools@0.3.0",
+			"group": "@parse5",
+			"name": "tools",
+			"version": "0.3.0",
+			"purl": "pkg:npm/%40parse5/tools@0.3.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@shoelace-style/animations@1.2.0",
+			"group": "@shoelace-style",
+			"name": "animations",
+			"version": "1.2.0",
+			"purl": "pkg:npm/%40shoelace-style/animations@1.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@shoelace-style/localize@3.2.3",
+			"group": "@shoelace-style",
+			"name": "localize",
+			"version": "3.2.3",
+			"purl": "pkg:npm/%40shoelace-style/localize@3.2.3",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@types/react@19.3.0",
+			"group": "@types",
+			"name": "react",
+			"version": "19.3.0",
+			"purl": "pkg:npm/%40types/react@19.3.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:@types/trusted-types@2.0.7",
+			"group": "@types",
+			"name": "trusted-types",
+			"version": "2.0.7",
+			"purl": "pkg:npm/%40types/trusted-types@2.0.7",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:composed-offset-position@0.0.6",
+			"name": "composed-offset-position",
+			"version": "0.0.6",
+			"purl": "pkg:npm/composed-offset-position@0.0.6",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:cross-spawn@7.0.6",
+			"name": "cross-spawn",
+			"version": "7.0.6",
+			"purl": "pkg:npm/cross-spawn@7.0.6",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:csstype@3.2.3",
+			"name": "csstype",
+			"version": "3.2.3",
+			"purl": "pkg:npm/csstype@3.2.3",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:data-uri-to-buffer@4.0.1",
+			"name": "data-uri-to-buffer",
+			"version": "4.0.1",
+			"purl": "pkg:npm/data-uri-to-buffer@4.0.1",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:enhanced-resolve@5.24.5",
+			"name": "enhanced-resolve",
+			"version": "5.24.5",
+			"purl": "pkg:npm/enhanced-resolve@5.24.5",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:entities@6.0.1",
+			"name": "entities",
+			"version": "6.0.1",
+			"purl": "pkg:npm/entities@6.0.1",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-2-Clause"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "BSD-2-Clause"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:eventsource-parser@3.1.1",
+			"name": "eventsource-parser",
+			"version": "3.1.1",
+			"purl": "pkg:npm/eventsource-parser@3.1.1",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:eventsource@3.0.7",
+			"name": "eventsource",
+			"version": "3.0.7",
+			"purl": "pkg:npm/eventsource@3.0.7",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:fetch-blob@3.2.0",
+			"name": "fetch-blob",
+			"version": "3.2.0",
+			"purl": "pkg:npm/fetch-blob@3.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:formdata-polyfill@4.0.10",
+			"name": "formdata-polyfill",
+			"version": "4.0.10",
+			"purl": "pkg:npm/formdata-polyfill@4.0.10",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:graceful-fs@4.2.11",
+			"name": "graceful-fs",
+			"version": "4.2.11",
+			"purl": "pkg:npm/graceful-fs@4.2.11",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "ISC"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "ISC"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:hono@4.13.19",
+			"name": "hono",
+			"version": "4.13.19",
+			"purl": "pkg:npm/hono@4.13.19",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:isexe@2.0.0",
+			"name": "isexe",
+			"version": "2.0.0",
+			"purl": "pkg:npm/isexe@2.0.0",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "ISC"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "ISC"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:jose@6.2.13",
+			"name": "jose",
+			"version": "6.2.13",
+			"purl": "pkg:npm/jose@6.2.13",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:lit-element@4.2.2",
+			"name": "lit-element",
+			"version": "4.2.2",
+			"purl": "pkg:npm/lit-element@4.2.2",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "BSD-3-Clause"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:lit-html@3.3.3",
+			"name": "lit-html",
+			"version": "3.3.3",
+			"purl": "pkg:npm/lit-html@3.3.3",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "BSD-3-Clause"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:lit@3.3.3",
+			"name": "lit",
+			"version": "3.3.3",
+			"purl": "pkg:npm/lit@3.3.3",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "BSD-3-Clause"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "BSD-3-Clause"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:lucide-static@1.49.0",
+			"name": "lucide-static",
+			"version": "1.49.0",
+			"purl": "pkg:npm/lucide-static@1.49.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "ISC"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "ISC"
+				},
+				{
+					"name": "ttk:note",
+					"value": "build-time: scripts/build_icons.ts emits the icon sprite into packages/web/dist"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:marked@11.2.0",
+			"name": "marked",
+			"version": "11.2.0",
+			"purl": "pkg:npm/marked@11.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:nanoid@5.1.16",
+			"name": "nanoid",
+			"version": "5.1.16",
+			"purl": "pkg:npm/nanoid@5.1.16",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:node-domexception@1.0.0",
+			"name": "node-domexception",
+			"version": "1.0.0",
+			"purl": "pkg:npm/node-domexception@1.0.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:node-fetch@3.3.2",
+			"name": "node-fetch",
+			"version": "3.3.2",
+			"purl": "pkg:npm/node-fetch@3.3.2",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:parse5@7.3.0",
+			"name": "parse5",
+			"version": "7.3.0",
+			"purl": "pkg:npm/parse5@7.3.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:path-key@3.1.1",
+			"name": "path-key",
+			"version": "3.1.1",
+			"purl": "pkg:npm/path-key@3.1.1",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:pkce-challenge@5.0.1",
+			"name": "pkce-challenge",
+			"version": "5.0.1",
+			"purl": "pkg:npm/pkce-challenge@5.0.1",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:shebang-command@2.0.0",
+			"name": "shebang-command",
+			"version": "2.0.0",
+			"purl": "pkg:npm/shebang-command@2.0.0",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:shebang-regex@3.0.0",
+			"name": "shebang-regex",
+			"version": "3.0.0",
+			"purl": "pkg:npm/shebang-regex@3.0.0",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:tapable@2.3.3",
+			"name": "tapable",
+			"version": "2.3.3",
+			"purl": "pkg:npm/tapable@2.3.3",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:web-streams-polyfill@3.3.3",
+			"name": "web-streams-polyfill",
+			"version": "3.3.3",
+			"purl": "pkg:npm/web-streams-polyfill@3.3.3",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:which@2.0.2",
+			"name": "which",
+			"version": "2.0.2",
+			"purl": "pkg:npm/which@2.0.2",
+			"scope": "excluded",
+			"licenses": [
+				{
+					"license": {
+						"id": "ISC"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "transitive"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "ISC"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "npm:zod@4.6.7",
+			"name": "zod",
+			"version": "4.6.7",
+			"purl": "pkg:npm/zod@4.6.7",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "npm"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "ws:@tykotech/bus@0.2.0",
+			"group": "@tykotech",
+			"name": "bus",
+			"version": "0.2.0",
+			"purl": "pkg:generic/%40tykotech/bus@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Vendored (workspace)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				},
+				{
+					"name": "ttk:note",
+					"value": "vendored from browser-use-cleanR @bua/bus@0.1.0"
+				}
+			],
+			"pedigree": {
+				"ancestors": [
+					{
+						"type": "library",
+						"name": "@bua/bus",
+						"version": "0.1.0",
+						"purl": "pkg:generic/%40bua/bus@0.1.0"
+					}
+				],
+				"notes": "Vendored; see VENDOR.md in the package directory."
+			}
+		},
+		{
+			"type": "library",
+			"bom-ref": "ws:@tykotech/cdp@0.2.0",
+			"group": "@tykotech",
+			"name": "cdp",
+			"version": "0.2.0",
+			"purl": "pkg:generic/%40tykotech/cdp@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Vendored (workspace)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				},
+				{
+					"name": "ttk:note",
+					"value": "vendored from browser-use-cleanR @bua/cdp@0.1.0"
+				}
+			],
+			"pedigree": {
+				"ancestors": [
+					{
+						"type": "library",
+						"name": "@bua/cdp",
+						"version": "0.1.0",
+						"purl": "pkg:generic/%40bua/cdp@0.1.0"
+					}
+				],
+				"notes": "Vendored; see VENDOR.md in the package directory."
+			}
+		},
+		{
+			"type": "library",
+			"bom-ref": "ws:@tykotech/browser@0.2.0",
+			"group": "@tykotech",
+			"name": "browser",
+			"version": "0.2.0",
+			"purl": "pkg:generic/%40tykotech/browser@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Vendored (workspace)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				},
+				{
+					"name": "ttk:note",
+					"value": "vendored from browser-use-cleanR @bua/browser@0.1.0"
+				}
+			],
+			"pedigree": {
+				"ancestors": [
+					{
+						"type": "library",
+						"name": "@bua/browser",
+						"version": "0.1.0",
+						"purl": "pkg:generic/%40bua/browser@0.1.0"
+					}
+				],
+				"notes": "Vendored; see VENDOR.md in the package directory."
+			}
+		},
+		{
+			"type": "library",
+			"bom-ref": "ws:@tykotech/wire@0.2.0",
+			"group": "@tykotech",
+			"name": "wire",
+			"version": "0.2.0",
+			"purl": "pkg:generic/%40tykotech/wire@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Workspace"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "ws:@tykotech/sandbox@0.2.0",
+			"group": "@tykotech",
+			"name": "sandbox",
+			"version": "0.2.0",
+			"purl": "pkg:generic/%40tykotech/sandbox@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Workspace"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "ws:@tykotech/agents@0.2.0",
+			"group": "@tykotech",
+			"name": "agents",
+			"version": "0.2.0",
+			"purl": "pkg:generic/%40tykotech/agents@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Workspace"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "ws:@tykotech/mcp@0.2.0",
+			"group": "@tykotech",
+			"name": "mcp",
+			"version": "0.2.0",
+			"purl": "pkg:generic/%40tykotech/mcp@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Workspace"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "ws:@tykotech/gateway@0.2.0",
+			"group": "@tykotech",
+			"name": "gateway",
+			"version": "0.2.0",
+			"purl": "pkg:generic/%40tykotech/gateway@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Workspace"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "ws:@tykotech/web@0.2.0",
+			"group": "@tykotech",
+			"name": "web",
+			"version": "0.2.0",
+			"purl": "pkg:generic/%40tykotech/web@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Workspace"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "ws:@tykotech/cli@0.2.0",
+			"group": "@tykotech",
+			"name": "cli",
+			"version": "0.2.0",
+			"purl": "pkg:generic/%40tykotech/cli@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Workspace"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				}
+			]
+		},
+		{
+			"type": "container",
+			"bom-ref": "img:denoland/deno@2.9.7",
+			"name": "denoland/deno",
+			"version": "2.9.7",
+			"purl": "pkg:docker/denoland/deno@sha256%3Afa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432?tag=2.9.7",
+			"scope": "required",
+			"hashes": [
+				{
+					"alg": "SHA-256",
+					"content": "fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432"
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Docker Hub"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "base, pinned sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:chromium",
+			"name": "chromium",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/chromium?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-mcp"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:chromium-sandbox",
+			"name": "chromium-sandbox",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/chromium-sandbox?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-mcp"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:fonts-liberation",
+			"name": "fonts-liberation",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/fonts-liberation?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-mcp"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:ca-certificates",
+			"name": "ca-certificates",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/ca-certificates?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-mcp, tykotech-sandbox, tykotech-sandbox-workspace"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:dumb-init",
+			"name": "dumb-init",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/dumb-init?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-mcp"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:ffmpeg",
+			"name": "ffmpeg",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/ffmpeg?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-mcp"
+				}
+			]
+		},
+		{
+			"type": "container",
+			"bom-ref": "img:tykotech-mcp@0.2.0",
+			"name": "tykotech-mcp",
+			"version": "0.2.0",
+			"purl": "pkg:oci/tykotech-mcp@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Built here"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				},
+				{
+					"name": "ttk:note",
+					"value": "built from Dockerfile"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:bubblewrap",
+			"name": "bubblewrap",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/bubblewrap?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-sandbox"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:socat",
+			"name": "socat",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/socat?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:git",
+			"name": "git",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/git?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:python3",
+			"name": "python3",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/python3?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:python3-pip",
+			"name": "python3-pip",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/python3-pip?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:nodejs",
+			"name": "nodejs",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/nodejs?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:npm",
+			"name": "npm",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/npm?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:curl",
+			"name": "curl",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/curl?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace"
+				}
+			]
+		},
+		{
+			"type": "library",
+			"bom-ref": "deb:util-linux",
+			"name": "util-linux",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/debian/util-linux?distro=trixie",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Debian (apt)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace"
+				}
+			]
+		},
+		{
+			"type": "container",
+			"bom-ref": "img:tykotech-sandbox@0.2.0",
+			"name": "tykotech-sandbox",
+			"version": "0.2.0",
+			"purl": "pkg:oci/tykotech-sandbox@0.2.0",
+			"scope": "required",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Built here"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				},
+				{
+					"name": "ttk:note",
+					"value": "built from docker/Dockerfile.sandbox"
+				}
+			]
+		},
+		{
+			"type": "container",
+			"bom-ref": "img:debian@trixie-slim",
+			"name": "debian",
+			"version": "trixie-slim",
+			"purl": "pkg:docker/debian@sha256%3Aa99cfc517144bc59b1978475ec53b46ecabec7e43635402ee5b77cc54cd1b20a?tag=trixie-slim",
+			"scope": "optional",
+			"hashes": [
+				{
+					"alg": "SHA-256",
+					"content": "a99cfc517144bc59b1978475ec53b46ecabec7e43635402ee5b77cc54cd1b20a"
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Docker Hub"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "optional"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "base, pinned sha256:a99cfc517144bc59b1978475ec53b46ecabec7e43635402ee5b77cc54cd1b20a"
+				}
+			]
+		},
+		{
+			"type": "container",
+			"bom-ref": "img:tykotech-sandbox-workspace@0.2.0",
+			"name": "tykotech-sandbox-workspace",
+			"version": "0.2.0",
+			"purl": "pkg:oci/tykotech-sandbox-workspace@0.2.0",
+			"scope": "optional",
+			"licenses": [
+				{
+					"license": {
+						"id": "MIT"
+					}
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Built here"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "optional"
+				},
+				{
+					"name": "ttk:license",
+					"value": "MIT"
+				},
+				{
+					"name": "ttk:note",
+					"value": "built from docker/Dockerfile.sandbox-workspace"
+				}
+			]
+		},
+		{
+			"type": "platform",
+			"bom-ref": "app:deno@2.9.7",
+			"name": "deno",
+			"version": "2.9.7",
+			"purl": "pkg:github/denoland/deno@v2.9.7",
+			"scope": "required",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Runtime"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "required"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "runtime in every image (denoland/deno base) and in CI (setup-deno deno-version)"
+				}
+			]
+		},
+		{
+			"type": "application",
+			"bom-ref": "gha:actions/checkout@v4.4.0",
+			"name": "actions/checkout",
+			"version": "v4.4.0",
+			"purl": "pkg:github/actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+			"scope": "excluded",
+			"hashes": [
+				{
+					"alg": "SHA-1",
+					"content": "11d5960a326750d5838078e36cf38b85af677262"
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "GitHub Actions"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "pinned to commit 11d5960a326750d5838078e36cf38b85af677262"
+				}
+			]
+		},
+		{
+			"type": "application",
+			"bom-ref": "gha:denoland/setup-deno@v2.0.5",
+			"name": "denoland/setup-deno",
+			"version": "v2.0.5",
+			"purl": "pkg:github/denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed",
+			"scope": "excluded",
+			"hashes": [
+				{
+					"alg": "SHA-1",
+					"content": "22d081ff2d3a40755e97629de92e3bcbfa7cf2ed"
+				}
+			],
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "GitHub Actions"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "pinned to commit 22d081ff2d3a40755e97629de92e3bcbfa7cf2ed"
+				}
+			]
+		},
+		{
+			"type": "application",
+			"bom-ref": "ci-deb:ffmpeg",
+			"name": "ffmpeg (CI runner)",
+			"version": "NOASSERTION",
+			"purl": "pkg:deb/ubuntu/ffmpeg",
+			"scope": "excluded",
+			"properties": [
+				{
+					"name": "ttk:ecosystem",
+					"value": "Ubuntu (apt, CI)"
+				},
+				{
+					"name": "ttk:relationship",
+					"value": "direct"
+				},
+				{
+					"name": "ttk:scope",
+					"value": "dev"
+				},
+				{
+					"name": "ttk:license",
+					"value": "NOASSERTION"
+				},
+				{
+					"name": "ttk:note",
+					"value": "unpinned, browser job of ci.yml (recording suite)"
+				}
+			]
+		}
+	],
+	"dependencies": [
+		{
+			"ref": "tykotech-mcp@0.2.0",
+			"dependsOn": [
+				"jsr:@std/assert@1.0.19",
+				"jsr:@std/async@1.5.1",
+				"jsr:@std/cli@1.0.32",
+				"jsr:@std/crypto@1.1.0",
+				"jsr:@std/encoding@1.0.11",
+				"jsr:@std/expect@1.0.20",
+				"jsr:@std/fs@1.0.24",
+				"jsr:@std/http@1.1.4",
+				"jsr:@std/log@0.224.14",
+				"jsr:@std/path@1.1.6",
+				"jsr:@std/streams@1.2.0",
+				"jsr:@std/testing@1.0.21",
+				"jsr:@std/ulid@1.0.0",
+				"jsr:@std/uuid@1.1.2",
+				"npm:@awesome.me/webawesome@3.14.0",
+				"npm:@modelcontextprotocol/client@2.4.0",
+				"npm:@modelcontextprotocol/hono@2.0.2",
+				"npm:@modelcontextprotocol/server@2.4.0",
+				"npm:hono@4.13.19",
+				"npm:lucide-static@1.49.0",
+				"npm:zod@4.6.7",
+				"ws:@tykotech/bus@0.2.0",
+				"ws:@tykotech/cdp@0.2.0",
+				"ws:@tykotech/browser@0.2.0",
+				"ws:@tykotech/wire@0.2.0",
+				"ws:@tykotech/sandbox@0.2.0",
+				"ws:@tykotech/agents@0.2.0",
+				"ws:@tykotech/mcp@0.2.0",
+				"ws:@tykotech/gateway@0.2.0",
+				"ws:@tykotech/web@0.2.0",
+				"ws:@tykotech/cli@0.2.0",
+				"img:tykotech-mcp@0.2.0",
+				"img:tykotech-sandbox@0.2.0",
+				"img:tykotech-sandbox-workspace@0.2.0",
+				"app:deno@2.9.7",
+				"gha:actions/checkout@v4.4.0",
+				"gha:denoland/setup-deno@v2.0.5",
+				"ci-deb:ffmpeg"
+			]
+		},
+		{
+			"ref": "jsr:@std/assert@1.0.19",
+			"dependsOn": [
+				"jsr:@std/internal@1.0.14"
+			]
+		},
+		{
+			"ref": "jsr:@std/async@1.5.1",
+			"dependsOn": [
+				"jsr:@std/data-structures@1.1.3"
+			]
+		},
+		{
+			"ref": "jsr:@std/bytes@1.0.6",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/cli@1.0.32",
+			"dependsOn": [
+				"jsr:@std/fmt@1.0.10",
+				"jsr:@std/internal@1.0.14"
+			]
+		},
+		{
+			"ref": "jsr:@std/crypto@1.1.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/data-structures@1.1.3",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/encoding@1.0.11",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/expect@1.0.20",
+			"dependsOn": [
+				"jsr:@std/assert@1.0.19",
+				"jsr:@std/internal@1.0.14",
+				"jsr:@std/path@1.1.6"
+			]
+		},
+		{
+			"ref": "jsr:@std/fmt@1.0.10",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/fs@1.0.24",
+			"dependsOn": [
+				"jsr:@std/internal@1.0.14",
+				"jsr:@std/path@1.1.6"
+			]
+		},
+		{
+			"ref": "jsr:@std/html@1.0.7",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/http@1.1.4",
+			"dependsOn": [
+				"jsr:@std/cli@1.0.32",
+				"jsr:@std/encoding@1.0.11",
+				"jsr:@std/fmt@1.0.10",
+				"jsr:@std/fs@1.0.24",
+				"jsr:@std/html@1.0.7",
+				"jsr:@std/media-types@1.1.0",
+				"jsr:@std/net@1.0.7",
+				"jsr:@std/path@1.1.6",
+				"jsr:@std/streams@1.2.0"
+			]
+		},
+		{
+			"ref": "jsr:@std/internal@1.0.14",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/io@0.225.3",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/log@0.224.14",
+			"dependsOn": [
+				"jsr:@std/fmt@1.0.10",
+				"jsr:@std/fs@1.0.24",
+				"jsr:@std/io@0.225.3"
+			]
+		},
+		{
+			"ref": "jsr:@std/media-types@1.1.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/net@1.0.7",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/path@1.1.6",
+			"dependsOn": [
+				"jsr:@std/internal@1.0.14"
+			]
+		},
+		{
+			"ref": "jsr:@std/streams@1.2.0",
+			"dependsOn": [
+				"jsr:@std/bytes@1.0.6"
+			]
+		},
+		{
+			"ref": "jsr:@std/testing@1.0.21",
+			"dependsOn": [
+				"jsr:@std/assert@1.0.19",
+				"jsr:@std/async@1.5.1",
+				"jsr:@std/data-structures@1.1.3",
+				"jsr:@std/fs@1.0.24",
+				"jsr:@std/internal@1.0.14",
+				"jsr:@std/path@1.1.6"
+			]
+		},
+		{
+			"ref": "jsr:@std/ulid@1.0.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "jsr:@std/uuid@1.1.2",
+			"dependsOn": [
+				"jsr:@std/bytes@1.0.6",
+				"jsr:@std/crypto@1.1.0"
+			]
+		},
+		{
+			"ref": "npm:@awesome.me/webawesome@3.14.0",
+			"dependsOn": [
+				"npm:@ctrl/tinycolor@4.1.0",
+				"npm:@floating-ui/dom@1.8.0",
+				"npm:@konnorr/qr-creator@1.1.0",
+				"npm:@lit-labs/ssr@4.1.0",
+				"npm:@lit-labs/ssr-client@1.1.8",
+				"npm:@lit/context@1.1.6",
+				"npm:@lit/react@1.0.8",
+				"npm:@shoelace-style/animations@1.2.0",
+				"npm:@shoelace-style/localize@3.2.3",
+				"npm:composed-offset-position@0.0.6",
+				"npm:lit@3.3.3",
+				"npm:marked@11.2.0",
+				"npm:nanoid@5.1.16"
+			]
+		},
+		{
+			"ref": "npm:@ctrl/tinycolor@4.1.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:@floating-ui/core@1.8.0",
+			"dependsOn": [
+				"npm:@floating-ui/utils@0.2.12"
+			]
+		},
+		{
+			"ref": "npm:@floating-ui/dom@1.8.0",
+			"dependsOn": [
+				"npm:@floating-ui/core@1.8.0",
+				"npm:@floating-ui/utils@0.2.12"
+			]
+		},
+		{
+			"ref": "npm:@floating-ui/utils@0.2.12",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:@konnorr/qr-creator@1.1.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:@lit-labs/ssr-client@1.1.8",
+			"dependsOn": [
+				"npm:@lit/reactive-element@2.1.2",
+				"npm:lit@3.3.3",
+				"npm:lit-html@3.3.3"
+			]
+		},
+		{
+			"ref": "npm:@lit-labs/ssr-dom-shim@1.6.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:@lit-labs/ssr@4.1.0",
+			"dependsOn": [
+				"npm:@lit-labs/ssr-client@1.1.8",
+				"npm:@lit-labs/ssr-dom-shim@1.6.0",
+				"npm:@lit/reactive-element@2.1.2",
+				"npm:@parse5/tools@0.3.0",
+				"npm:enhanced-resolve@5.24.5",
+				"npm:lit@3.3.3",
+				"npm:lit-element@4.2.2",
+				"npm:lit-html@3.3.3",
+				"npm:node-fetch@3.3.2",
+				"npm:parse5@7.3.0"
+			]
+		},
+		{
+			"ref": "npm:@lit/context@1.1.6",
+			"dependsOn": [
+				"npm:@lit/reactive-element@2.1.2"
+			]
+		},
+		{
+			"ref": "npm:@lit/react@1.0.8",
+			"dependsOn": [
+				"npm:@types/react@19.3.0"
+			]
+		},
+		{
+			"ref": "npm:@lit/reactive-element@2.1.2",
+			"dependsOn": [
+				"npm:@lit-labs/ssr-dom-shim@1.6.0"
+			]
+		},
+		{
+			"ref": "npm:@modelcontextprotocol/client@2.4.0",
+			"dependsOn": [
+				"npm:@modelcontextprotocol/core@2.4.0",
+				"npm:cross-spawn@7.0.6",
+				"npm:eventsource@3.0.7",
+				"npm:eventsource-parser@3.1.1",
+				"npm:jose@6.2.13",
+				"npm:pkce-challenge@5.0.1",
+				"npm:zod@4.6.7"
+			]
+		},
+		{
+			"ref": "npm:@modelcontextprotocol/core@2.4.0",
+			"dependsOn": [
+				"npm:zod@4.6.7"
+			]
+		},
+		{
+			"ref": "npm:@modelcontextprotocol/hono@2.0.2",
+			"dependsOn": [
+				"npm:@modelcontextprotocol/server@2.4.0",
+				"npm:hono@4.13.19"
+			]
+		},
+		{
+			"ref": "npm:@modelcontextprotocol/server@2.4.0",
+			"dependsOn": [
+				"npm:@modelcontextprotocol/core@2.4.0",
+				"npm:zod@4.6.7"
+			]
+		},
+		{
+			"ref": "npm:@parse5/tools@0.3.0",
+			"dependsOn": [
+				"npm:parse5@7.3.0"
+			]
+		},
+		{
+			"ref": "npm:@shoelace-style/animations@1.2.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:@shoelace-style/localize@3.2.3",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:@types/react@19.3.0",
+			"dependsOn": [
+				"npm:csstype@3.2.3"
+			]
+		},
+		{
+			"ref": "npm:@types/trusted-types@2.0.7",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:composed-offset-position@0.0.6",
+			"dependsOn": [
+				"npm:@floating-ui/utils@0.2.12"
+			]
+		},
+		{
+			"ref": "npm:cross-spawn@7.0.6",
+			"dependsOn": [
+				"npm:path-key@3.1.1",
+				"npm:shebang-command@2.0.0",
+				"npm:which@2.0.2"
+			]
+		},
+		{
+			"ref": "npm:csstype@3.2.3",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:data-uri-to-buffer@4.0.1",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:enhanced-resolve@5.24.5",
+			"dependsOn": [
+				"npm:graceful-fs@4.2.11",
+				"npm:tapable@2.3.3"
+			]
+		},
+		{
+			"ref": "npm:entities@6.0.1",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:eventsource-parser@3.1.1",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:eventsource@3.0.7",
+			"dependsOn": [
+				"npm:eventsource-parser@3.1.1"
+			]
+		},
+		{
+			"ref": "npm:fetch-blob@3.2.0",
+			"dependsOn": [
+				"npm:node-domexception@1.0.0",
+				"npm:web-streams-polyfill@3.3.3"
+			]
+		},
+		{
+			"ref": "npm:formdata-polyfill@4.0.10",
+			"dependsOn": [
+				"npm:fetch-blob@3.2.0"
+			]
+		},
+		{
+			"ref": "npm:graceful-fs@4.2.11",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:hono@4.13.19",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:isexe@2.0.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:jose@6.2.13",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:lit-element@4.2.2",
+			"dependsOn": [
+				"npm:@lit-labs/ssr-dom-shim@1.6.0",
+				"npm:@lit/reactive-element@2.1.2",
+				"npm:lit-html@3.3.3"
+			]
+		},
+		{
+			"ref": "npm:lit-html@3.3.3",
+			"dependsOn": [
+				"npm:@types/trusted-types@2.0.7"
+			]
+		},
+		{
+			"ref": "npm:lit@3.3.3",
+			"dependsOn": [
+				"npm:@lit/reactive-element@2.1.2",
+				"npm:lit-element@4.2.2",
+				"npm:lit-html@3.3.3"
+			]
+		},
+		{
+			"ref": "npm:lucide-static@1.49.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:marked@11.2.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:nanoid@5.1.16",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:node-domexception@1.0.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:node-fetch@3.3.2",
+			"dependsOn": [
+				"npm:data-uri-to-buffer@4.0.1",
+				"npm:fetch-blob@3.2.0",
+				"npm:formdata-polyfill@4.0.10"
+			]
+		},
+		{
+			"ref": "npm:parse5@7.3.0",
+			"dependsOn": [
+				"npm:entities@6.0.1"
+			]
+		},
+		{
+			"ref": "npm:path-key@3.1.1",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:pkce-challenge@5.0.1",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:shebang-command@2.0.0",
+			"dependsOn": [
+				"npm:shebang-regex@3.0.0"
+			]
+		},
+		{
+			"ref": "npm:shebang-regex@3.0.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:tapable@2.3.3",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:web-streams-polyfill@3.3.3",
+			"dependsOn": []
+		},
+		{
+			"ref": "npm:which@2.0.2",
+			"dependsOn": [
+				"npm:isexe@2.0.0"
+			]
+		},
+		{
+			"ref": "npm:zod@4.6.7",
+			"dependsOn": []
+		},
+		{
+			"ref": "ws:@tykotech/bus@0.2.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "ws:@tykotech/cdp@0.2.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "ws:@tykotech/browser@0.2.0",
+			"dependsOn": [
+				"ws:@tykotech/bus@0.2.0",
+				"ws:@tykotech/cdp@0.2.0"
+			]
+		},
+		{
+			"ref": "ws:@tykotech/wire@0.2.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "ws:@tykotech/sandbox@0.2.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "ws:@tykotech/agents@0.2.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "ws:@tykotech/mcp@0.2.0",
+			"dependsOn": [
+				"ws:@tykotech/browser@0.2.0",
+				"ws:@tykotech/bus@0.2.0",
+				"ws:@tykotech/cdp@0.2.0",
+				"ws:@tykotech/wire@0.2.0"
+			]
+		},
+		{
+			"ref": "ws:@tykotech/gateway@0.2.0",
+			"dependsOn": [
+				"ws:@tykotech/agents@0.2.0",
+				"ws:@tykotech/browser@0.2.0",
+				"ws:@tykotech/cdp@0.2.0",
+				"ws:@tykotech/mcp@0.2.0",
+				"ws:@tykotech/sandbox@0.2.0",
+				"ws:@tykotech/wire@0.2.0"
+			]
+		},
+		{
+			"ref": "ws:@tykotech/web@0.2.0",
+			"dependsOn": [
+				"ws:@tykotech/wire@0.2.0"
+			]
+		},
+		{
+			"ref": "ws:@tykotech/cli@0.2.0",
+			"dependsOn": [
+				"ws:@tykotech/cdp@0.2.0",
+				"ws:@tykotech/gateway@0.2.0",
+				"ws:@tykotech/mcp@0.2.0",
+				"ws:@tykotech/sandbox@0.2.0"
+			]
+		},
+		{
+			"ref": "img:denoland/deno@2.9.7",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:chromium",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:chromium-sandbox",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:fonts-liberation",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:ca-certificates",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:dumb-init",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:ffmpeg",
+			"dependsOn": []
+		},
+		{
+			"ref": "img:tykotech-mcp@0.2.0",
+			"dependsOn": [
+				"img:denoland/deno@2.9.7",
+				"deb:chromium",
+				"deb:chromium-sandbox",
+				"deb:fonts-liberation",
+				"deb:ca-certificates",
+				"deb:dumb-init",
+				"deb:ffmpeg"
+			]
+		},
+		{
+			"ref": "deb:bubblewrap",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:socat",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:git",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:python3",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:python3-pip",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:nodejs",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:npm",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:curl",
+			"dependsOn": []
+		},
+		{
+			"ref": "deb:util-linux",
+			"dependsOn": []
+		},
+		{
+			"ref": "img:tykotech-sandbox@0.2.0",
+			"dependsOn": [
+				"img:denoland/deno@2.9.7",
+				"deb:bubblewrap",
+				"deb:socat",
+				"deb:git",
+				"deb:python3",
+				"deb:python3-pip",
+				"deb:nodejs",
+				"deb:npm",
+				"deb:curl",
+				"deb:ca-certificates",
+				"deb:util-linux"
+			]
+		},
+		{
+			"ref": "img:debian@trixie-slim",
+			"dependsOn": []
+		},
+		{
+			"ref": "img:tykotech-sandbox-workspace@0.2.0",
+			"dependsOn": [
+				"img:denoland/deno@2.9.7",
+				"img:debian@trixie-slim",
+				"deb:socat",
+				"deb:git",
+				"deb:python3",
+				"deb:python3-pip",
+				"deb:nodejs",
+				"deb:npm",
+				"deb:curl",
+				"deb:ca-certificates",
+				"deb:util-linux",
+				"app:deno@2.9.7"
+			]
+		},
+		{
+			"ref": "app:deno@2.9.7",
+			"dependsOn": []
+		},
+		{
+			"ref": "gha:actions/checkout@v4.4.0",
+			"dependsOn": []
+		},
+		{
+			"ref": "gha:denoland/setup-deno@v2.0.5",
+			"dependsOn": []
+		},
+		{
+			"ref": "ci-deb:ffmpeg",
+			"dependsOn": []
+		}
+	]
+}
