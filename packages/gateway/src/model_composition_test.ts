@@ -37,6 +37,7 @@ function settings(overrides: Partial<ModelProviderSettings> & { baseUrl: string 
 		label: 'Fake',
 		host: url.host,
 		models: ['test-model'],
+		embeddingModels: [],
 		defaultModel: 'test-model',
 		apiKey: KEY,
 		keySource: 'inline',

@@ -1,12 +1,12 @@
 {
-	"name": "eu.tykotech/tykotech-mcp",
+	"name": "eu.tykotech/multi-mcp",
 	"title": "Multi-MCP",
 	"description": "Browser control with a live view, a coding sandbox and agents over MCP",
 	"version": "0.2.0",
 	"packages": [
 		{
 			"registryType": "oci",
-			"identifier": "tykotech-mcp:0.2.0",
+			"identifier": "multi-mcp:0.2.0",
 			"transport": {
 				"type": "streamable-http",
 				"url": "http://localhost:8787/mcp"

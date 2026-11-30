@@ -65,7 +65,7 @@ the container tier:
 
 ```sh
 docker compose build && deno task test:container
-docker tag tykotech-mcp:0.2.0 tykotech-mcp:verify && docker tag tykotech-sandbox:0.2.0 tykotech-sandbox:verify
+docker tag multi-mcp:0.2.0 multi-mcp:verify && docker tag tykotech-sandbox:0.2.0 tykotech-sandbox:verify
 deno task test:compose --tag verify
 ```
 

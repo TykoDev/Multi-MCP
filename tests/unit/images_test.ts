@@ -125,7 +125,7 @@ Deno.test('images: the gateway CMD and HEALTHCHECK, whole; no compose file resta
 	assertEquals(labels.map((label) => label[1]), [name]);
 	for (const file of await composeFiles()) {
 		const text = activeText(await read(file));
-		const gateway = serviceBlock(await read(file), 'tykotech-mcp') ?? '';
+		const gateway = serviceBlock(await read(file), 'multi-mcp') ?? '';
 		assert(!/^\s+(command|entrypoint):/m.test(gateway), `${file}: the gateway runs the image's CMD`);
 		assert(!/TTK_MODEL_PROVIDERS|ttk_model_providers/.test(text), `${file}: no providers file is mounted`);
 		assertEquals(keyNames(text), [], `${file}: no provider-key variable`);
@@ -141,7 +141,7 @@ Deno.test('images: the gateway image keeps the Chromium sandbox helper as its on
 	const at = runtime.indexOf(strip);
 	assert(at > runtime.indexOf('chromium-sandbox \\'), 'stripped after the packages are installed');
 	assertEquals(runtime.split('apt-get install').length, 2, 'and no package is installed after it');
-	assert((serviceBlock(await read('docker-compose.yml'), 'tykotech-mcp') ?? '').includes('    pids_limit: 4096'));
+	assert((serviceBlock(await read('docker-compose.yml'), 'multi-mcp') ?? '').includes('    pids_limit: 4096'));
 });
 
 Deno.test('images: the sandbox CMD and the Docker overlay command, whole, and the git remotes on the sandbox only', async () => {
@@ -188,18 +188,18 @@ Deno.test('images: the sandbox CMD and the Docker overlay command, whole, and th
 	assert(sandbox.includes('TTK_SANDBOX_GIT_HOSTS:') && sandbox.includes(`TTK_SANDBOX_GIT_REMOTES_FILE: ${remotes}`));
 	assert(sandbox.includes('    secrets:\n      - ttk_sandbox_token\n      - ttk_git_remotes\n'), 'as compose secrets');
 	assert(active.includes('  ttk_git_remotes:\n    file: ./secrets/ttk_git_remotes\n'), 'from secrets/');
-	assert(!/TTK_SANDBOX_GIT_REMOTES_FILE|ttk_git_remotes/.test(serviceBlock(compose, 'tykotech-mcp') ?? ''));
+	assert(!/TTK_SANDBOX_GIT_REMOTES_FILE|ttk_git_remotes/.test(serviceBlock(compose, 'multi-mcp') ?? ''));
 });
 
 Deno.test('stack: the gateway and the hardened sandbox, the token mounted by exactly those two', async () => {
 	const compose = await read('docker-compose.yml');
 	const active = activeText(compose);
 	const services = active.slice(active.indexOf('\nservices:\n'), active.indexOf('\nsecrets:\n'));
-	assertEquals([...services.matchAll(/^ {2}([a-z0-9-]+):$/gm)].map((match) => match[1]), ['tykotech-mcp', 'sandbox']);
+	assertEquals([...services.matchAll(/^ {2}([a-z0-9-]+):$/gm)].map((match) => match[1]), ['multi-mcp', 'sandbox']);
 	assert(!/a2a-peer|agent-runner|ttk_peer|ttk_agent_peers|ttk-peer-data|TTK_AGENT_PEERS_FILE|TTK_PEER_/.test(active));
 	const ports = [...active.matchAll(/^\s+ports:\n\s+- '([^']+)'$/gm)].map((match) => match[1]);
 	assertEquals(ports, ['${TTK_BIND:-127.0.0.1}:8787:8787'], 'only the gateway publishes, on the bind .env names');
-	const gateway = serviceBlock(compose, 'tykotech-mcp') ?? '';
+	const gateway = serviceBlock(compose, 'multi-mcp') ?? '';
 	const sandbox = serviceBlock(compose, 'sandbox') ?? '';
 	for (
 		const line of [
@@ -262,7 +262,7 @@ Deno.test('sandbox: the AppArmor profile is docker-default with the cage mounts 
 		assert(profile.includes(`  ${rule}`), `docker-default's ${rule} is kept`);
 	}
 	assert(!/unconfined\)|change_profile|^\s*userns/m.test(profile), 'and the profile stays confined');
-	assert(!(serviceBlock(await read('docker-compose.yml'), 'tykotech-mcp') ?? '').includes('apparmor='));
+	assert(!(serviceBlock(await read('docker-compose.yml'), 'multi-mcp') ?? '').includes('apparmor='));
 	const overlay = serviceBlock(await read('docker-compose.sandbox-docker.yml'), 'sandbox') ?? '';
 	assert(overlay.includes('    security_opt: !override\n') && !overlay.includes('apparmor='), 'the Docker backend');
 });

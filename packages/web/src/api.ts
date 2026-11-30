@@ -526,7 +526,10 @@ export interface ManagedProvider {
 	kind: 'openai' | 'anthropic';
 	label: string;
 	base_url: string;
+	/** Every listed model: the chat models, then the embedding models. */
 	models: string[];
+	/** Which of `models` are embedding models — offered to agent memory, never to a task. Absent from an older gateway. */
+	embedding_models?: string[];
 	default_model: string;
 	headers: Record<string, string>;
 	allow_http: boolean;
@@ -608,6 +611,8 @@ export interface ProviderInput {
 	label?: string;
 	base_url: string;
 	models: string[];
+	/** Which of `models` are embedding models; omitted, the gateway guesses by name. */
+	embedding_models?: string[];
 	default_model?: string;
 	headers?: Record<string, string>;
 	allow_http?: boolean;
@@ -616,6 +621,21 @@ export interface ProviderInput {
 	max_output_tokens?: number;
 	token_budget?: number;
 	key: ProviderKeyInput;
+}
+
+/** `POST /api/v1/system/diagnostics/checks` — one live check of the System › Diagnostics tab. */
+export type DiagnosticCheckInput =
+	| { check: 'model'; provider: string; model: string }
+	| { check: 'url'; url: string }
+	| { check: 'sandbox' };
+
+/** A check's answer: whether it passed, one line on why, how long it took, and a few scalar facts. */
+export interface DiagnosticCheckResult {
+	check: 'model' | 'url' | 'sandbox';
+	ok: boolean;
+	summary: string;
+	latency_ms: number;
+	details: Record<string, string | number | boolean | null>;
 }
 
 /** D-154: the whole provider list as the PUT replaces it. */
@@ -973,7 +993,13 @@ export const api = {
 		request<AgentsConfig>('/api/v1/system/agents', { method: 'PUT', body: JSON.stringify({ agents }) }),
 	/** D-158: the models a provider lists, for the editor's picker (admin); dials only a saved provider's host. */
 	listProviderModels: (body: ModelsProbeInput) =>
-		request<{ models: string[] }>('/api/v1/system/model-providers/models', {
+		// `embedding_models` is the gateway's name-rule guess; an older gateway leaves it out.
+		request<{ models: string[]; embedding_models?: string[] }>('/api/v1/system/model-providers/models', {
+			method: 'POST',
+			body: JSON.stringify(body),
+		}),
+	diagnosticCheck: (body: DiagnosticCheckInput) =>
+		request<DiagnosticCheckResult>('/api/v1/system/diagnostics/checks', {
 			method: 'POST',
 			body: JSON.stringify(body),
 		}),

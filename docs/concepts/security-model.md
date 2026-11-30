@@ -131,7 +131,11 @@ button, may run the confirmation set, the sampling tools, the handoff, the live-
 `browser_file_link` or `agent_run_tool`. Model providers are named only by the operator (seed file) or an administrator;
 the gateway dials only their `base_url` (never a link-local address; plain `http:` only to loopback, or with
 `allow_http` to a private address or a name), without redirects; a provider key is sealed, bound to its host, never
-returned and redacted from task output.
+returned and redacted from task output. The two administrator probes keep to that list: the editor's model listing
+(`POST /api/v1/system/model-providers/models`) dials only a saved provider's host, so the web app saves a new provider
+before listing its models and removes it again if the editor is abandoned; and the Diagnostics model check
+(`POST /api/v1/system/diagnostics/checks`) calls only a saved provider's own model, its answer redacted and capped. The
+Diagnostics URL check runs the navigation guard and dials nothing.
 
 ## Secrets
 

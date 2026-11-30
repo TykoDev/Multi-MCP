@@ -344,7 +344,7 @@ TTK_GATEWAY_HEAP_MB=1024
 ```yaml
 # docker-compose.override.yml
 services:
-  tykotech-mcp:
+  multi-mcp:
     environment:
       TTK_MAX_SESSIONS: '12'
       TTK_METRICS: 'true'
@@ -386,7 +386,7 @@ A bad value stops start-up with one line, `error: <VARIABLE>: <problem>`, before
 | A setting in `.env` has no effect under Compose                                         | Compose passes on only the names it lists; set others under `environment:` in an override. |
 | An edited providers file or browser-secrets file has no effect                          | The database is the source after the first seed: `ttk seed --force`, then restart.         |
 
-**Verify what was loaded.** `deno task doctor` (checkout) or `docker compose run --rm --no-deps tykotech-mcp ttk doctor`
+**Verify what was loaded.** `deno task doctor` (checkout) or `docker compose run --rm --no-deps multi-mcp ttk doctor`
 (image) prints the parsed configuration and its warnings, never a secret, and exits 1 on an error. A running server
 reports its effective configuration at `GET /api/v1/system/diagnostics` (`admin`) and in the web app's System ›
 Configuration panel, each setting with its running value and whether it was set, defaulted or derived.

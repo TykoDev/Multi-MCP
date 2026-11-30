@@ -116,7 +116,7 @@ Deno.test('stdio: initialize, grouped tools/list, a call by name, and the opened
 		assertEquals(initialize.protocolVersion, '2025-06-18');
 		// A stdio process has no public URL: no website, no icon, and no live view in the instructions.
 		const serverInfo = initialize.serverInfo as Message;
-		assertEquals([serverInfo.name, serverInfo.title], ['tykotech-mcp', 'Multi-MCP']);
+		assertEquals([serverInfo.name, serverInfo.title], ['multi-mcp', 'Multi-MCP']);
 		assert(typeof serverInfo.description === 'string' && serverInfo.description !== '');
 		assertEquals([serverInfo.websiteUrl, serverInfo.icons], [undefined, undefined]);
 		const instructions = initialize.instructions as string;

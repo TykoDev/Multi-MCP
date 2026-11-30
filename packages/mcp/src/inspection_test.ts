@@ -472,7 +472,7 @@ Deno.test('inspection: the HAR is 1.2, cookie-free, and origin+path only without
 	INSPECTION_OUTPUT.browser_har_export.parse(payload);
 	const har = harOf(result);
 	assertHar12(har);
-	assertEquals(har.log.creator, { name: 'tykotech-mcp', version: '9.9.9-test' });
+	assertEquals(har.log.creator, { name: 'multi-mcp', version: '9.9.9-test' });
 	assertEquals(payload.entries, har.log.entries.length);
 	assertEquals(payload.truncated, false);
 	assert(payload.bytes <= HAR_MAX_BYTES);

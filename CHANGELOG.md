@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to TykoTech-MCP are documented in this file.
+All notable changes to Multi-MCP are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -228,7 +228,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `Mcp-Name` where the method names a tool, resource or prompt), and `initialize` under a modern header is refused. The
   SDK's clients send them; nothing changes for the 2025 era or the web app.
 - **Brand: Multi-MCP.** The display name "TykoTech MCP" is now "Multi-MCP" (page title, `serverInfo.title`,
-  instructions, A2A card); the wire name `tykotech-mcp` is unchanged.
+  instructions, A2A card).
+- **Name: `multi-mcp`.** The implementation name `tykotech-mcp` is now `multi-mcp` everywhere: `serverInfo.name`, the
+  HAR `creator.name`, the CLI usage line, the gateway image (`multi-mcp:0.2.0`), the Compose service
+  (`docker compose … multi-mcp`) and the MCP Registry name (`eu.tykotech/multi-mcp`). Clients or scripts that match on
+  the old name, or call the old Compose service, need the new one; the `ttk-data` volume keeps its name.
 - **The web app is redesigned.** It is built on Web Awesome 3.14 with Lucide icons, in dark and light themes, with a
   rail of five sections: **Sessions** (session cards with memory, Watch and Close; admin memory meters; the Live View;
   Workspaces with a file tree, an editor, a live shell and the workspace's A2UI surfaces), **Resources** (one tree of
@@ -291,6 +295,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- **Embedding models are told from chat models.** A provider listing `openai/text-embedding-3-large` or
+  `TykoTech/qwen3-vl-embedding-8b` showed them as chat models and never offered them to agent memory. The providers file
+  and the PUT gain `embedding_models` (omitted, a name rule decides: `embed`, `bge`, `gte`, `e5`, `minilm`, `mpnet`);
+  embedding models are offered to agent memory from any provider kind and never to a task or as the default model; the
+  model listing returns `embedding_models` as its guess.
+- **System › MCP says how to connect.** A **Connect a client** panel gives the exact endpoint (`/mcp` under
+  `TTK_PUBLIC_URL`), the transport (Streamable HTTP; no legacy HTTP+SSE), the credential
+  (`Authorization: Bearer ttk_<your-key>`) and a ready configuration for Claude Code, VS Code, Cursor and others, curl
+  and stdio, the key always a placeholder.
+- **The configuration composer is a System tab.** The Compose drawer's two columns overlapped; System › **Compose**
+  (`#/system/compose`) lays out the presets, then the settings beside the outputs, kept in view.
+- **The Raw modal's Diagnostics document became a Diagnostics tool.** System › **Diagnostics** (`#/system/diagnostics`)
+  runs live checks — the MCP endpoint, a saved provider's model (a one-word reply or one embedding), browser reach under
+  `TTK_ALLOWED_DOMAINS`, the coding sandbox — through `POST /api/v1/system/diagnostics/checks` (`admin`); **Raw
+  capabilities** keeps the capabilities document.
+- **The model provider editor loads models instead of asking for names.** One **Name** field (the id is derived from
+  it), then **Load models** lists what the provider serves — a new provider is saved first, since models are listed only
+  from a saved provider's host, and removed again if the editor is abandoned — and each model is a chip: pressed to keep
+  it, **chat** or **embedding**, and one chat model the **default**. The separate Id, Label and Default model fields are
+  gone; a model can still be added by name.
 - **A button's accessible name no longer comes from the last tooltip shown on it.** The shared tooltip stayed linked
   through `aria-labelledby`, which outranks `aria-label`, so the Agents send button was announced as "Loading the
   targets…" after the targets had loaded. The tooltip still shows; names come from the elements themselves.

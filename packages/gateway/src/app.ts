@@ -54,6 +54,7 @@ import { attachOverviewRoute, createOverview } from './overview.ts';
 import { MODEL_PROVIDERS_BODY_BYTES, ModelProvidersAdmin } from './model_providers_admin.ts';
 import { AGENT_SETTINGS_BODY_BYTES, AgentSettingsStore } from './agent_settings.ts';
 import { applyMemoryConfig, type MemoryStore, memorySystemView } from './memory.ts';
+import { DIAGNOSTIC_CHECK_BODY_BYTES, runDiagnosticCheck } from './diagnostics_checks.ts';
 import { syncSealer } from './vault.ts';
 import { attachShareRoutes } from './share.ts';
 import { attachSandboxSessionRoutes } from './sandbox_sessions.ts';
@@ -1314,6 +1315,36 @@ export function createGatewayApp(deps: GatewayDeps): GatewayApp {
 				builtinAgent: expansion.modelProviders.providers.some((provider) => provider.reachable),
 			},
 		});
+	});
+
+	// The System › Diagnostics tab's live checks (`diagnostics_checks.ts`): a model call to a saved provider, a browser
+	// allowlist verdict (nothing dialled), the sandbox's health. One check per request; the pipeline's rate limit
+	// bounds how often a model check can spend tokens.
+	app.post('/api/v1/system/diagnostics/checks', needs('admin'), async (c: Context) => {
+		const requestId = c.get('requestId');
+		const body = await cappedJson(c.req.raw, DIAGNOSTIC_CHECK_BODY_BYTES);
+		if (body === 'too-large') {
+			return problemResponse(
+				'payload-too-large',
+				requestId,
+				`the body is at most ${DIAGNOSTIC_CHECK_BODY_BYTES} bytes`,
+			);
+		}
+		if (body === null) return problemResponse('invalid-request', requestId, 'the body must be a JSON object');
+		try {
+			const result = await runDiagnosticCheck(body, {
+				providers: () => modelProviderStore.effective(),
+				allowedDomains: config.allowedDomains,
+				allowedDomainsScope: config.allowedDomainsScope,
+				...(deps.sandbox === undefined ? {} : { sandbox: deps.sandbox }),
+			});
+			// Which check ran and how it ended — never the URL, model reply or provider words.
+			logger.info('diagnostics.check', { check: result.check, ok: result.ok, requestId });
+			return c.json(result);
+		} catch (cause) {
+			if (cause instanceof HttpProblem) return problemResponse(cause.slug, requestId, cause.detail);
+			throw cause;
+		}
 	});
 
 	// --- admin: the per-token origin overlay ------------------------------

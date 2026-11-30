@@ -1,7 +1,8 @@
-/* System (D-149): three page tabs — Overview (the metrics strip, the capabilities grouped beside Network over Process),
- * MCP (Tool access beside Events, then Protocol and the live-view origins across the width) and Configuration (a
- * filter bar over the settings in section cards, in columns) — plus the Raw modal and the configuration composer
- * drawer (run model-providers-ui). Owned by screen agent D (D-089). Every colour is a token. */
+/* System (D-149): six page tabs — Overview (the metrics strip, the capabilities grouped beside Network over Process),
+ * MCP (Connect a client across the width, then Tool access beside Events, then Protocol and the live-view origins),
+ * Agents, Configuration (a filter bar over the settings in section cards, in columns), Compose (the configuration
+ * composer as a page: presets, then Settings beside Output) and Diagnostics (live checks, a card each) — plus the Raw
+ * capabilities modal. Owned by screen agent D (D-089). Every colour is a token. */
 
 /* --- stat strip: the heap metric's glyph is a progress ring, sized like the other glyphs --- */
 
@@ -816,7 +817,7 @@ wa-callout.sys-notice {
 	font-weight: 600;
 }
 
-/* --- the Raw modal: Diagnostics | Capabilities, each a copy button over the JSON --- */
+/* --- the Raw capabilities modal: a copy button over the JSON --- */
 
 .sys-raw {
 	min-width: 0;
@@ -841,50 +842,46 @@ wa-callout.sys-notice {
 	overflow: auto;
 }
 
-/* --- the configuration composer drawer --- */
+/* --- the Compose tab: the presets across the top, then Settings beside Output, the outputs kept in view --- */
 
-wa-drawer.sys-composer {
-	--size: min(960px, 100vw);
-	--spacing: 18px;
-}
-wa-drawer.sys-composer::part(dialog) {
-	border-left: 1px solid var(--ttk-glass-border);
-	background: var(--ttk-glass-strong);
-	backdrop-filter: blur(22px) saturate(1.3);
-	box-shadow: var(--ttk-shadow-pop);
-}
-wa-drawer.sys-composer::part(header) {
-	border-bottom: 1px solid var(--ttk-hairline);
-}
-wa-drawer.sys-composer::part(footer) {
-	border-top: 1px solid var(--ttk-hairline);
-}
-.sys-composer-title {
+.sys-compose {
 	display: flex;
-	align-items: center;
-	gap: 10px;
+	flex-direction: column;
+	gap: 16px;
 	min-width: 0;
-	font-size: 15px;
-	font-weight: 650;
 }
-.sys-composer-title .icon {
-	color: var(--ttk-brand);
-}
-.sys-composer-body {
+.sys-compose-grid {
 	display: grid;
-	grid-template-columns: 1fr;
+	grid-template-columns: minmax(0, 1fr);
+	align-items: start;
 	gap: 16px;
 	min-width: 0;
 }
 @media (min-width: 1100px) {
 	/* The outputs column holds the diff table, whose keys never wrap: it gets a floor and the overflow scrolls
-	 * inside the panel (F-02). */
-	.sys-composer-body {
-		grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
+	 * inside the card (F-02). It stays in view while the longer settings column scrolls. */
+	.sys-compose-grid {
+		grid-template-columns: minmax(0, 1.1fr) minmax(380px, 1fr);
 	}
-	.sys-composer-body > .sys-presets {
-		grid-column: 1 / -1;
+	.sys-compose-card.sys-composer-out {
+		position: sticky;
+		top: 12px;
 	}
+}
+.sys-compose-card {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+	padding: 14px 16px;
+	border: 1px solid var(--ttk-glass-border);
+	border-radius: var(--ttk-radius);
+	background: var(--ttk-card);
+}
+.sys-compose-heading {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 650;
 }
 /* Presets: native radio tiles (the Users scope-tile pattern); the radio stays a real, focusable control. */
 .sys-presets {
@@ -1559,7 +1556,8 @@ textarea.pv-input {
 	width: 100%;
 }
 
-/* --- D-158: the provider editor's model fetch --- */
+/* --- the provider editor's models: Load models, then one chip per model — pressed to keep it, with its role (chat
+ * or embedding) and, on a kept chat model, the default toggle. Words, no glyphs: a chip per model repeats none. --- */
 
 .pv-label-row {
 	display: flex;
@@ -1567,52 +1565,112 @@ textarea.pv-input {
 	justify-content: space-between;
 	gap: 8px;
 }
-.pv-fetched {
+.pv-models-field {
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
+	min-width: 0;
+}
+.pv-id-note code {
+	font-size: 12.5px;
+	color: var(--wa-color-text-normal);
+}
+.pv-models-filter {
+	width: 100%;
+}
+.pv-choices {
+	display: flex;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	gap: 6px;
+	min-height: 44px;
+	max-height: 232px;
 	padding: 8px;
+	overflow-y: auto;
 	border: 1px solid var(--ttk-hairline);
 	border-radius: var(--ttk-radius-s);
 	background: var(--ttk-sunken);
 }
-.pv-fetched-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
+.pv-choices-empty {
+	align-self: center;
 	color: var(--wa-color-text-quiet);
 	font-size: 13px;
-	font-weight: 600;
 }
-.pv-fetched-list {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 5px;
-	max-height: 168px;
-	overflow-y: auto;
-}
-button.pv-fetched-chip {
-	all: unset;
-	box-sizing: border-box;
+.pv-choice {
+	display: inline-flex;
+	align-items: stretch;
 	max-width: 100%;
-	padding: 3px 9px;
 	border: 1px dashed var(--ttk-hairline-strong);
 	border-radius: 999px;
+	overflow: hidden;
 	color: var(--wa-color-text-quiet);
 	font-size: 13px;
-	overflow-wrap: anywhere;
-	cursor: pointer;
 }
-button.pv-fetched-chip[aria-pressed='true'] {
+.pv-choice.on {
 	border-style: solid;
 	border-color: color-mix(in oklab, var(--ttk-brand) 50%, transparent);
 	background: var(--ttk-selected);
 	color: var(--ttk-brand-ink);
 }
-button.pv-fetched-chip:focus-visible {
+.pv-choice.on.embedding {
+	border-color: color-mix(in oklab, var(--ttk-agent) 55%, transparent);
+	background: color-mix(in oklab, var(--ttk-agent) 12%, var(--ttk-card));
+	color: var(--wa-color-text-normal);
+}
+.pv-choice > button {
+	all: unset;
+	box-sizing: border-box;
+	padding: 3px 9px;
+	cursor: pointer;
+}
+.pv-choice > button:focus-visible {
 	outline: 2px solid var(--wa-color-focus);
-	outline-offset: 1px;
+	outline-offset: -2px;
+	border-radius: 999px;
+}
+.pv-choice-pick {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.pv-choice-role,
+.pv-choice-default,
+.pv-choice-mark {
+	border-left: 1px solid color-mix(in oklab, currentColor 25%, transparent);
+	font-size: 11.5px;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+}
+.pv-choice-mark {
+	padding: 3px 9px;
+	color: var(--ttk-agent);
+}
+.pv-choice-role[aria-pressed='true'] {
+	color: var(--ttk-agent);
+}
+.pv-choice-default {
+	opacity: 0.55;
+}
+.pv-choice-default:hover {
+	opacity: 1;
+}
+.pv-choice-default[aria-pressed='true'] {
+	opacity: 1;
+	background: color-mix(in oklab, var(--ttk-live) 18%, transparent);
+	color: var(--ttk-live);
+}
+.pv-add-model {
+	display: flex;
+	gap: 8px;
+}
+.pv-add-model > .pv-input {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+/* A provider card's embedding models: in the agent tone, never the default. */
+.pv-model.embedding {
+	border-color: color-mix(in oklab, var(--ttk-agent) 45%, transparent);
+	color: var(--ttk-agent);
 }
 
 /* --- D-158: the agents (System › Agents, and the Agents screen's side panel) --- */
@@ -1698,4 +1756,164 @@ button.pv-fetched-chip:focus-visible {
 }
 .ag-set-name {
 	font-weight: 650;
+}
+
+/* --- MCP › Connect a client: endpoint, transport and credential as rows, then one snippet tab per client --- */
+
+@media (min-width: 1100px) {
+	.sys-mcp wa-card.sys-connect-panel {
+		grid-column: 1 / -1;
+	}
+}
+.sys-connect-facts {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	margin-bottom: 10px;
+}
+.sys-connect-row {
+	display: grid;
+	grid-template-columns: 116px minmax(0, 1fr);
+	align-items: center;
+	gap: 4px 14px;
+	min-width: 0;
+	padding: 10px 12px;
+	border: 1px solid var(--ttk-hairline);
+	border-radius: var(--ttk-radius);
+	background: var(--ttk-sunken);
+}
+.sys-connect-key {
+	color: var(--wa-color-text-quiet);
+	font-size: 12px;
+	font-weight: 650;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+.sys-connect-value {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+.sys-connect-value > code {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	color: var(--wa-color-text-normal);
+	font-size: 13.5px;
+	font-weight: 600;
+}
+.sys-connect-hint {
+	grid-column: 2;
+	color: var(--wa-color-text-quiet);
+	font-size: 12.5px;
+	line-height: 1.4;
+}
+@media (max-width: 640px) {
+	.sys-connect-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.sys-connect-hint {
+		grid-column: 1;
+	}
+}
+.sys-connect-tabs wa-tab-panel {
+	--padding: 10px 0 0;
+}
+.sys-connect-where {
+	margin: 0 0 8px;
+	color: var(--wa-color-text-quiet);
+	font-size: 13px;
+}
+/* The copy button sits over the snippet's first line: the text keeps clear of it. */
+.sys-connect-tabs .sys-json > pre.code {
+	max-height: 320px;
+	padding-right: 48px;
+}
+
+/* --- Diagnostics: one card per live check — what it tests, its inputs and Run, then its last result --- */
+
+.sys-checks-intro {
+	margin: 0 0 12px;
+	color: var(--wa-color-text-quiet);
+	font-size: 13.5px;
+}
+.sys-checks {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+	gap: 12px;
+	min-width: 0;
+}
+.sys-check {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+	padding: 12px 14px;
+	border: 1px solid var(--ttk-hairline);
+	border-radius: var(--ttk-radius);
+	background: var(--ttk-sunken);
+}
+.sys-check-title {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 650;
+}
+.sys-check-about {
+	margin: 0;
+	color: var(--wa-color-text-quiet);
+	font-size: 13px;
+	line-height: 1.4;
+}
+/* Inputs and results line up across a row of cards whatever their descriptions' lengths. */
+.sys-check-inputs {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: auto;
+}
+.sys-check-inputs > .pv-input {
+	flex: 1 1 220px;
+	min-width: 0;
+}
+.sys-check-result {
+	min-height: 24px;
+	padding-top: 8px;
+	border-top: 1px solid var(--ttk-hairline);
+	font-size: 13px;
+}
+.sys-check-idle {
+	color: var(--wa-color-text-quiet);
+}
+.sys-check-line {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	min-width: 0;
+}
+.sys-check-verdict {
+	font-weight: 650;
+}
+.sys-check-line.ok .sys-check-verdict {
+	color: var(--ttk-live);
+}
+.sys-check-line.warn .sys-check-verdict {
+	color: var(--ttk-locked);
+}
+.sys-check-summary {
+	flex: 1 1 200px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.sys-check-latency {
+	color: var(--wa-color-text-quiet);
+	font-size: 12px;
+}
+.sys-check-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-top: 6px;
 }

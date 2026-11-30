@@ -1,6 +1,6 @@
 # Software Bill of Materials (SBOM)
 
-The inventory of every software component Multi-MCP (`tykotech-mcp`) is built from, read from the repository's manifests
+The inventory of every software component Multi-MCP (`multi-mcp`) is built from, read from the repository's manifests
 and lockfile. The machine-readable twin of this page is [`sbom/sbom.cyclonedx.json`](sbom/sbom.cyclonedx.json)
 (CycloneDX 1.5); both were produced by one generator run from the same parsed data, so every row below is a component
 there and vice versa.
@@ -12,7 +12,7 @@ lockfile), it is `NOASSERTION`. Nothing here is guessed.
 
 | Field           | Value                                                                                                    |
 | --------------- | -------------------------------------------------------------------------------------------------------- |
-| Project         | Multi-MCP (`tykotech-mcp`), MCP Registry name `eu.tykotech/tykotech-mcp`                                 |
+| Project         | Multi-MCP (`multi-mcp`), MCP Registry name `eu.tykotech/multi-mcp`                                       |
 | Version         | 0.2.0 (`deno.json` `version`, `server.json` `version`, every workspace member's `deno.json`)             |
 | Description     | Browser control with a live view, a coding sandbox and agents over MCP (`server.json`)                   |
 | SBOM created    | 2026-11-29T18:39:32Z                                                                                     |
@@ -40,9 +40,9 @@ CycloneDX scope `excluded` and the exact value is kept in the `ttk:scope` proper
 
 ### Root
 
-| Component    | Version | Type        | Ecosystem | PURL                             | License | Direct/Transitive | Scope    | Notes                                        |
-| ------------ | ------- | ----------- | --------- | -------------------------------- | ------- | ----------------- | -------- | -------------------------------------------- |
-| tykotech-mcp | 0.2.0   | application | Root      | `pkg:generic/tykotech-mcp@0.2.0` | MIT     | Root              | required | MCP Registry name `eu.tykotech/tykotech-mcp` |
+| Component | Version | Type        | Ecosystem | PURL                          | License | Direct/Transitive | Scope    | Notes                                     |
+| --------- | ------- | ----------- | --------- | ----------------------------- | ------- | ----------------- | -------- | ----------------------------------------- |
+| multi-mcp | 0.2.0   | application | Root      | `pkg:generic/multi-mcp@0.2.0` | MIT     | Root              | required | MCP Registry name `eu.tykotech/multi-mcp` |
 
 ### First-party workspace packages
 
@@ -164,7 +164,7 @@ Docker workspace backend (`docker-compose.sandbox-docker.yml`).
 | -------------------------- | ----------- | --------- | ---------- | -------------------------------------------------------------------------------------------------------------- | ----------- | ----------------- | -------- | ------------------------------------------------------------------------------------ |
 | debian                     | trixie-slim | container | Docker Hub | `pkg:docker/debian@sha256%3Aa99cfc517144bc59b1978475ec53b46ecabec7e43635402ee5b77cc54cd1b20a?tag=trixie-slim`  | NOASSERTION | Direct            | optional | base, pinned sha256:a99cfc517144bc59b1978475ec53b46ecabec7e43635402ee5b77cc54cd1b20a |
 | denoland/deno              | 2.9.7       | container | Docker Hub | `pkg:docker/denoland/deno@sha256%3Afa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432?tag=2.9.7` | NOASSERTION | Direct            | required | base, pinned sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432 |
-| tykotech-mcp               | 0.2.0       | container | Built here | `pkg:oci/tykotech-mcp@0.2.0`                                                                                   | MIT         | Direct            | required | built from Dockerfile                                                                |
+| multi-mcp                  | 0.2.0       | container | Built here | `pkg:oci/multi-mcp@0.2.0`                                                                                      | MIT         | Direct            | required | built from Dockerfile                                                                |
 | tykotech-sandbox           | 0.2.0       | container | Built here | `pkg:oci/tykotech-sandbox@0.2.0`                                                                               | MIT         | Direct            | required | built from docker/Dockerfile.sandbox                                                 |
 | tykotech-sandbox-workspace | 0.2.0       | container | Built here | `pkg:oci/tykotech-sandbox-workspace@0.2.0`                                                                     | MIT         | Direct            | optional | built from docker/Dockerfile.sandbox-workspace                                       |
 
@@ -174,23 +174,23 @@ Installed with `apt-get install -y --no-install-recommends` and no version pin, 
 trixie archive served at build time (`NOASSERTION` here). Read the exact versions from a built image (see
 [Generation and maintenance](#generation-and-maintenance)).
 
-| Component        | Version     | Type    | Ecosystem    | PURL                                            | License     | Direct/Transitive | Scope    | Notes                                                                              |
-| ---------------- | ----------- | ------- | ------------ | ----------------------------------------------- | ----------- | ----------------- | -------- | ---------------------------------------------------------------------------------- |
-| bubblewrap       | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/bubblewrap?distro=trixie`       | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox                                           |
-| ca-certificates  | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/ca-certificates?distro=trixie`  | NOASSERTION | Direct            | required | unpinned apt install in tykotech-mcp, tykotech-sandbox, tykotech-sandbox-workspace |
-| chromium         | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/chromium?distro=trixie`         | NOASSERTION | Direct            | required | unpinned apt install in tykotech-mcp                                               |
-| chromium-sandbox | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/chromium-sandbox?distro=trixie` | NOASSERTION | Direct            | required | unpinned apt install in tykotech-mcp                                               |
-| curl             | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/curl?distro=trixie`             | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace               |
-| dumb-init        | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/dumb-init?distro=trixie`        | NOASSERTION | Direct            | required | unpinned apt install in tykotech-mcp                                               |
-| ffmpeg           | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/ffmpeg?distro=trixie`           | NOASSERTION | Direct            | required | unpinned apt install in tykotech-mcp                                               |
-| fonts-liberation | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/fonts-liberation?distro=trixie` | NOASSERTION | Direct            | required | unpinned apt install in tykotech-mcp                                               |
-| git              | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/git?distro=trixie`              | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace               |
-| nodejs           | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/nodejs?distro=trixie`           | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace               |
-| npm              | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/npm?distro=trixie`              | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace               |
-| python3          | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/python3?distro=trixie`          | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace               |
-| python3-pip      | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/python3-pip?distro=trixie`      | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace               |
-| socat            | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/socat?distro=trixie`            | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace               |
-| util-linux       | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/util-linux?distro=trixie`       | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace               |
+| Component        | Version     | Type    | Ecosystem    | PURL                                            | License     | Direct/Transitive | Scope    | Notes                                                                           |
+| ---------------- | ----------- | ------- | ------------ | ----------------------------------------------- | ----------- | ----------------- | -------- | ------------------------------------------------------------------------------- |
+| bubblewrap       | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/bubblewrap?distro=trixie`       | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox                                        |
+| ca-certificates  | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/ca-certificates?distro=trixie`  | NOASSERTION | Direct            | required | unpinned apt install in multi-mcp, tykotech-sandbox, tykotech-sandbox-workspace |
+| chromium         | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/chromium?distro=trixie`         | NOASSERTION | Direct            | required | unpinned apt install in multi-mcp                                               |
+| chromium-sandbox | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/chromium-sandbox?distro=trixie` | NOASSERTION | Direct            | required | unpinned apt install in multi-mcp                                               |
+| curl             | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/curl?distro=trixie`             | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace            |
+| dumb-init        | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/dumb-init?distro=trixie`        | NOASSERTION | Direct            | required | unpinned apt install in multi-mcp                                               |
+| ffmpeg           | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/ffmpeg?distro=trixie`           | NOASSERTION | Direct            | required | unpinned apt install in multi-mcp                                               |
+| fonts-liberation | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/fonts-liberation?distro=trixie` | NOASSERTION | Direct            | required | unpinned apt install in multi-mcp                                               |
+| git              | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/git?distro=trixie`              | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace            |
+| nodejs           | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/nodejs?distro=trixie`           | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace            |
+| npm              | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/npm?distro=trixie`              | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace            |
+| python3          | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/python3?distro=trixie`          | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace            |
+| python3-pip      | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/python3-pip?distro=trixie`      | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace            |
+| socat            | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/socat?distro=trixie`            | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace            |
+| util-linux       | NOASSERTION | library | Debian (apt) | `pkg:deb/debian/util-linux?distro=trixie`       | NOASSERTION | Direct            | required | unpinned apt install in tykotech-sandbox, tykotech-sandbox-workspace            |
 
 ### Runtime and CI toolchain
 
@@ -311,10 +311,10 @@ environment, so those were not scanned. Recommended commands:
 
 ```sh
 deno task audit                                   # registry packages in deno.lock (same as CI's audit job)
-docker compose build                              # builds tykotech-mcp:0.2.0 and tykotech-sandbox:0.2.0
-trivy image tykotech-mcp:0.2.0                    # OS packages, Chromium, ffmpeg
+docker compose build                              # builds multi-mcp:0.2.0 and tykotech-sandbox:0.2.0
+trivy image multi-mcp:0.2.0                    # OS packages, Chromium, ffmpeg
 trivy image tykotech-sandbox:0.2.0
-grype tykotech-mcp:0.2.0                          # an alternative scanner
+grype multi-mcp:0.2.0                          # an alternative scanner
 ```
 
 ## Generation and maintenance
@@ -325,9 +325,9 @@ This SBOM was generated from the sources above by a review-time script (not comm
 ```sh
 deno install --frozen                             # populate DENO_DIR with exactly the locked versions
 syft dir:. -o cyclonedx-json=docs/reference/sbom/sbom.cyclonedx.json   # source SBOM; whether deno.lock is read depends on the syft version
-syft tykotech-mcp:0.2.0 -o cyclonedx-json=sbom-tykotech-mcp.cdx.json   # built gateway image, with OS package versions
+syft multi-mcp:0.2.0 -o cyclonedx-json=sbom-multi-mcp.cdx.json   # built gateway image, with OS package versions
 syft tykotech-sandbox:0.2.0 -o cyclonedx-json=sbom-tykotech-sandbox.cdx.json
-docker buildx build --sbom=true -t tykotech-mcp:0.2.0 .                # BuildKit SBOM attestation at build time
+docker buildx build --sbom=true -t multi-mcp:0.2.0 .                # BuildKit SBOM attestation at build time
 ```
 
 Check that a generated file is well-formed with a CycloneDX validator, for example

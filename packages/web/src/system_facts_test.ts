@@ -106,28 +106,46 @@ Deno.test('system facts (FXD-N1, RV-3, D-092): no glyph is drawn twice in the Sy
 Deno.test('system facts (FXD-N1): the System screen chooses its glyphs only through SYSTEM_GLYPHS', async () => {
 	// A glyph spelled directly in the view would escape the table above. The literals left are the dock key the shell
 	// highlights (`active: 'system'`; the dock is excluded), the Remove row action, and four words that are not glyphs
-	// though the vocabulary has them: `radio`, the input type of the composer's preset tiles; `search`, the input type
-	// of the Configuration tab's filter; `code`, the element a tile's setting is set in; and `tabs`, the shell option's
-	// name in a type (D-149). Each is pinned to that one spelling so it never becomes a glyph.
+	// though the vocabulary has them: `search`, the input type of the Configuration tab's filter; `code`, the element a
+	// tile's setting is set in; and `tabs`, the shell option's name in a type (D-149). Each is pinned to that one
+	// spelling so it never becomes a glyph.
 	const literals = await iconLiteralsIn('./system_view.ts');
 	// D-152: `agents` is the Agents tab's id twice (its page tab and its branch), a route word, never a glyph here.
-	assertEquals(Object.fromEntries(literals), { system: 1, x: 1, radio: 1, search: 1, code: 1, tabs: 1, agents: 2 });
+	assertEquals(Object.fromEntries(literals), { system: 1, x: 1, search: 1, code: 1, tabs: 1, agents: 2 });
 	const code = await Deno.readTextFile(new URL('./system_view.ts', import.meta.url));
 	assertStringIncludes(code, "active: 'system'");
 	assertStringIncludes(code, "iconButton('x', `Remove ${entry}`");
-	assertStringIncludes(code, "type: 'radio',");
+	// The tab modules (run system-ux-fixes) spell no glyph either: Compose's `radio` is its preset tiles' input type;
+	// Connect's `code` is the element and class its values and snippets are set in; Diagnostics' `check` is the result
+	// type's key, `live` a status dot's tone, and `model` the model check's name.
+	const tabModules = {
+		'./system_compose.ts': { radio: 1 },
+		'./system_connect.ts': { code: 2 },
+		'./system_diagnostics.ts': { check: 1, live: 1, model: 2 },
+	};
+	const tabSources: string[] = [];
+	for (const [file, expected] of Object.entries(tabModules)) {
+		assertEquals(Object.fromEntries(await iconLiteralsIn(file)), expected, file);
+		const source = await Deno.readTextFile(new URL(file, import.meta.url));
+		assert(!/\b(?:icon|iconButton)\('/.test(source), `${file} draws a glyph only through the table`);
+		tabSources.push(source);
+	}
+	const compose = await Deno.readTextFile(new URL('./system_compose.ts', import.meta.url));
+	assertStringIncludes(compose, "type: 'radio',");
 	assertStringIncludes(code, "type: 'search',");
 	assertStringIncludes(code, "el('code', { text: info.enable })");
 	assertStringIncludes(code, "NonNullable<ShellOptions['tabs']>");
 	assertStringIncludes(code, "{ id: 'agents', label: 'Agents', glyph: G.tabAgents, route: '#/system/agents' }");
 	assertStringIncludes(code, "} else if (tab === 'agents') {");
-	for (const word of ['radio', 'search', 'code', 'tabs', 'agents']) {
+	for (const word of ['search', 'code', 'tabs', 'agents']) {
 		assert(!code.includes(`icon('${word}')`), `${word} is not a glyph`);
 	}
-	// Every role in the table is drawn by the view or its Agents tab (D-152), so the table is the screen, not a wish list.
+	// Every role in the table is drawn by the view or one of its tab modules (D-152), so the table is the screen, not a
+	// wish list.
 	const agents = await Deno.readTextFile(new URL('./system_agents.ts', import.meta.url));
+	const screen = [code, agents, ...tabSources];
 	assertEquals(
-		Object.keys(SYSTEM_GLYPHS).filter((role) => !code.includes(`G.${role}`) && !agents.includes(`G.${role}`)),
+		Object.keys(SYSTEM_GLYPHS).filter((role) => !screen.some((source) => source.includes(`G.${role}`))),
 		[],
 	);
 	// D-152: the Agents tab draws a glyph only through the table, or as a provider card's row action (Edit, Make
@@ -162,18 +180,22 @@ Deno.test('system facts (RV-13): every capability tile is a tab stop with a visi
 	);
 });
 
-Deno.test('system facts (run model-providers-ui, F11): the glyph table names the composer, configuration and raw', () => {
+Deno.test('system facts (run model-providers-ui, F11): the glyph table names the tabs and raw', () => {
 	// `rawCapabilities` and `diagnostics` left with the MCP panel's raw button and the collapsed details: the raw JSON
 	// has one home, the Raw action (`braces`), and the configuration panel and composer have their own glyphs. The
 	// model providers became rows of the Agents group (F-06), and rows draw no glyph, so `providers` left too.
 	// D-149: the Configuration panel became the Configuration tab, whose glyph is the tab's (`tabConfig`).
 	const roles = Object.keys(SYSTEM_GLYPHS);
-	for (const role of ['composer', 'tabConfig', 'raw']) assert(roles.includes(role), role);
+	// run system-ux-fixes: the composer drawer became the Compose tab, whose glyph is the tab's (`tabCompose`), and
+	// the Raw modal's diagnostics document became the Diagnostics tab (`tabDiagnostics`).
+	for (const role of ['tabCompose', 'tabDiagnostics', 'tabConfig', 'raw']) assert(roles.includes(role), role);
+	assert(!roles.includes('composer'), 'the composer is the Compose tab');
 	assert(!roles.includes('providers'), 'the providers rows draw no glyph (F-06)');
 	assert(!roles.includes('rawCapabilities'), 'no second raw button');
 	assert(!roles.includes('diagnostics'), 'renamed to raw');
 	assert(!roles.includes('configuration'), 'the panel became a tab (D-149)');
-	assertEquals(SYSTEM_GLYPHS.composer, 'sliders');
+	assertEquals(SYSTEM_GLYPHS.tabCompose, 'sliders');
+	assertEquals(SYSTEM_GLYPHS.tabDiagnostics, 'gauge');
 	assertEquals(SYSTEM_GLYPHS.tabConfig, 'settings');
 	assertEquals(SYSTEM_GLYPHS.raw, 'braces');
 	// The capabilities facts leave out what the tiles, the tool access and the Events panel already show (C8, D-149),
@@ -182,27 +204,31 @@ Deno.test('system facts (run model-providers-ui, F11): the glyph table names the
 	assertEquals(CAPABILITY_FACTS_LABELS.model, 'Model providers');
 });
 
-Deno.test('system facts (run model-providers-ui, F6): the raw JSON has one home — the Raw modal with two tabs', async () => {
+Deno.test('system facts (run model-providers-ui, F6): the raw JSON has one home — the Raw capabilities modal', async () => {
 	const code = await Deno.readTextFile(new URL('./system_view.ts', import.meta.url));
-	// No `pre.code.json` is drawn on the page itself: `jsonView` is called only by the Raw modal's documents and the
-	// composer drawer's providers.json tab, both overlays opened by a bar action.
-	const calls = [...code.matchAll(/jsonView\(/g)].length;
-	assertEquals(calls, 2, 'jsonView: the raw document helper and the composer tab');
+	const compose = await Deno.readTextFile(new URL('./system_compose.ts', import.meta.url));
+	// No `pre.code.json` is drawn on the page itself: `jsonView` is called by the Raw modal's document, and by the
+	// Compose tab's providers.json output.
+	assertEquals([...code.matchAll(/jsonView\(/g)].length, 1, 'jsonView: the Raw modal document');
+	assertEquals([...compose.matchAll(/jsonView\(/g)].length, 1, 'jsonView: the providers.json output');
 	assert(!code.includes('sys-diag'), 'the collapsed diagnostics details is gone');
-	assert(!code.includes('Raw capabilities'), 'the MCP panel has no raw button');
-	assertStringIncludes(code, "el('wa-tab', { panel: 'diagnostics', text: 'Diagnostics' })");
-	assertStringIncludes(code, "el('wa-tab', { panel: 'capabilities', text: 'Capabilities' })");
-	assertStringIncludes(code, "openModal('Raw', [tabs], true)");
+	// run system-ux-fixes: the diagnostics document showed values and tested nothing; the Diagnostics tab tests.
+	assert(!code.includes("panel: 'diagnostics'"), 'the Raw modal has no diagnostics document');
+	assertEquals([...code.matchAll(/G\.raw\b/g)].length, 1, 'one raw button: the bar action');
+	assertStringIncludes(
+		code,
+		"rawModal = openModal('Raw capabilities', [el('div', { class: 'sys-raw' }, [body])], true);",
+	);
 	// The MCP panel shows the capabilities as facts, with the omit list from this module.
 	assertStringIncludes(code, 'jsonFacts(caps, { omit: [...CAPABILITY_FACTS_OMIT]');
-	// The two bar actions are hidden until the diagnostics answer (admin only), and the composer loads lazily.
-	assertStringIncludes(code, 'rawAction.hidden = composeAction.hidden = true;');
-	assertStringIncludes(code, "await import('./config_composer.ts')");
-	assertStringIncludes(code, 'actions: [composeAction, rawAction]');
-	// The composer never calls the API: the view's only requests are the diagnostics poll and the MCP panels.
-	const composerBody = code.slice(code.indexOf('function openComposer('), code.indexOf('// --- the screen'));
-	assert(!/api\.|mcp\.|fetch\(/.test(composerBody), 'the composer drawer makes no request');
-	assertStringIncludes(composerBody, 'Apply by restarting with these values.');
+	// The bar action is hidden until the diagnostics answer (admin only), and the composer loads lazily.
+	assertStringIncludes(code, 'rawAction.hidden = true;');
+	assertStringIncludes(code, "import('./config_composer.ts')");
+	assertStringIncludes(code, 'actions: [rawAction]');
+	// The Compose tab never calls the API: the generators are pure and the module only reads its form.
+	const composeBody = compose.slice(compose.indexOf('export function composeTab('));
+	assert(!/api\.|mcp\.|fetch\(/.test(composeBody), 'the Compose tab makes no request');
+	assertStringIncludes(composeBody, 'Apply by restarting with these values.');
 });
 
 Deno.test('system facts (D-138): the Allowed-domains scope tag, "not reported" when absent', () => {
@@ -278,11 +304,19 @@ Deno.test('system facts (FX-B, D-149): the tabs, the layout, the diff cells and 
 	const components = await Deno.readTextFile(new URL('./styles/components.css', import.meta.url));
 	const code = await Deno.readTextFile(new URL('./system_view.ts', import.meta.url));
 	const app = await Deno.readTextFile(new URL('./app.ts', import.meta.url));
-	// D-149: three page tabs, each a route of its own, rendered by the one view.
+	// D-149: page tabs, each a route of its own, rendered by the one view (six since run system-ux-fixes).
 	assertStringIncludes(app, "if (hash === '#/system' || hash.startsWith('#/system/')) {");
 	assertStringIncludes(app, "systemView(navigate, param(hash, '#/system/'))");
 	assertStringIncludes(code, 'tabs: systemTabs(tab),');
-	for (const route of ["route: '#/system' }", "route: '#/system/mcp' }", "route: '#/system/config' }"]) {
+	for (
+		const route of [
+			"route: '#/system' }",
+			"route: '#/system/mcp' }",
+			"route: '#/system/config' }",
+			"route: '#/system/compose' }",
+			"route: '#/system/diagnostics' }",
+		]
+	) {
 		assertStringIncludes(code, route);
 	}
 	// FE-5: the configuration keys are mono through the kit's token; `--ttk-mono` was never defined, and the
@@ -297,7 +331,9 @@ Deno.test('system facts (FX-B, D-149): the tabs, the layout, the diff cells and 
 		'.diff-table td.diff-before,\n.diff-table td.diff-after {\n\toverflow-wrap: anywhere;',
 	);
 	assert(!/\.diff-table td \{[^}]*overflow-wrap/.test(components), 'overflow-wrap is not on every diff cell');
-	assertStringIncludes(css, 'grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);');
+	assertStringIncludes(css, 'grid-template-columns: minmax(0, 1.1fr) minmax(380px, 1fr);');
+	// run system-ux-fixes: the composer is a tab, not a drawer, so no drawer rule is left to overlap its columns.
+	assert(!css.includes('wa-drawer.sys-composer'), 'no composer drawer');
 	// D-149 (F-03's aim kept): the Overview puts the capabilities beside a side column; the configuration sections are
 	// cards in columns, each kept whole, so no column towers over a hole.
 	assertStringIncludes(css, '.sys-overview {\n\t\tgrid-template-columns: minmax(0, 1fr) minmax(300px, 380px);');
@@ -311,7 +347,7 @@ Deno.test('system facts (FX-B, D-149): the tabs, the layout, the diff cells and 
 	assert(!code.includes('providersFact('), 'no separate providers fact');
 	// BUG-2: the overlays the bar actions open are closed when the screen is left.
 	assertStringIncludes(code, 'onLeave(closeOverlays);');
-	assertStringIncludes(code, "rawModal = openModal('Raw', [tabs], true);");
+	assertStringIncludes(code, "rawModal = openModal('Raw capabilities',");
 	// CRW-9: the kit's size token.
 	assert(!code.includes("size: 'small'"), "size: 's', not the deprecated 'small'");
 });
@@ -348,6 +384,8 @@ Deno.test('system facts (D-149): the tab a route names, the withheld groups, the
 	assertEquals(systemTabOf(undefined), 'overview');
 	assertEquals(systemTabOf('mcp'), 'mcp');
 	assertEquals(systemTabOf('config'), 'config');
+	assertEquals(systemTabOf('compose'), 'compose');
+	assertEquals(systemTabOf('diagnostics'), 'diagnostics');
 	assertEquals(systemTabOf('nonsense'), 'overview');
 	// Grouped in the vocabulary's order, names sorted, a reason a newer gateway adds kept at the end.
 	assertEquals(

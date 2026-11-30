@@ -194,7 +194,7 @@ approved. A dependency addition carries its explicit approval.
 ### Post-deployment verification
 
 1. `docker compose ps`: both services `healthy`; `curl -s http://127.0.0.1:8787/healthz` reports the new version.
-2. `docker compose run --rm --no-deps tykotech-mcp ttk doctor`: no configuration warnings you did not expect.
+2. `docker compose run --rm --no-deps multi-mcp ttk doctor`: no configuration warnings you did not expect.
 3. System › Overview: the capabilities you expect are on; `chromiumSandboxed` is `true`.
 4. An MCP client lists the expected tool count for its key and can call `browser_navigate`.
 5. Watch the logs for `level: "error"` and the alert lines in [Setting up monitoring](setting-up-monitoring.md).

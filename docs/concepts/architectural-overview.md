@@ -171,7 +171,7 @@ secrets.
 **What it shows.** The runtime topology of the default Compose stack. On the host: the start script, `.env`, the
 `secrets/` directory that `setup` writes, the seccomp and AppArmor profiles, and an optional
 `docker-compose.override.yml`. Inside the Compose project: the `sandbox` container (sandbox service on `:8080`,
-bubblewrap cages, egress proxies) and the `tykotech-mcp` container (`dumb-init`, the Deno server on `:8787`, Chromium,
+bubblewrap cages, egress proxies) and the `multi-mcp` container (`dumb-init`, the Deno server on `:8787`, Chromium,
 ffmpeg), each with its image, user, limits and health check in its header; the three networks (`default`,
 `sandbox-private` with `internal: true`, `sandbox-egress`); the `ttk-data` and `ttk-code` volumes; and the optional
 Docker-backend overlay. Outside: clients reach the published port `${TTK_BIND:-127.0.0.1}:8787`, Chromium reaches

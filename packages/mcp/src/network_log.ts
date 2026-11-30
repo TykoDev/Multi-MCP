@@ -502,7 +502,7 @@ export function utf8Length(text: string): number {
 export const HAR_MAX_BYTES = 1_048_576;
 
 /** HAR 1.2 `log.creator.name`. */
-export const HAR_CREATOR_NAME = 'tykotech-mcp';
+export const HAR_CREATOR_NAME = 'multi-mcp';
 
 /** One HAR `{name, value}` pair. */
 export interface HarNameValue {

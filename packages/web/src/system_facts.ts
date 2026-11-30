@@ -113,6 +113,11 @@ export const SYSTEM_GLYPHS = {
 	tabOverview: 'home',
 	tabMcp: 'plug',
 	tabConfig: 'settings',
+	// The configuration composer, once a drawer from the context bar, is a tab of its own (`system_compose.ts`).
+	tabCompose: 'sliders',
+	// The live checks (`system_diagnostics.ts`): the tab, and its panel of checks.
+	tabDiagnostics: 'gauge',
+	checks: 'flask',
 	// Overview: the metrics strip.
 	gateway: 'pulse',
 	uptime: 'clock',
@@ -141,7 +146,9 @@ export const SYSTEM_GLYPHS = {
 	allowedOrigins: 'list-checks',
 	// Overview: the process's memory as meter bars, which draw no glyph each.
 	process: 'cpu',
-	// MCP: tool access (served and withheld), the event stream, the protocol details, the live-view origins.
+	// MCP: how a client connects (`system_connect.ts`: endpoint, transport, auth, client snippets), tool access
+	// (served and withheld), the event stream, the protocol details, the live-view origins.
+	connect: 'plug-zap',
 	toolAccess: 'wrench',
 	withheld: 'ban',
 	openTools: 'arrow-up-right',
@@ -153,9 +160,8 @@ export const SYSTEM_GLYPHS = {
 	addOrigin: 'plus',
 	// Configuration: the filter over the catalogue's rows (the context bar owns `search`).
 	filter: 'list-filter',
-	// The context bar's two actions: the raw JSON modal (one home for both documents) and the configuration composer.
+	// The context bar's action: the raw capabilities document (the diagnostics became the Diagnostics tab's checks).
 	raw: 'braces',
-	composer: 'sliders',
 	// Agents (D-152, D-153, `system_agents.ts`): the tab, the model providers (their two sources are drawn with dots,
 	// not glyphs), A2A, the agent runtime, and the way to the same things in the Resources tree.
 	tabAgents: 'agents',
@@ -212,14 +218,17 @@ export function domainsScopeTag(raw: unknown): string {
 // --- D-149: the redesigned screen's readings ---------------------------------------------------------------------
 
 /**
- * The screen's four views, each its own route: `#/system`, `#/system/mcp`, `#/system/agents` (D-152: model providers
- * and the agent protocols) and `#/system/config`.
+ * The screen's six views, each its own route: `#/system`, `#/system/mcp`, `#/system/agents` (D-152: model providers
+ * and the agent protocols), `#/system/config`, `#/system/compose` (the configuration composer) and
+ * `#/system/diagnostics` (live checks).
  */
-export type SystemTab = 'overview' | 'mcp' | 'agents' | 'config';
+export type SystemTab = 'overview' | 'mcp' | 'agents' | 'config' | 'compose' | 'diagnostics';
+
+const SYSTEM_TABS: ReadonlySet<string> = new Set(['mcp', 'agents', 'config', 'compose', 'diagnostics']);
 
 /** The tab a `#/system/<tab>` route names; anything else, and the bare route, is the Overview. */
 export function systemTabOf(tab: string | undefined): SystemTab {
-	return tab === 'mcp' || tab === 'agents' || tab === 'config' ? tab : 'overview';
+	return tab !== undefined && SYSTEM_TABS.has(tab) ? tab as SystemTab : 'overview';
 }
 
 /** The four groups the Overview sorts the capability tiles into, in their order. */

@@ -79,8 +79,8 @@ if (-not (Test-Path -LiteralPath 'secrets\ttk_db_key')) {
 			"the old data with 'docker compose down -v' (this cannot be undone), then run this script again.")
 	}
 }
-$image = docker compose config --images | Where-Object { $_ -like 'tykotech-mcp:*' } | Select-Object -First 1
-if (-not $image) { Stop-WithError 'Could not find the tykotech-mcp image name in docker-compose.yml.' }
+$image = docker compose config --images | Where-Object { $_ -like 'multi-mcp:*' } | Select-Object -First 1
+if (-not $image) { Stop-WithError 'Could not find the multi-mcp image name in docker-compose.yml.' }
 $setupArgs = @(
 	'run', '--rm', '--network=none', '--cap-drop=ALL', '--security-opt=no-new-privileges',
 	'--mount', "type=bind,source=$PSScriptRoot,target=/work", '--workdir=/work', $image,
@@ -116,7 +116,7 @@ $setupOutput = $null
 Write-Step 'Starting Multi-MCP'
 docker compose up -d
 if ($LASTEXITCODE -ne 0) { Stop-WithError "The stack could not be started. 'docker compose logs' shows why." }
-$address = docker compose port tykotech-mcp 8787 | Select-Object -Last 1
+$address = docker compose port multi-mcp 8787 | Select-Object -Last 1
 if (-not $address) { $address = '127.0.0.1:8787' }
 $address = $address -replace '^0\.0\.0\.0:', '127.0.0.1:' -replace '^\[::\]:', '127.0.0.1:'
 Write-Host -NoNewline "Waiting for the web app at http://$address/ "
@@ -130,7 +130,7 @@ for ($i = 0; $i -lt 90 -and -not $ready; $i++) {
 	if (-not $ready) { Write-Host -NoNewline '.'; Start-Sleep -Seconds 2 }
 }
 Write-Host ''
-if (-not $ready) { Stop-WithError "The web app did not answer within 3 minutes. See 'docker compose ps' and 'docker compose logs tykotech-mcp'." }
+if (-not $ready) { Stop-WithError "The web app did not answer within 3 minutes. See 'docker compose ps' and 'docker compose logs multi-mcp'." }
 
 # The address you open: TTK_PUBLIC_URL from .env.
 $url = 'http://127.0.0.1:8787'

@@ -8,7 +8,7 @@ the live-view socket. REST routes and problem documents: [HTTP API endpoints](ap
 
 | Item              | Value                                                                                                                |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Name / title      | `tykotech-mcp` / `Multi-MCP` (registry name `eu.tykotech/tykotech-mcp`, see `server.json`)                           |
+| Name / title      | `multi-mcp` / `Multi-MCP` (registry name `eu.tykotech/multi-mcp`, see `server.json`)                                 |
 | Description       | "Browser control with a live view, a coding sandbox and agents over MCP"                                             |
 | Version           | `0.2.0`                                                                                                              |
 | Website, icon     | `TTK_PUBLIC_URL` origin and `/assets/brand/icon-192.png`; omitted on stdio and on a wildcard public URL (`0.0.0.0`). |
@@ -18,11 +18,11 @@ the live-view socket. REST routes and problem documents: [HTTP API endpoints](ap
 
 ## Transports
 
-| Transport       | Endpoint                                 | Model                                                                                                                 |
-| --------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Streamable HTTP | `POST`/`GET`/`DELETE /mcp`               | Stateless: one server per request, built from the caller's scopes. Browser state lives in sessions.                   |
-| Stateful HTTP   | `/mcp`, 2025-era clients (default on)    | `Mcp-Session-Id` sessions (≤64, 30 min idle; an open stream is not idle); adds `resources/subscribe` and change push. |
-| stdio           | `tykotech-mcp stdio` / `deno task stdio` | One server per connection; logs to stderr; scopes from `TTK_ANON_SCOPES`.                                             |
+| Transport       | Endpoint                              | Model                                                                                                                 |
+| --------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Streamable HTTP | `POST`/`GET`/`DELETE /mcp`            | Stateless: one server per request, built from the caller's scopes. Browser state lives in sessions.                   |
+| Stateful HTTP   | `/mcp`, 2025-era clients (default on) | `Mcp-Session-Id` sessions (≤64, 30 min idle; an open stream is not idle); adds `resources/subscribe` and change push. |
+| stdio           | `multi-mcp stdio` / `deno task stdio` | One server per connection; logs to stderr; scopes from `TTK_ANON_SCOPES`.                                             |
 
 `/mcp` is mounted only when a credential is configured or the bind is loopback. It takes one of this server's own bearer
 credentials; a missing or invalid one answers `401` with `WWW-Authenticate: Bearer`; one without `mcp:invoke` answers

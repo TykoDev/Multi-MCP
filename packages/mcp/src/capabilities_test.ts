@@ -505,7 +505,7 @@ function assertInstructionsSafe(instructions: unknown): string {
 
 Deno.test('serverImplementation carries title, description, website and a PNG icon only when given', () => {
 	assertEquals(serverImplementation('1.2.3', IDENTITY), {
-		name: 'tykotech-mcp',
+		name: 'multi-mcp',
 		title: SERVER_TITLE,
 		version: '1.2.3',
 		description: SERVER_DESCRIPTION,
@@ -513,7 +513,7 @@ Deno.test('serverImplementation carries title, description, website and a PNG ic
 		icons: [{ src: IDENTITY.iconUrl, mimeType: 'image/png', sizes: ['192x192'] }],
 	});
 	assertEquals(serverImplementation('1.2.3'), {
-		name: 'tykotech-mcp',
+		name: 'multi-mcp',
 		title: SERVER_TITLE,
 		version: '1.2.3',
 		description: SERVER_DESCRIPTION,

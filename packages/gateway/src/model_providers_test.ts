@@ -176,6 +176,29 @@ Deno.test('providers file: models, default_model and the bounded settings, with 
 	);
 });
 
+Deno.test('providers file: embedding models are split from the chat models, by embedding_models or else by name', async () => {
+	await refuses([
+		[{ models: ['a'], embedding_models: ['b'] }, 'not one of the listed models, entry 1, field embedding_models'],
+		[{ models: ['a', 'e'], embedding_models: ['e'], default_model: 'e' }, 'an embedding model cannot be the default'],
+		[{ embedding_models: ['bad model'] }, 'malformed, entry 1, field embedding_models[0]'],
+	]);
+	// No list: the shared name rule guesses, so a provider listing `openai/text-embedding-3-large` offers it to memory.
+	const guessed = await one({
+		models: ['claude-x', 'openai/text-embedding-3-large', 'TykoTech/qwen3-vl-embedding-8b'],
+	});
+	assertEquals(
+		[guessed.models, guessed.embeddingModels, guessed.defaultModel],
+		[['claude-x'], ['openai/text-embedding-3-large', 'TykoTech/qwen3-vl-embedding-8b'], 'claude-x'],
+	);
+	// A list wins over the rule both ways: an oddly named embedder, and an "embed" name kept as a chat model.
+	const stated = await one({ models: ['chat-embed-tuned', 'voyage-3'], embedding_models: ['voyage-3'] });
+	assertEquals([stated.models, stated.embeddingModels], [['chat-embed-tuned'], ['voyage-3']]);
+	// The default skips the embedding models; a provider of embedding models only has no chat default and runs no task.
+	assertEquals((await one({ models: ['text-embedding-3-small', 'gpt-x'] })).defaultModel, 'gpt-x');
+	const only = await one({ models: ['nomic-embed-text'] });
+	assertEquals([only.models, only.embeddingModels, only.defaultModel], [[], ['nomic-embed-text'], '']);
+});
+
 // --- the key --------------------------------------------------------------------------------------------------------
 
 Deno.test('providers file: one key source; an inline key or a key file is judged and refused by field, never echoed', async () => {

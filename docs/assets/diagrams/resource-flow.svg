@@ -3,7 +3,7 @@
 	aria-labelledby="title desc">
 	<title id="title">Multi-MCP resource flow: containers, networks, ports, volumes and secrets</title>
 	<desc
-		id="desc">Runtime topology of the default Docker Compose stack: the start script, .env, the secrets directory and the security profiles on the host; the Compose project with the tykotech-mcp gateway container (Deno server, Chromium, ffmpeg) and the private sandbox container (sandbox service, bubblewrap cages, egress proxies); the default, sandbox-private and sandbox-egress networks; the published port; the ttk-data and ttk-code volumes; health checks and resource limits; the optional Docker-backend overlay; and the outside services each container reaches.</desc>
+		id="desc">Runtime topology of the default Docker Compose stack: the start script, .env, the secrets directory and the security profiles on the host; the Compose project with the multi-mcp gateway container (Deno server, Chromium, ffmpeg) and the private sandbox container (sandbox service, bubblewrap cages, egress proxies); the default, sandbox-private and sandbox-egress networks; the published port; the ttk-data and ttk-code volumes; health checks and resource limits; the optional Docker-backend overlay; and the outside services each container reaches.</desc>
 	<defs>
 		<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8"
 			markerUnits="userSpaceOnUse" orient="auto-start-reverse">
@@ -158,7 +158,7 @@
 		<path d="M750.0,364.0 L750.0,400.0" fill="none" stroke="#1F2937" stroke-width="1.8" marker-end="url(#arrow)" />
 		<rect x="1030" y="190" width="460" height="420" rx="8" fill="#F8FAFC" stroke="#334155" stroke-width="2.4" />
 		<text x="1044.0" y="212.0" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold"
-			text-anchor="start" fill="#0F172A">tykotech-mcp · tykotech-mcp:0.2.0</text>
+			text-anchor="start" fill="#0F172A">multi-mcp · multi-mcp:0.2.0</text>
 		<text x="1044.0" y="228.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
 			text-anchor="start" fill="#334155">Dockerfile · user 1993:1993 · ENTRYPOINT dumb-init</text>
 		<text x="1044.0" y="244.0" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
@@ -296,7 +296,7 @@
 		<text x="1260.0" y="985.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
 			text-anchor="middle" fill="#111827">sandbox scripts/sandbox_healthcheck.ts (15 s, start 30 s).</text>
 		<text x="1260.0" y="1001.2" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
-			text-anchor="middle" fill="#111827">start.sh waits for tykotech-mcp (healthy). No CPU limit is set</text>
+			text-anchor="middle" fill="#111827">start.sh waits for multi-mcp (healthy). No CPU limit is set</text>
 		<text x="1260.0" y="1016.7" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="normal"
 			text-anchor="middle" fill="#111827">on the gateway; the sandbox has cpus: 2.</text>
 	</g>

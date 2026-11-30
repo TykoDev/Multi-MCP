@@ -242,7 +242,7 @@ evil.addEventListener('input',()=>{document.title='evil:'+evil.value.length;});`
 		index: SHELL(
 			`TykoTech Fixture Index`,
 			`<h1 id="heading">nonce ${nonce}</h1>
-<p id="intro">The index page of the TykoTech-MCP fixture site.</p>
+<p id="intro">The index page of the Multi-MCP fixture site.</p>
 <button id="btn" type="button">Press me</button>
 <div id="out">untouched</div>
 <a id="to-second" href="/second">go to second</a>

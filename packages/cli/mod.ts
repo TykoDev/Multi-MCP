@@ -37,10 +37,10 @@ function knownScopes(named: readonly string[], vocabulary: readonly string[]): b
 	return unknown.length === 0;
 }
 
-const USAGE = `tykotech-mcp ${VERSION}
+const USAGE = `multi-mcp ${VERSION}
 
 USAGE:
-  tykotech-mcp <command> [options]
+  multi-mcp <command> [options]
 
 COMMANDS:
   serve            Run the HTTP gateway (MCP over Streamable HTTP + live view)
@@ -549,7 +549,7 @@ async function runDoctor(
 		return 0;
 	}
 
-	console.log(`tykotech-mcp ${VERSION}`);
+	console.log(`multi-mcp ${VERSION}`);
 	console.log(`deno            ${Deno.version.deno}`);
 	console.log(`platform        ${Deno.build.os}/${Deno.build.arch}`);
 

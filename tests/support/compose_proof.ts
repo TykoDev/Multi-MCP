@@ -23,7 +23,7 @@ export async function deployedTags(root = '.'): Promise<Set<string>> {
 	const { version } = JSON.parse(await Deno.readTextFile(join(root, 'deno.json'))) as { version?: unknown };
 	if (typeof version === 'string') tags.add(version);
 	for (const file of ['docker-compose.yml']) {
-		// `image: tykotech-mcp:0.2.0`, or an interpolated `image: '${NAME:-tykotech-<name>:0.2.0}'`.
+		// `image: multi-mcp:0.2.0`, or an interpolated `image: '${NAME:-tykotech-<name>:0.2.0}'`.
 		const images = /image:\s*['"]?(?:\$\{[A-Z_]+:-)?tykotech-[a-z-]+:([A-Za-z0-9_.-]+)/g;
 		for (const match of (await Deno.readTextFile(join(root, file))).matchAll(images)) tags.add(match[1]!);
 	}
@@ -33,7 +33,7 @@ export async function deployedTags(root = '.'): Promise<Set<string>> {
 /** The tag of `--tag <t>` or `--tag=<t>` in `args`: required, well formed, and not a deployed one. */
 export function proofTag(args: readonly string[], deployed: ReadonlySet<string>): string {
 	const usage = 'build the images from this tree under a tag of your own and name it, e.g. ' +
-		'`docker build -t tykotech-mcp:verify .`, `docker build -f docker/Dockerfile.sandbox -t tykotech-sandbox:verify .`, ' +
+		'`docker build -t multi-mcp:verify .`, `docker build -f docker/Dockerfile.sandbox -t tykotech-sandbox:verify .`, ' +
 		'then `--tag verify`';
 	const values: string[] = [];
 	for (const [index, arg] of args.entries()) {

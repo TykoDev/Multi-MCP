@@ -1,4 +1,4 @@
-# TykoTech-MCP — single bundled-Chromium image.
+# Multi-MCP — single bundled-Chromium image.
 #
 # Session recording runs `ffmpeg` as a sidecar process, so the image
 # carries it and the run grant names it explicitly - a bare `--allow-run` is
@@ -89,7 +89,7 @@ ENV DENO_DIR=/deno-dir \
 
 # The MCP Registry's OCI ownership proof — the registry reads this label and compares it with the
 # `name` in server.json. A label grants nothing; it is metadata.
-LABEL io.modelcontextprotocol.server.name="eu.tykotech/tykotech-mcp"
+LABEL io.modelcontextprotocol.server.name="eu.tykotech/multi-mcp"
 
 WORKDIR /app
 USER deno

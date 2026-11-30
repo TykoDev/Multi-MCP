@@ -3,6 +3,7 @@
 import * as z from 'zod';
 import { isAbsolute } from '@std/path';
 import { isForbiddenIpv4, isForbiddenIpv6, parseIpv4, parseIpv6 } from '@tykotech/mcp';
+import { looksLikeEmbeddingModel } from '@tykotech/wire';
 import { serviceUrl } from './expansion_config.ts';
 import { normalizeSecret, SecretError, secretReader } from './secrets.ts';
 
@@ -62,7 +63,17 @@ export interface ModelProviderSettings {
 	readonly baseUrl: string;
 	/** `hostname[:port]`, never userinfo — the `--allow-net` spelling the grant proof queries. */
 	readonly host: string;
+	/**
+	 * The chat models — what a task may name and every model picker offers. The file's `models` minus its embedding
+	 * models, in the file's order.
+	 */
 	readonly models: readonly string[];
+	/**
+	 * The embedding models — offered to agent memory only, never to a task. The file's `embedding_models` when it states
+	 * them, otherwise the listed models whose ids look like embedding models (`looksLikeEmbeddingModel`).
+	 */
+	readonly embeddingModels: readonly string[];
+	/** A chat model, or `''` when the provider lists embedding models only (it then runs no task). */
 	readonly defaultModel: string;
 	readonly apiKey: string | null;
 	/**
@@ -127,6 +138,8 @@ const ProviderSchema = z.object({
 	label: z.string().min(1).max(64).optional(),
 	base_url: z.string().min(1).max(2048),
 	models: z.array(z.string().regex(MODEL_PATTERN)).min(1).max(64),
+	// Which of `models` are embedding models; each must be listed in `models` (judged below). Absent: guessed by name.
+	embedding_models: z.array(z.string().regex(MODEL_PATTERN)).max(64).optional(),
 	default_model: z.string().min(1).max(128).optional(),
 	// Typed only: the length, whitespace and emptiness rules are judged below, with phrases that never echo it.
 	api_key: z.string().optional(),
@@ -396,8 +409,20 @@ export async function parseModelProviders<E extends Error>(
 		const refusal = judgeBaseUrl(url, allowHttp, apiKey !== null);
 		if (refusal !== null) throw fail(refusal.field, refusal.phrase);
 
-		const defaultModel = entry.default_model ?? entry.models[0]!;
-		if (!entry.models.includes(defaultModel)) throw fail('default_model', 'not one of the listed models');
+		// The models split by role: an embedding model is offered to memory only, so a task can never name one.
+		const embedding = new Set(entry.embedding_models ?? entry.models.filter(looksLikeEmbeddingModel));
+		for (const model of embedding) {
+			if (!entry.models.includes(model)) throw fail('embedding_models', 'not one of the listed models');
+		}
+		const chat = entry.models.filter((model) => !embedding.has(model));
+		const embeddingModels = entry.models.filter((model) => embedding.has(model));
+		if (entry.default_model !== undefined && !entry.models.includes(entry.default_model)) {
+			throw fail('default_model', 'not one of the listed models');
+		}
+		if (entry.default_model !== undefined && embedding.has(entry.default_model)) {
+			throw fail('default_model', 'an embedding model cannot be the default chat model');
+		}
+		const defaultModel = entry.default_model ?? chat[0] ?? '';
 
 		if (allowHttp) {
 			// A key admitted with the flag is sent unencrypted; the line says that it is, never what it is.
@@ -412,7 +437,8 @@ export async function parseModelProviders<E extends Error>(
 			label: entry.label ?? entry.id,
 			baseUrl,
 			host: url.host,
-			models: [...entry.models],
+			models: chat,
+			embeddingModels,
 			defaultModel,
 			apiKey,
 			keySource,

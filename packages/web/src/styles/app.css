@@ -1,4 +1,4 @@
-/* TykoTech-MCP control plane — stylesheet entry (SPECS/DESIGN-SYSTEM.md).
+/* Multi-MCP control plane — stylesheet entry (SPECS/DESIGN-SYSTEM.md).
  *
  * `deno task build:web` bundles this file into `dist/app.css`, resolving the imports below. The kit (Web Awesome,
  * MIT) arrives in its own cascade layers, so every unlayered rule in our partials wins over it without specificity

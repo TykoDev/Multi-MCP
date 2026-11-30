@@ -7,7 +7,7 @@ detail: [MCP reference](../reference/mcp.md).
 | Transport            | Endpoint                                 | Credential                           |
 | -------------------- | ---------------------------------------- | ------------------------------------ |
 | MCP, Streamable HTTP | `http://<host>:8787/mcp`                 | `Authorization: Bearer ttk_…`        |
-| MCP, stdio           | `deno task stdio` / `tykotech-mcp stdio` | none (scopes from `TTK_ANON_SCOPES`) |
+| MCP, stdio           | `deno task stdio` / `multi-mcp stdio`    | none (scopes from `TTK_ANON_SCOPES`) |
 | A2A 1.0              | `/a2a` (JSON-RPC), `/a2a/v1` (HTTP+JSON) | Bearer key with `agent:invoke`       |
 
 ## HTTP

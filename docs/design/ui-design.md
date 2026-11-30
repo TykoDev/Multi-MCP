@@ -165,7 +165,7 @@ App primitives in `ui.ts`:
 | A2UI renderer                                                                     | `a2ui.ts`                                         | Renders agent-published surfaces; picks text colour by contrast (`textOn`)                                                                      |
 | Surface builder                                                                   | `surface_builder.ts`, `surface_templates.ts`      | Template, style and action editor for a new A2UI surface                                                                                        |
 | Task composer, chat, run log                                                      | `task_composer.ts`, `agent_chat.ts`, `run_log.ts` | Agent request entry, conversation, task history                                                                                                 |
-| Config composer                                                                   | `config_composer.ts`                              | Drafts a `.env` and Compose override from presets                                                                                               |
+| Config composer                                                                   | `config_composer.ts`                              | Drafts a `.env` and Compose override from presets (System › Compose)                                                                            |
 | Password dialog                                                                   | `password_dialog.ts`                              | Change your own password                                                                                                                        |
 | Overview tiles                                                                    | `overview_tiles.ts`                               | The "Stored data" strip                                                                                                                         |
 
@@ -178,20 +178,22 @@ The route-level screens are listed below with their data sources.
 Twelve route-level screens, plus two legacy redirects and three MCP Apps embeds. Paths are relative to the gateway;
 every `/api/v1/*` call is documented in [API endpoints](../reference/api-endpoints.md).
 
-| Screen                 | Route                                   | Module                                                      | Data source                                                                                                                                         | Needs                               |
-| ---------------------- | --------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| Connect                | `#/connect`                             | `connect_view.ts`                                           | `POST /api/v1/auth/login`; then `POST /api/v1/live/ticket`, `GET /api/v1/agent/tasks` to choose home                                                | —                                   |
-| Sessions               | `#/sessions`                            | `sessions_view.ts`                                          | `GET/POST /api/v1/sessions`, `DELETE /api/v1/sessions/:id`, `GET /api/v1/overview`, `GET /api/v1/system/usage`                                      | `admin` to list (else a notice)     |
-| Live View              | `#/view/:sessionId`                     | `viewer_view.ts`, `inspector.ts`, `canvas.ts`               | `POST /api/v1/live/ticket`, WebSocket `/live/:session/ws`; inspector tools over `POST /mcp`; recordings from `/api/v1/sessions/:id/files/:file`     | `live:view`, `mcp:invoke` for tools |
-| Workspaces             | `#/workspaces[/:id[/surfaces]]`         | `workspaces_view.ts`, `workspace_surfaces.ts`               | Sandbox tools over `/mcp`; `/api/v1/sandbox/sessions` (shell, input, events); `/api/v1/a2ui/surfaces`; `GET /api/v1/agent/tasks?workspace=`         | `sandbox:execute`                   |
-| Resources              | `#/resources[/:uri \| /:group[/:rest]]` | `resources_view.ts` and `resources_*.ts`                    | MCP `resources/list`, `resources/read`, `tools/list`, `tools/call` over `/mcp`; `/api/v1/share*`; `/api/v1/overview`                                | per group                           |
-| Agents › Chat          | `#/agents[/chat/:task]`                 | `agent_view.ts`, `agent_chat.ts`, `task_composer.ts`        | `POST /api/v1/agent/tasks`, `/api/v1/agent/tasks/:id/events` (stream), `/cancel`, `/permission`; `GET /api/v1/agent/providers`; `/a2a` for messages | `agent:invoke`                      |
-| Agents › Tasks         | `#/agents/tasks[/:task]`                | `tasks_view.ts`, `run_log.ts`                               | `GET /api/v1/agent/tasks`, `/api/v1/agent/tasks/:id`, `/log`, `/cancel`                                                                             | `agent:invoke`                      |
-| Users                  | `#/users`                               | `users_view.ts`                                             | `/api/v1/users`, `/users/:name`, `/keys`, `/password`, `/sessions`                                                                                  | `admin`                             |
-| System › Overview      | `#/system`                              | `system_view.ts`, `system_facts.ts`                         | `GET /api/v1/system/diagnostics`; capabilities                                                                                                      | `admin`                             |
-| System › MCP           | `#/system/mcp`                          | `system_view.ts`                                            | Diagnostics; `GET/PUT /api/v1/live/origins`                                                                                                         | `admin`                             |
-| System › Agents        | `#/system/agents`                       | `system_agents.ts`                                          | `/api/v1/system/model-providers` (and `/models`), `/api/v1/system/agents`, `/api/v1/system/memory`, the A2A card, `/api/v1/a2ui/actions`            | `admin`                             |
-| System › Configuration | `#/system/config`                       | `system_view.ts`, `config_catalog.ts`, `config_composer.ts` | Diagnostics (running values and their sources)                                                                                                      | `admin`                             |
+| Screen                 | Route                                   | Module                                               | Data source                                                                                                                                         | Needs                               |
+| ---------------------- | --------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Connect                | `#/connect`                             | `connect_view.ts`                                    | `POST /api/v1/auth/login`; then `POST /api/v1/live/ticket`, `GET /api/v1/agent/tasks` to choose home                                                | —                                   |
+| Sessions               | `#/sessions`                            | `sessions_view.ts`                                   | `GET/POST /api/v1/sessions`, `DELETE /api/v1/sessions/:id`, `GET /api/v1/overview`, `GET /api/v1/system/usage`                                      | `admin` to list (else a notice)     |
+| Live View              | `#/view/:sessionId`                     | `viewer_view.ts`, `inspector.ts`, `canvas.ts`        | `POST /api/v1/live/ticket`, WebSocket `/live/:session/ws`; inspector tools over `POST /mcp`; recordings from `/api/v1/sessions/:id/files/:file`     | `live:view`, `mcp:invoke` for tools |
+| Workspaces             | `#/workspaces[/:id[/surfaces]]`         | `workspaces_view.ts`, `workspace_surfaces.ts`        | Sandbox tools over `/mcp`; `/api/v1/sandbox/sessions` (shell, input, events); `/api/v1/a2ui/surfaces`; `GET /api/v1/agent/tasks?workspace=`         | `sandbox:execute`                   |
+| Resources              | `#/resources[/:uri \| /:group[/:rest]]` | `resources_view.ts` and `resources_*.ts`             | MCP `resources/list`, `resources/read`, `tools/list`, `tools/call` over `/mcp`; `/api/v1/share*`; `/api/v1/overview`                                | per group                           |
+| Agents › Chat          | `#/agents[/chat/:task]`                 | `agent_view.ts`, `agent_chat.ts`, `task_composer.ts` | `POST /api/v1/agent/tasks`, `/api/v1/agent/tasks/:id/events` (stream), `/cancel`, `/permission`; `GET /api/v1/agent/providers`; `/a2a` for messages | `agent:invoke`                      |
+| Agents › Tasks         | `#/agents/tasks[/:task]`                | `tasks_view.ts`, `run_log.ts`                        | `GET /api/v1/agent/tasks`, `/api/v1/agent/tasks/:id`, `/log`, `/cancel`                                                                             | `agent:invoke`                      |
+| Users                  | `#/users`                               | `users_view.ts`                                      | `/api/v1/users`, `/users/:name`, `/keys`, `/password`, `/sessions`                                                                                  | `admin`                             |
+| System › Overview      | `#/system`                              | `system_view.ts`, `system_facts.ts`                  | `GET /api/v1/system/diagnostics`; capabilities                                                                                                      | `admin`                             |
+| System › MCP           | `#/system/mcp`                          | `system_view.ts`, `system_connect.ts`                | Diagnostics (the public URL for **Connect a client**); `GET/PUT /api/v1/live/origins`                                                               | `admin`                             |
+| System › Agents        | `#/system/agents`                       | `system_agents.ts`                                   | `/api/v1/system/model-providers` (and `/models`), `/api/v1/system/agents`, `/api/v1/system/memory`, the A2A card, `/api/v1/a2ui/actions`            | `admin`                             |
+| System › Configuration | `#/system/config`                       | `system_view.ts`, `config_catalog.ts`                | Diagnostics (running values and their sources)                                                                                                      | `admin`                             |
+| System › Compose       | `#/system/compose`                      | `system_compose.ts`, `config_composer.ts`            | None (the diagnostics seed the form; the generators are pure)                                                                                       | `admin`                             |
+| System › Diagnostics   | `#/system/diagnostics`                  | `system_diagnostics.ts`                              | `POST /mcp` (`ping`, `tools/list`), `POST /api/v1/system/diagnostics/checks`, `GET /api/v1/system/model-providers`                                  | `admin`                             |
 
 Redirects: `#/library[/:tab]` → `#/resources/:tab` (default `files`); `#/tools[/:name]` → `#/resources/tools[/:name]`.
 Any other address opens `#/sessions`; a signed-out visitor goes to `#/connect`.
@@ -221,6 +223,7 @@ flowchart TD
   U["#/users"]
   subgraph System
     SO["#/system"] --- SM["#/system/mcp"] --- SA["#/system/agents"] --- SC["#/system/config"]
+    SC --- SP["#/system/compose"] --- SD["#/system/diagnostics"]
   end
   L["#/library[/:tab]"] -. redirect .-> R
   T["#/tools[/:name]"] -. redirect .-> R
@@ -233,7 +236,8 @@ flowchart TD
   toggles the dock's labels (`aria-expanded`, "Expand menu" / "Collapse menu").
 - **Page tabs** at the left of the context bar are links, not a tablist, because each view is a route: Sessions has
   Sessions / Live View / Workspaces (`Sessions views`; Live View returns to the session last watched, Workspaces to the
-  workspace last open); Agents has Chat / Tasks; System has Overview / MCP / Agents / Configuration (`System views`).
+  workspace last open); Agents has Chat / Tasks; System has Overview / MCP / Agents / Configuration / Compose /
+  Diagnostics (`System views`).
 - **Context bar tools**: command palette (Ctrl K / ⌘K), gateway health dot (polls public `/healthz`), theme picker,
   account popover (identity, how you signed in, scopes, **Password** when the account can change it, **Sign out**).
 - The page title is the highlighted dock item; the bar keeps it as a visually hidden heading.
@@ -271,7 +275,10 @@ the server enforces every check.
    permission**; **Cancel task**; **New task**.
 6. **Run a tool by hand.** Resources › a group's **Tools** branch → the schema form → **Run**.
 7. **Administer.** Users › **Add user** → scopes, keys (shown once), password reset, **Sign out everywhere**. System ›
-   Agents › **Add provider** from a preset → fetch the models it lists (**Add all**) → **Add provider** to save.
+   Agents › **Add provider** from a preset → **Name**, endpoint and key → **Load models** (a new provider at a new host
+   is saved first, and removed if the editor is closed unsaved) → press the models to keep, switch a model's **chat** /
+   **embedding** role, mark the **default** → **Add provider** to save. System › MCP › **Connect a client** → copy the
+   endpoint and a client's configuration; System › **Diagnostics** → **Run all**.
 
 ## Interaction states
 

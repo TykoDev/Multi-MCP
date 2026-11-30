@@ -232,6 +232,7 @@ Deno.test('without a data directory the providers file is used as is, never writ
 		base_url: UNGRANTED,
 		models: ['m1'],
 		default_model: 'm1',
+		embedding_models: [],
 		headers: {},
 		allow_http: false,
 		max_tokens_param: 'max_tokens',
@@ -581,6 +582,7 @@ function settings(id: string, baseUrl: string, models: readonly string[] = ['m1'
 		baseUrl,
 		host: new URL(baseUrl).host,
 		models,
+		embeddingModels: [],
 		defaultModel: models[0]!,
 		apiKey: null,
 		keySource: 'none',
@@ -694,11 +696,15 @@ Deno.test('a saved provider’s models are listed with its sealed key; the answe
 		await using h = await harness(s.operator, s.data, { net: [host] });
 		const saved = added({ id: 'fake', base_url: fake.url, key: { mode: 'set', value: TYPED } });
 		assertEquals((await h.put({ providers: [seeded(), saved] })).status, 200);
-		fake.models = ['zeta', 'alpha', 'alpha', ' beta '];
+		fake.models = ['zeta', 'alpha', 'alpha', ' beta ', 'text-embedding-3-small'];
 		const probe = { id: 'fake', kind: 'openai', base_url: fake.url, key: { mode: 'keep' } };
 		const listed = await h.request('POST', MODELS, h.keys.admin, probe);
 		assertEquals(listed.status, 200);
-		assertEquals(await listed.json(), { models: ['alpha', 'beta', 'zeta'] });
+		// The answer names its embedding models by the shared name rule: the editor's first guess.
+		assertEquals(await listed.json(), {
+			models: ['alpha', 'beta', 'text-embedding-3-small', 'zeta'],
+			embedding_models: ['text-embedding-3-small'],
+		});
 		const sent = fake.requests.at(-1)!;
 		assertEquals([sent.path, sent.headers.authorization], ['/v1/models', `Bearer ${TYPED}`]);
 		assertEquals(sent.headers['content-type'], undefined, 'a GET describes no body');

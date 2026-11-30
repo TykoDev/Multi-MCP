@@ -23,7 +23,7 @@ import {
 } from '../support/compose_proof.ts';
 
 const tag = proofTag(Deno.args, await deployedTags());
-const images = { 'tykotech-mcp': `tykotech-mcp:${tag}`, sandbox: `tykotech-sandbox:${tag}` };
+const images = { 'multi-mcp': `multi-mcp:${tag}`, sandbox: `tykotech-sandbox:${tag}` };
 const executable = await dockerExecutable();
 const run = (args: string[]): Promise<string> => docker(executable, args);
 await assertBuilt(executable, Object.values(images));
@@ -128,15 +128,15 @@ const stack = await writeStackFiles(scratch);
 await Deno.writeTextFile(
 	fixture,
 	`services:
-  tykotech-mcp:
-    image: ${images['tykotech-mcp']}
+  multi-mcp:
+    image: ${images['multi-mcp']}
     ports: !override ['127.0.0.1::8787']
     environment:
       TTK_PUBLIC_URL: http://127.0.0.1:8787
   sandbox:
     image: ${images.sandbox}
   fake-model:
-    image: ${images['tykotech-mcp']}
+    image: ${images['multi-mcp']}
     command: ['deno', 'run', '--allow-net=0.0.0.0:8080', '/fake/fake_model.ts']
     # The image's healthcheck probes the gateway's /healthz, which this script does not serve.
     healthcheck:
@@ -170,26 +170,26 @@ try {
 	// Before anything starts: the tree's images by tag, and every secret file from the scratch folder.
 	assertIsolated(config as ComposeConfig, {
 		scratch,
-		images: { ...images, 'fake-model': images['tykotech-mcp'] },
+		images: { ...images, 'fake-model': images['multi-mcp'] },
 		required: ['ttk_admin_user', 'ttk_api_keys', 'ttk_db_key', ...stack.names],
 	});
 	// The vault key reaches the gateway as a secret file, never the environment's value.
-	assertEquals(config.services['tykotech-mcp'].environment.TTK_DB_KEY_FILE, '/run/secrets/ttk_db_key');
+	assertEquals(config.services['multi-mcp'].environment.TTK_DB_KEY_FILE, '/run/secrets/ttk_db_key');
 	// One token secret, mounted into both services at the image's default path; no token volume.
-	for (const service of ['tykotech-mcp', 'sandbox']) {
+	for (const service of ['multi-mcp', 'sandbox']) {
 		assertEquals(config.services[service].environment.TTK_SANDBOX_TOKEN_FILE, '/run/secrets/ttk_sandbox_token');
 		const taken = (config.services[service].secrets as Array<{ source: string }>).map((secret) => secret.source);
 		assert(taken.includes('ttk_sandbox_token'), `${service} takes the token secret`);
 		const volumes = (config.services[service].volumes ?? []) as Array<{ source?: string }>;
 		assert(!volumes.some((mount) => mount.source === 'ttk-sandbox-token'), `${service} mounts no token volume`);
 	}
-	assert(!config.services['tykotech-mcp'].depends_on?.sandbox, 'the gateway does not wait for the sandbox');
+	assert(!config.services['multi-mcp'].depends_on?.sandbox, 'the gateway does not wait for the sandbox');
 	assert(!config.services.sandbox.ports, 'Production sandbox must not publish a port');
 	assert(config.networks['sandbox-private'].internal, 'Private ingress must be an internal network');
-	assert(!config.services['tykotech-mcp'].volumes.some((mount: { target: string }) => mount.target === '/work'));
+	assert(!config.services['multi-mcp'].volumes.some((mount: { target: string }) => mount.target === '/work'));
 	// `--pull never`: an image that is not there is a refusal, never a download.
 	await run([...compose, 'up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '90']);
-	let origin = `http://${(await run([...compose, 'port', 'tykotech-mcp', '8787'])).trim()}`;
+	let origin = `http://${(await run([...compose, 'port', 'multi-mcp', '8787'])).trim()}`;
 	const url = new URL(`${origin}/mcp`);
 	for (const key of keys) {
 		const client = new Client({ name: 'sandbox-compose-proof', version: '0.2.0' });
@@ -239,7 +239,7 @@ try {
 	assert(deleted.isError !== true);
 
 	// --- the database, its vault, and the built-in agent end to end ------------------------------------------------
-	const exec = (command: string) => run([...compose, 'exec', '-T', 'tykotech-mcp', 'sh', '-c', command]);
+	const exec = (command: string) => run([...compose, 'exec', '-T', 'multi-mcp', 'sh', '-c', command]);
 	assertEquals((await exec('stat -c "%a %u" /data/ttk.db')).trim(), '600 1993', 'the database is owner-only');
 	const operatorKey = keys[3]!;
 	const api = async (method: string, path: string, body?: unknown): Promise<Response> =>
@@ -281,12 +281,12 @@ try {
 	assertEquals((await exec(`grep -l '${typedKey}' /data/ttk.db* || true`)).trim(), '');
 	assert(!(await exec('ls /data')).includes('link-signing.key'), 'no plaintext link key');
 	// The maintenance command runs inside the image under its own matrix, beside the running server.
-	const seeded = await run([...compose, 'run', '--rm', '--no-deps', '-T', 'tykotech-mcp', 'ttk', 'seed']);
+	const seeded = await run([...compose, 'run', '--rm', '--no-deps', '-T', 'multi-mcp', 'ttk', 'seed']);
 	assert(seeded.includes('model providers: no source configured'), seeded);
 	// A restart reopens the vault with the same key: the sealed provider key is still there.
-	await run([...compose, 'restart', 'tykotech-mcp']);
+	await run([...compose, 'restart', 'multi-mcp']);
 	await run([...compose, 'up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '90']);
-	origin = `http://${(await run([...compose, 'port', 'tykotech-mcp', '8787'])).trim()}`;
+	origin = `http://${(await run([...compose, 'port', 'multi-mcp', '8787'])).trim()}`;
 	const after = await (await api('GET', '/api/v1/system/model-providers')).json();
 	assertEquals(
 		after.providers.map((provider: { id: string; key: { source: string } }) => [provider.id, provider.key.source]),
@@ -368,7 +368,7 @@ try {
 	const listedTask = (await (await api('GET', `/api/v1/agent/tasks/${sloplordTask!.id}`)).json()).task;
 	assertEquals(listedTask.metadata.agent, 'sloplord');
 	console.log(
-		`PASS Compose (${images['tykotech-mcp']}, ${images.sandbox}, scratch secrets only, shared sandbox token):` +
+		`PASS Compose (${images['multi-mcp']}, ${images.sandbox}, scratch secrets only, shared sandbox token):` +
 			'private sandbox, ' +
 			'authenticated scoped MCP create/write/exec/diff/delete, wrong-owner and scope denial, sandboxed Chromium state, ' +
 			'owner-only database with sealed keys across a restart, ttk seed in the image, built-in agent through ' +

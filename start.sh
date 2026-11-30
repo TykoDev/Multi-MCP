@@ -49,8 +49,8 @@ project=$(docker compose config | sed -n 's/^name: *//p' | head -n 1)
 if [ ! -f secrets/ttk_db_key ] && docker volume inspect "${project}_ttk-data" >/dev/null 2>&1; then
 	fail "Docker still holds data from an earlier Multi-MCP install (volume ${project}_ttk-data), but its key (secrets/ttk_db_key) is gone, so that data cannot be opened. Either put the old secrets/ folder back, or delete the old data with 'docker compose down -v' (this cannot be undone), then run this script again."
 fi
-image=$(docker compose config --images | grep '^tykotech-mcp:' | head -n 1)
-[ -n "$image" ] || fail "Could not find the tykotech-mcp image name in docker-compose.yml."
+image=$(docker compose config --images | grep '^multi-mcp:' | head -n 1)
+[ -n "$image" ] || fail "Could not find the multi-mcp image name in docker-compose.yml."
 user_flag=""
 if [ "$(uname -s)" = "Linux" ]; then
 	# Write the files as you, so they stay yours. Rootless Docker already maps the container's root to you.
@@ -106,7 +106,7 @@ fi
 # 5. Start the stack in the background and wait until the web app answers.
 step "Starting Multi-MCP"
 docker compose up -d || fail "The stack could not be started. 'docker compose logs' shows why."
-address=$(docker compose port tykotech-mcp 8787 2>/dev/null | tail -n 1)
+address=$(docker compose port multi-mcp 8787 2>/dev/null | tail -n 1)
 address=$(printf '%s' "${address:-127.0.0.1:8787}" | sed 's/^0\.0\.0\.0:/127.0.0.1:/; s/^\[::\]:/127.0.0.1:/')
 printf 'Waiting for the web app at http://%s/ ' "$address"
 ready=no
@@ -117,14 +117,14 @@ while [ $tries -lt 90 ]; do
 	elif command -v wget >/dev/null 2>&1; then
 		wget -q -T 3 -O /dev/null "http://$address/healthz" 2>/dev/null && ready=yes && break
 	else
-		docker compose ps tykotech-mcp | grep -q '(healthy)' && ready=yes && break
+		docker compose ps multi-mcp | grep -q '(healthy)' && ready=yes && break
 	fi
 	printf '.'
 	tries=$((tries + 1))
 	sleep 2
 done
 echo
-[ "$ready" = yes ] || fail "The web app did not answer within 3 minutes. See 'docker compose ps' and 'docker compose logs tykotech-mcp'."
+[ "$ready" = yes ] || fail "The web app did not answer within 3 minutes. See 'docker compose ps' and 'docker compose logs multi-mcp'."
 
 # The address you open: TTK_PUBLIC_URL from .env.
 url=$(sed -n 's/^TTK_PUBLIC_URL=//p' .env 2>/dev/null | tail -n 1)
