@@ -59,10 +59,14 @@ the [resource-flow diagram](architectural-overview.md#resource-flow).
 | Sign-in session (`ttks_`) | Hashed; expires after `TTK_LOGIN_TTL_S`; scopes re-derived on every request.                 |
 | Anonymous                 | Only on a loopback bind with no credentials configured, with `TTK_ANON_SCOPES`.              |
 
-One bearer gate runs a verifier chain (sign-in session → API key → loopback anonymous). The web app's cookie is
-`HttpOnly; SameSite=Strict` (`__Host-` and `Secure` on https), set only by a JSON sign-in from the server's own origin,
-read only without an `Authorization` header, and never on the live-view socket; a duplicated or malformed one is refused
-and cleared. Every cookie-authenticated change needs the own origin and `x-ttk-csrf`.
+One bearer gate runs a verifier chain (sign-in session → API key → loopback anonymous). An API key may instead arrive as
+`X-API-Key`, which is handed to the same gate as `Authorization: Bearer <key>`: one chain, one rejection path, no second
+credential. Like `Authorization` it is a header no browser attaches on its own, so it needs no CSRF proof. It fails
+closed: an empty or multi-valued header, a `ttks_` sign-in in it, or a different credential in `Authorization` beside it
+is refused (`400 invalid-request`) rather than resolved by precedence or by falling back to the cookie. The web app's
+cookie is `HttpOnly; SameSite=Strict` (`__Host-` and `Secure` on https), set only by a JSON sign-in from the server's
+own origin, read only without an `Authorization` or `X-API-Key` header, and never on the live-view socket; a duplicated
+or malformed one is refused and cleared. Every cookie-authenticated change needs the own origin and `x-ttk-csrf`.
 
 14 scopes ([table](../guides/managing-access.md#scopes)): four make the default grant, the other ten are held only when
 named. A tool outside the caller's scopes is not registered and is listed as withheld; REST routes answer

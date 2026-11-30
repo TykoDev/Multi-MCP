@@ -67,10 +67,17 @@ Deno.test('config: safe defaults; the Host and Origin lists follow the bind and 
 		'console.example',
 	]);
 	// The SDK compares the Host header's hostname, so an entry with a port would match nothing.
+	const named = loadConfig({ TTK_ALLOWED_HOSTS: '192.168.1.14:8787, http://box.lan:9000/, [::1]:8787' });
+	assertEquals(named.allowedHosts, ['192.168.1.14', 'box.lan', '[::1]']);
+	// With no origin list of its own, the origins are the same names: one list for every name the server answers under.
+	assertEquals(named.allowedOrigins, ['192.168.1.14', 'box.lan', '[::1]']);
+	// An explicit origin list still wins over the hosts list.
 	assertEquals(
-		loadConfig({ TTK_ALLOWED_HOSTS: '192.168.1.14:8787, http://box.lan:9000/, [::1]:8787' }).allowedHosts,
-		['192.168.1.14', 'box.lan', '[::1]'],
+		loadConfig({ TTK_ALLOWED_HOSTS: '192.168.1.14,box.lan', TTK_ALLOWED_ORIGINS: 'box.lan' }).allowedOrigins,
+		['box.lan'],
 	);
+	// A wildcard in the hosts list is a bind address, never a name: it reaches neither list.
+	assertEquals(loadConfig({ TTK_ALLOWED_HOSTS: '0.0.0.0,box.lan' }).allowedOrigins, ['box.lan']);
 	for (const host of ['127.0.0.1', 'localhost', '::1', 'LOCALHOST']) assert(isLoopbackHost(host), host);
 	assert(!isLoopbackHost('0.0.0.0') && !isLoopbackHost('10.0.0.5'));
 });
@@ -126,9 +133,12 @@ Deno.test('config: the bind policy refuses an uncredentialed public bind and war
 
 	const keyed = keys({ id: 'k', sha256: 'd'.repeat(64) });
 	assert(warningsFor({ ...keyed, TTK_HOST: '0.0.0.0' }).some((m) => m.includes('Host allowlist is loopback-only')));
+	// A hosts list alone is whole: the origins follow it.
+	assertEquals(warningsFor({ ...keyed, TTK_HOST: '0.0.0.0', TTK_ALLOWED_HOSTS: '192.168.1.14' }), []);
 	// Half declared: the page loads and every API call from it is refused.
 	assert(
-		warningsFor({ ...keyed, TTK_HOST: '0.0.0.0', TTK_ALLOWED_HOSTS: '192.168.1.14' }).some((m) => m.includes('Origin')),
+		warningsFor({ ...keyed, TTK_HOST: '0.0.0.0', TTK_ALLOWED_HOSTS: '192.168.1.14', TTK_ALLOWED_ORIGINS: 'localhost' })
+			.some((m) => m.includes('Origin')),
 	);
 	assertEquals(warningsFor({ ...keyed, TTK_HOST: '0.0.0.0', TTK_PUBLIC_URL: 'http://192.168.1.14:8787' }), []);
 	assertEquals(warningsFor({ ...keyed, TTK_HOST: '127.0.0.1' }), []);

@@ -43,8 +43,8 @@ only for the container, sandbox and Compose test tiers. Full detail:
    deno task setup
    ```
 
-   `.env` holds only the Compose settings (`TTK_BIND`, `TTK_PUBLIC_URL`, `TTK_ALLOWED_DOMAINS`, `TTK_GATEWAY_MEMORY`);
-   the `dev` task finds `setup`'s files by itself. Every variable:
+   `.env` holds only the Compose settings (the essentials active, every other one commented out at its default); the
+   `dev` task does not read it and finds `setup`'s files by itself. Every variable:
    [Environment variables](docs/reference/environment-variables.md).
 
 4. **Build the project** (the web app bundle the gateway serves; the container images if you need them):

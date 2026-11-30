@@ -134,7 +134,7 @@ must respect rather than raise casually:
 | Budget           | Value                                                                                                     |
 | ---------------- | --------------------------------------------------------------------------------------------------------- |
 | Browser sessions | `TTK_MAX_SESSIONS` (8), idle close `TTK_SESSION_TTL_S` (1800 s); each Chromium needs a few hundred MB.    |
-| Gateway memory   | Container `TTK_GATEWAY_MEMORY` (1536m), heap `TTK_GATEWAY_HEAP_MB` (1024 MiB).                            |
+| Gateway memory   | Container `TTK_MEMORY_LIMIT` (1536m), heap `TTK_HEAP_MB` (1024 MiB).                                      |
 | Requests         | `TTK_RATE_RPM` (120/min per principal), bodies `TTK_MAX_BODY_KB` (256 KiB), `/mcp` 4 MiB.                 |
 | Page JavaScript  | `browser_evaluate`: 1 s, 64 KiB result.                                                                   |
 | Disk             | `TTK_DISK_BUDGET_MB` (2048) for the share and recordings; sandbox 1.5 GiB per workspace, 6 GiB per owner. |

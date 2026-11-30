@@ -502,8 +502,11 @@ function browserArgs(env: Env): string[] {
 	return args;
 }
 
-/** Browser origins permitted to call the API. */
-function allowedOrigins(env: Env, host: string, publicUrl: URL): string[] {
+/**
+ * Browser origins permitted to call the API: `TTK_ALLOWED_ORIGINS` when set; else, when `TTK_ALLOWED_HOSTS` names the
+ * hosts, those same names (`hosts`, already reduced to bare hostnames); else derived from the public URL and the bind.
+ */
+function allowedOrigins(env: Env, host: string, publicUrl: URL, hosts: readonly string[]): string[] {
 	const configured = list(env, 'TTK_ALLOWED_ORIGINS');
 	if (configured.length > 0) {
 		// **A startup refusal, not a warning.** The adapter compares `new URL(origin).hostname` against these entries
@@ -524,6 +527,11 @@ function allowedOrigins(env: Env, host: string, publicUrl: URL): string[] {
 		}
 		return configured;
 	}
+	// One list for an operator who serves several names (loopback, a LAN address, a proxied domain): a name the server
+	// answers under is one its own pages are loaded from, so their live view and API calls must not be refused. This
+	// widens nothing the derived list does not already allow per name — the cookie routes still need the exact own
+	// origin and `x-ttk-csrf`, and no CORS header is ever sent.
+	if (list(env, 'TTK_ALLOWED_HOSTS').length > 0) return [...hosts];
 	const own = new Set<string>([publicUrl.hostname]);
 	// A loopback bind answers to all three spellings, and a browser will use whichever one the operator typed. A
 	// wildcard bind answers on loopback too (allowedHostNames keeps the same names), so a browser on the server's own
@@ -909,7 +917,8 @@ export function loadConfig(env: Env, options: LoadConfigOptions = {}): Config {
 		}
 	}
 
-	const origins = allowedOrigins(env, host, publicUrl);
+	const hosts = allowedHostNames(env, host, publicUrl);
+	const origins = allowedOrigins(env, host, publicUrl, hosts);
 
 	// Signed links need a key that outlives one process — the operator's file, or one this server generates under the
 	// data directory.
@@ -949,7 +958,7 @@ export function loadConfig(env: Env, options: LoadConfigOptions = {}): Config {
 		}),
 		port,
 		publicUrl,
-		allowedHosts: allowedHostNames(env, host, publicUrl),
+		allowedHosts: hosts,
 		allowedOrigins: origins,
 		apiKeys,
 		apiKeysFile: fileKeys === undefined ? null : (env.TTK_API_KEYS_FILE?.trim() || null),

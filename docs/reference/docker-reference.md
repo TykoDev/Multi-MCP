@@ -14,7 +14,7 @@ setup: [Deploying to production](../guides/deploying-to-production.md).
 | Docker              | Docker Desktop (Windows, macOS) or Docker Engine (Linux). The start scripts refuse to continue when the daemon is not running.                                                                                    |
 | Compose             | Compose **v2** (`docker compose`, the plugin); `start.sh` checks `docker compose version`. The Docker overlay uses the `!override` merge tag, which needs a Compose v2 release that supports it (v2.24 or later). |
 | Buildx              | Required by `start.sh` (`docker buildx version`); Linux package `docker-buildx-plugin`.                                                                                                                           |
-| Memory              | About 3 GiB free: the gateway container is limited to `TTK_GATEWAY_MEMORY` (1536m) and the sandbox to 1 GiB.                                                                                                      |
+| Memory              | About 3 GiB free: the gateway container is limited to `TTK_MEMORY_LIMIT` (1536m) and the sandbox to 1 GiB.                                                                                                        |
 | Disk                | About 5 GB for the images (Chromium, ffmpeg, the sandbox toolchains), plus the volumes.                                                                                                                           |
 | CPU                 | No limit on the gateway; the sandbox is limited to 2 CPUs.                                                                                                                                                        |
 | Linux with AppArmor | The sandbox's AppArmor profile must be loaded ([below](#sandbox-apparmor-profile)); the start script and `deno task setup` do it through `sudo`.                                                                  |
@@ -37,26 +37,26 @@ setup: [Deploying to production](../guides/deploying-to-production.md).
 
 ## Docker Compose services
 
-| Service     | Image                                                             | Ports                                      | Purpose                                                       | Volumes                                          |
-| ----------- | ----------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------ |
-| `multi-mcp` | `multi-mcp:0.2.0` (built from `Dockerfile`)                       | `${TTK_BIND:-127.0.0.1}:8787:8787`         | The gateway: MCP, REST, A2A, live view, web app and Chromium. | `ttk-data:/data`                                 |
-| `sandbox`   | `tykotech-sandbox:0.2.0` (built from `docker/Dockerfile.sandbox`) | none published (8080 on `sandbox-private`) | Coding workspaces: one bubblewrap cage per command.           | `ttk-code:/work`, tmpfs `/tmp/ttk-sandbox` (64m) |
+| Service     | Image                                                             | Ports                                                        | Purpose                                                       | Volumes                                          |
+| ----------- | ----------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------ |
+| `multi-mcp` | `multi-mcp:0.2.0` (built from `Dockerfile`)                       | `${TTK_BIND:-127.0.0.1}:${TTK_PORT:-8787}:${TTK_PORT:-8787}` | The gateway: MCP, REST, A2A, live view, web app and Chromium. | `ttk-data:/data`                                 |
+| `sandbox`   | `tykotech-sandbox:0.2.0` (built from `docker/Dockerfile.sandbox`) | none published (8080 on `sandbox-private`)                   | Coding workspaces: one bubblewrap cage per command.           | `ttk-code:/work`, tmpfs `/tmp/ttk-sandbox` (64m) |
 
-| Setting         | `multi-mcp`                                                                                                       | `sandbox`                                                                                                                |
-| --------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| User            | `1993:1993`                                                                                                       | `1993:1993`                                                                                                              |
-| Root filesystem | writable                                                                                                          | `read_only: true`                                                                                                        |
-| Capabilities    | Docker's defaults (setuid helper needs them)                                                                      | `cap_drop: [ALL]`                                                                                                        |
-| `security_opt`  | `seccomp:./docker/seccomp-chromium.json`; **no** `no-new-privileges`                                              | `no-new-privileges:true`, `seccomp:./docker/seccomp-sandbox.json`, `systempaths=unconfined`, `apparmor=tykotech-sandbox` |
-| Memory          | `mem_limit: ${TTK_GATEWAY_MEMORY:-1536m}`; heap `DENO_V8_FLAGS=--max-old-space-size=${TTK_GATEWAY_HEAP_MB:-1024}` | `mem_limit: 1g`                                                                                                          |
-| CPU             | none                                                                                                              | `cpus: 2`                                                                                                                |
-| PIDs            | `pids_limit: 4096`                                                                                                | `pids_limit: 512`                                                                                                        |
-| Shared memory   | `shm_size: 1gb` (Chromium)                                                                                        | default                                                                                                                  |
-| Secrets         | `ttk_api_keys`, `ttk_admin_user`, `ttk_db_key`, `ttk_secrets`, `ttk_sandbox_token`                                | `ttk_sandbox_token`, `ttk_git_remotes`                                                                                   |
-| Networks        | `default`, `sandbox-private`                                                                                      | `sandbox-private`, `sandbox-egress`                                                                                      |
-| Health check    | Image `HEALTHCHECK`: `scripts/healthcheck.ts`, every 30 s, timeout 3 s, start 20 s, 3 retries                     | Image `HEALTHCHECK`: `scripts/sandbox_healthcheck.ts`, every 15 s, timeout 5 s, start 30 s, 3 retries                    |
-| Restart         | `unless-stopped`                                                                                                  | `unless-stopped`                                                                                                         |
-| Logging         | Docker's default driver                                                                                           | `json-file`, `max-size: 10m`, `max-file: 3`                                                                              |
+| Setting         | `multi-mcp`                                                                                                                                                                                | `sandbox`                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| User            | `1993:1993`                                                                                                                                                                                | `1993:1993`                                                                                                              |
+| Root filesystem | writable                                                                                                                                                                                   | `read_only: true`                                                                                                        |
+| Capabilities    | Docker's defaults (setuid helper needs them)                                                                                                                                               | `cap_drop: [ALL]`                                                                                                        |
+| `security_opt`  | `seccomp:./docker/seccomp-chromium.json`; **no** `no-new-privileges`                                                                                                                       | `no-new-privileges:true`, `seccomp:./docker/seccomp-sandbox.json`, `systempaths=unconfined`, `apparmor=tykotech-sandbox` |
+| Memory          | `mem_limit: ${TTK_MEMORY_LIMIT:-1536m}`; heap `DENO_V8_FLAGS=--max-old-space-size=${TTK_HEAP_MB:-1024}` (the earlier `TTK_GATEWAY_MEMORY` and `TTK_GATEWAY_HEAP_MB` still read when unset) | `mem_limit: 1g`                                                                                                          |
+| CPU             | none                                                                                                                                                                                       | `cpus: 2`                                                                                                                |
+| PIDs            | `pids_limit: 4096`                                                                                                                                                                         | `pids_limit: 512`                                                                                                        |
+| Shared memory   | `shm_size: 1gb` (Chromium)                                                                                                                                                                 | default                                                                                                                  |
+| Secrets         | `ttk_api_keys`, `ttk_admin_user`, `ttk_db_key`, `ttk_secrets`, `ttk_sandbox_token`                                                                                                         | `ttk_sandbox_token`, `ttk_git_remotes`                                                                                   |
+| Networks        | `default`, `sandbox-private`                                                                                                                                                               | `sandbox-private`, `sandbox-egress`                                                                                      |
+| Health check    | Image `HEALTHCHECK`: `scripts/healthcheck.ts`, every 30 s, timeout 3 s, start 20 s, 3 retries                                                                                              | Image `HEALTHCHECK`: `scripts/sandbox_healthcheck.ts`, every 15 s, timeout 5 s, start 30 s, 3 retries                    |
+| Restart         | `unless-stopped`                                                                                                                                                                           | `unless-stopped`                                                                                                         |
+| Logging         | Docker's default driver                                                                                                                                                                    | `json-file`, `max-size: 10m`, `max-file: 3`                                                                              |
 
 **Startup order.** There is no `depends_on`: the gateway starts without the sandbox and probes it every 30 s, offering
 the `sandbox_*` tools while it answers and withholding them while it does not. A sandbox that is down, slow or cannot
@@ -64,28 +64,32 @@ start costs only its tools.
 
 ## Environment variables for Docker
 
-Compose interpolates these from `.env` beside `docker-compose.yml` (template `.env.example`, written by `setup`):
+Compose interpolates these from `.env` beside `docker-compose.yml` (template `.env.example`, written by `setup`).
+`.env.example` lists every one of them, the essentials active and the rest commented out at their defaults;
+`tests/unit/images_test.ts` keeps it and the compose files in step.
 
-| Variable                                                                                     | Required | Default                                                               | Used for                                                                 |
-| -------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `TTK_BIND`                                                                                   | no       | `127.0.0.1`                                                           | Host address the gateway port is published on; `0.0.0.0` exposes it.     |
-| `TTK_PUBLIC_URL`                                                                             | no       | `http://127.0.0.1:8787`                                               | Passed to the gateway: the URL clients use; opens the Host/Origin lists. |
-| `TTK_ALLOWED_DOMAINS`                                                                        | no       | empty (any site)                                                      | Passed to the gateway: the browser's navigation allowlist.               |
-| `TTK_ALLOWED_HOSTS`                                                                          | no       | derived                                                               | Passed to the gateway when set.                                          |
-| `TTK_ALLOWED_ORIGINS`                                                                        | no       | derived                                                               | Passed to the gateway when set.                                          |
-| `TTK_GATEWAY_MEMORY`                                                                         | no       | `1536m`                                                               | Gateway `mem_limit` and `TTK_MEMORY_LIMIT`.                              |
-| `TTK_GATEWAY_HEAP_MB`                                                                        | no       | `1024`                                                                | Gateway JavaScript heap (`DENO_V8_FLAGS`).                               |
-| `TTK_SANDBOX_DOCKER_GID`                                                                     | overlay  | `0`                                                                   | Group owning the Docker socket (Docker overlay).                         |
-| `TTK_SANDBOX_WORKSPACE_IMAGE`, `TTK_SANDBOX_DOCKER_VOLUME`, `TTK_SANDBOX_DOCKER_SOCK_VOLUME` | overlay  | see [environment variables](environment-variables.md#sandbox-service) | Docker overlay names.                                                    |
-| `COMPOSE_FILE`                                                                               | no       | unset                                                                 | Compose's own: list the overlay so every command uses it.                |
+| Variable                                                                                     | Required | Default                                                               | Used for                                                                                               |
+| -------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `TTK_BIND`                                                                                   | no       | `127.0.0.1`                                                           | Host address the gateway port is published on; `0.0.0.0` exposes it.                                   |
+| `TTK_PORT`                                                                                   | no       | `8787`                                                                | The published port and the gateway's listen port: the same on both sides.                              |
+| `TTK_PUBLIC_URL`                                                                             | no       | `http://127.0.0.1:${TTK_PORT}`                                        | The URL clients use; opens the Host/Origin lists.                                                      |
+| `TTK_ALLOWED_HOSTS`                                                                          | no       | derived                                                               | Every name the server is reached under; the Origin list follows it.                                    |
+| `TTK_ALLOWED_DOMAINS`                                                                        | no       | empty (any site)                                                      | The browser's navigation allowlist.                                                                    |
+| `TTK_MEMORY_LIMIT`                                                                           | no       | `1536m`                                                               | Gateway `mem_limit`, and the server's Sessions meters. `TTK_GATEWAY_MEMORY` is read while it is unset. |
+| `TTK_HEAP_MB`                                                                                | no       | `1024`                                                                | Gateway JavaScript heap (`DENO_V8_FLAGS`). `TTK_GATEWAY_HEAP_MB` is read while it is unset.            |
+| `TTK_LOG_LEVEL`                                                                              | no       | `info`                                                                | The gateway's log level.                                                                               |
+| `TTK_SANDBOX_GIT_HOSTS`                                                                      | no       | the four public forges                                                | The sandbox's clone hosts; an empty value turns public clones off.                                     |
+| The other gateway settings `.env.example` lists                                              | no       | the server's own                                                      | Passed through as they are; empty keeps the server's default.                                          |
+| `TTK_SANDBOX_DOCKER_GID`                                                                     | overlay  | `0`                                                                   | Group owning the Docker socket (Docker overlay).                                                       |
+| `TTK_SANDBOX_WORKSPACE_IMAGE`, `TTK_SANDBOX_DOCKER_VOLUME`, `TTK_SANDBOX_DOCKER_SOCK_VOLUME` | overlay  | see [environment variables](environment-variables.md#sandbox-service) | Docker overlay names.                                                                                  |
+| `COMPOSE_FILE`                                                                               | no       | unset                                                                 | Compose's own: list the overlay so every command uses it.                                              |
 
-Variables the compose file sets itself on the gateway: `TTK_HOST=0.0.0.0`, `TTK_PORT=8787`, `TTK_API_KEYS_FILE`,
-`TTK_ADMIN_USER_FILE`, `TTK_DB_KEY_FILE`, `TTK_SECRETS_FILE` (all `/run/secrets/…`), `TTK_LOG_LEVEL=info`,
-`TTK_MEMORY_LIMIT`, `TTK_SANDBOX_URL=http://sandbox:8080`, `TTK_SANDBOX_TOKEN_FILE`. On the sandbox:
-`TTK_SANDBOX_TOKEN_FILE`, `TTK_SANDBOX_GIT_HOSTS=github.com,gitlab.com,bitbucket.org,codeberg.org`,
-`TTK_SANDBOX_GIT_REMOTES_FILE`. Any other server setting goes under `environment:` in your
-[override](#your-own-override); `.env` reaches only the names the compose files pass on. Every variable:
-[Environment variables](environment-variables.md).
+Variables the compose file sets itself on the gateway: `TTK_HOST=0.0.0.0` (never from `.env`: the server must listen on
+every interface inside the container, and `TTK_BIND` decides what the host publishes), `TTK_API_KEYS_FILE`,
+`TTK_ADMIN_USER_FILE`, `TTK_DB_KEY_FILE`, `TTK_SECRETS_FILE` (all `/run/secrets/…`),
+`TTK_SANDBOX_URL=http://sandbox:8080`, `TTK_SANDBOX_TOKEN_FILE`. On the sandbox: `TTK_SANDBOX_TOKEN_FILE`,
+`TTK_SANDBOX_GIT_REMOTES_FILE`. A server setting `.env.example` does not list goes under `environment:` in your
+[override](#your-own-override). Every variable: [Environment variables](environment-variables.md).
 
 ## Volume mounts
 
@@ -220,7 +224,7 @@ Two deployments on one Docker daemon must use different volume names: containers
 
 A `docker-compose.override.yml` beside `docker-compose.yml` is git-ignored, and Compose merges it on its own into every
 command that names no `-f`, the start scripts included (with `COMPOSE_FILE` set, list it there too). It holds what is
-specific to one host: gateway settings `.env` does not pass (`environment:`), an extra file secret (a
+specific to one host: gateway settings `.env.example` does not list (`environment:`), an extra file secret (a
 [providers file](../guides/coding-sandbox-and-agents.md#model-providers),
 [A2A peers](../../secrets/README.md#a2a-peers)), a
 [narrower `command:`](../guides/deploying-to-production.md#scope-back-egress), or fixed subnets for a host whose Docker
@@ -316,7 +320,8 @@ stops rather than writing a new key.
 - **Health checks** are built into both images ([table above](#docker-compose-services)); `GET /healthz` answers while
   draining. Monitoring: [Setting up monitoring](../guides/setting-up-monitoring.md).
 - **Resource limits**: gateway memory and heap from `.env`; `pids_limit` on both; the sandbox at 1 GiB, 2 CPUs. Each
-  Chromium needs a few hundred MB: size `TTK_MAX_SESSIONS` (default 8) to `TTK_GATEWAY_MEMORY`.
+  Chromium needs a few hundred MB: size `TTK_MAX_SESSIONS` (default 8) to `TTK_MEMORY_LIMIT`, and raise
+  `pids_limit: 4096` in an override for many more sessions.
 - **Hardening**: keep the gateway's seccomp profile, `shm_size` and the absence of `no-new-privileges`; never set
   `TTK_CHROMIUM_NO_SANDBOX`; keep `TTK_BIND=127.0.0.1` behind a TLS proxy; narrow egress with a `command:` override.
 - **Secrets**: only as Compose file secrets written by `setup` (`0700` folder, `0644` files); nothing secret in `.env`

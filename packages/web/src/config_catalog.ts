@@ -190,7 +190,8 @@ export const SETTINGS: readonly Setting[] = [
 		section: 'network',
 		kind: 'list',
 		default: 'derived from the public URL and the bind',
-		explain: 'Host header allowlist (DNS-rebinding guard); setting it replaces the derived list.',
+		explain:
+			'Host header allowlist (DNS-rebinding guard); setting it replaces the derived list, and the Origin list follows it.',
 		reach: 'always',
 		derived: true,
 	}),
@@ -198,8 +199,8 @@ export const SETTINGS: readonly Setting[] = [
 		name: 'TTK_ALLOWED_ORIGINS',
 		section: 'network',
 		kind: 'list',
-		default: 'derived from the public URL',
-		explain: 'Browser Origin allowlist as bare hostnames; setting it replaces the derived list.',
+		default: 'TTK_ALLOWED_HOSTS when set, else derived from the public URL',
+		explain: 'Browser Origin allowlist as bare hostnames; setting it replaces that default.',
 		reach: 'always',
 		derived: true,
 		diagnosticsKey: 'allowedOrigins',
@@ -405,8 +406,9 @@ export const SETTINGS: readonly Setting[] = [
 		name: 'TTK_MEMORY_LIMIT',
 		section: 'browser',
 		kind: 'text',
-		default: 'unset',
-		explain: "The container's memory limit (1536m, 1.5g); the Sessions screen's memory meters measure against it.",
+		default: 'unset (1536m under Compose)',
+		explain:
+			"The container's memory limit (1536m, 1.5g); the Sessions screen's memory meters measure against it, and under Compose it is the container's mem_limit too.",
 	}),
 	S({
 		name: 'TTK_SECRETS',
@@ -752,18 +754,25 @@ export const SETTINGS: readonly Setting[] = [
 		explain: 'The group that owns the Docker socket on the host, for the docker sandbox overlay.',
 	}),
 	S({
+		name: 'TTK_HEAP_MB',
+		section: 'compose',
+		kind: 'integer',
+		default: '1024',
+		explain: "The gateway's JavaScript heap limit in MiB (DENO_V8_FLAGS --max-old-space-size).",
+	}),
+	S({
 		name: 'TTK_GATEWAY_MEMORY',
 		section: 'compose',
 		kind: 'text',
-		default: '1536m',
-		explain: 'Memory limit of the gateway container: the server and every browser session it runs.',
+		default: 'none',
+		explain: 'Earlier name of TTK_MEMORY_LIMIT, read by Compose only while TTK_MEMORY_LIMIT is unset.',
 	}),
 	S({
 		name: 'TTK_GATEWAY_HEAP_MB',
 		section: 'compose',
 		kind: 'integer',
-		default: '1024',
-		explain: "The gateway's JavaScript heap limit in MiB (DENO_V8_FLAGS --max-old-space-size).",
+		default: 'none',
+		explain: 'Earlier name of TTK_HEAP_MB, read by Compose only while TTK_HEAP_MB is unset.',
 	}),
 ];
 

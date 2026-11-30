@@ -11,6 +11,7 @@ import { assert, assertEquals, assertStringIncludes } from '@std/assert';
 import { settingOf, SETTINGS } from './config_catalog.ts';
 import {
 	applyPreset,
+	COMPOSE_ENV_PASSED,
 	composeCompose,
 	composeEnv,
 	composeOutputs,
@@ -242,8 +243,11 @@ Deno.test('config composer: the Compose override — environment and secrets onl
 	assert(!plain.includes('command: ['), 'no command override');
 	assert(!plain.includes('The providers file'), 'no hosts line without providers');
 	assertStringIncludes(plain, '    secrets: [ttk_api_keys, ttk_admin_user]\n');
-	const port = composeCompose({ TTK_PORT: '9000' }, []);
-	assertStringIncludes(port, "      TTK_PORT: '9000'\n");
+	// A setting docker-compose.yml reads from .env stays there: set in the override too, it would win unseen.
+	const port = composeCompose({ TTK_PORT: '9000', TTK_MAX_SESSIONS: '4', TTK_METRICS: 'true' }, []);
+	assert(!port.includes('TTK_PORT:') && !port.includes('TTK_MAX_SESSIONS:'), 'passed on from .env');
+	assertStringIncludes(port, "      TTK_METRICS: 'true'\n");
+	assertStringIncludes(composeEnv({ TTK_PORT: '9000' }), 'TTK_PORT=9000\n');
 	assert(!/^\s+command:/m.test(port), 'another port needs no grant: the unscoped one covers the bind');
 	// The sandbox preset names the token setup writes; its source file is bare, as docker-compose.yml names it.
 	const sandboxPreset = PRESETS.find((preset) => preset.id === 'agents-sandbox')!;
@@ -318,4 +322,15 @@ Deno.test('config composer: the four outputs from a form read-back', () => {
 		['TTK_MODEL_PROVIDERS_FILE', 'cannot compare'],
 	]);
 	for (const text of [outputs.env, outputs.compose, outputs.providersFile]) assert(!KEY_SHAPED.test(text));
+});
+
+Deno.test('config composer: COMPOSE_ENV_PASSED is exactly the gateway settings docker-compose.yml takes from .env', async () => {
+	const compose = await Deno.readTextFile(new URL('../../../docker-compose.yml', import.meta.url));
+	const gateway = compose.slice(compose.indexOf('\n  multi-mcp:\n'), compose.indexOf('\n  sandbox:\n'));
+	// `TTK_X: '${TTK_X…}'`: a server variable set from the .env variable of the same name.
+	const passed = [...gateway.matchAll(/^ {6}(TTK_[A-Z0-9_]+): '\$\{(TTK_[A-Z0-9_]+)/gm)]
+		.filter((match) => match[1] === match[2])
+		.map((match) => match[1]!);
+	assertEquals([...passed].sort(), [...COMPOSE_ENV_PASSED].sort());
+	for (const name of COMPOSE_ENV_PASSED) assert(settingOf(name) !== undefined, `${name} is catalogued`);
 });

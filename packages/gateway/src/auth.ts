@@ -68,6 +68,68 @@ export async function generateAccountKey(): Promise<{ secret: string; id: string
 	return { secret: key, id, prefix: key.slice(0, ACCOUNT_KEY_PREFIX_LENGTH), sha256: record.sha256 };
 }
 
+/**
+ * The header an API key may travel in instead of `Authorization: Bearer` — the `X-API-Key: <key>` spelling most API
+ * clients and gateways send. It is a second carrier for the same credential slot, never a second credential.
+ */
+export const API_KEY_HEADER = 'x-api-key';
+
+/**
+ * RFC 6750 `b64token`, which every key this server mints (`ttk_` + base64url) satisfies. One token, no whitespace or
+ * comma, so two `X-API-Key` headers folded into one value (`a, b`) never parse as either.
+ */
+const B64TOKEN = /^[A-Za-z0-9\-._~+/]+=*$/;
+
+/** A complete `Authorization: Bearer <b64token>` header, strictly: anything looser is not compared to an API key. */
+const BEARER_HEADER = /^Bearer ([A-Za-z0-9\-._~+/]+=*)$/i;
+
+/**
+ * Which header carries the request's credential.
+ *
+ * - `none`: neither `Authorization` nor `X-API-Key`; the sign-in cookie may be read.
+ * - `authorization`: hand the request to the bearer gate as it is.
+ * - `api-key`: verify `token` exactly as if it had been sent as `Authorization: Bearer <token>`.
+ * - `refused`: answer `400 invalid-request` with `detail`; `reason` is for the log, which never sees the token.
+ */
+export type PresentedCredential =
+	| { readonly kind: 'none' }
+	| { readonly kind: 'authorization' }
+	| { readonly kind: 'api-key'; readonly token: string }
+	| { readonly kind: 'refused'; readonly reason: 'malformed' | 'sign-in-token' | 'conflict'; readonly detail: string };
+
+/**
+ * Reads the credential carrier of a request. `X-API-Key` only ever adds a spelling: what it carries is verified by the
+ * same chain, with the same scopes, rate limit and revocation as a bearer token, and like `Authorization` it is a
+ * header no browser attaches on its own, so it carries no CSRF obligation and shuts the cookie out.
+ */
+export function presentedCredential(headers: Headers): PresentedCredential {
+	const authorization = headers.get('authorization');
+	const apiKey = headers.get(API_KEY_HEADER);
+	if (apiKey === null) return authorization === null ? { kind: 'none' } : { kind: 'authorization' };
+	// An empty or malformed value fails closed rather than falling back to another credential: a client that meant to
+	// send a key must not be served as whatever the cookie or the loopback default would make it.
+	if (!B64TOKEN.test(apiKey)) {
+		return { kind: 'refused', reason: 'malformed', detail: `${API_KEY_HEADER} must hold exactly one API key` };
+	}
+	// A sign-in is a session, not a key, and logout ends one only from where it is read: Authorization or the cookie.
+	if (apiKey.startsWith(LOGIN_TOKEN_PREFIX)) {
+		return {
+			kind: 'refused',
+			reason: 'sign-in-token',
+			detail: `send a sign-in token as Authorization: Bearer, not as ${API_KEY_HEADER}`,
+		};
+	}
+	if (authorization === null) return { kind: 'api-key', token: apiKey };
+	// RFC 6750 §2: one method per request. The same key in both headers is one credential; two different ones would let
+	// the request mean whichever a layer happened to read, so it is refused rather than resolved by precedence.
+	if (BEARER_HEADER.exec(authorization.trim())?.[1] === apiKey) return { kind: 'authorization' };
+	return {
+		kind: 'refused',
+		reason: 'conflict',
+		detail: `send one credential, in Authorization or ${API_KEY_HEADER}, not two different ones`,
+	};
+}
+
 /** Renders a credential for logs. Never log more than this. */
 export function keyPrefix(token: string): string {
 	return token.length <= 8 ? '<short>' : `${token.slice(0, 8)}…`;

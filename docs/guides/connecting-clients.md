@@ -4,11 +4,11 @@ How to connect an MCP client (over Streamable HTTP or stdio) or an A2A agent to 
 Prerequisite: a running server ([Installation](../getting-started/01-installation.md)). Every tool and the transports in
 detail: [MCP reference](../reference/mcp.md).
 
-| Transport            | Endpoint                                 | Credential                           |
-| -------------------- | ---------------------------------------- | ------------------------------------ |
-| MCP, Streamable HTTP | `http://<host>:8787/mcp`                 | `Authorization: Bearer ttk_…`        |
-| MCP, stdio           | `deno task stdio` / `multi-mcp stdio`    | none (scopes from `TTK_ANON_SCOPES`) |
-| A2A 1.0              | `/a2a` (JSON-RPC), `/a2a/v1` (HTTP+JSON) | Bearer key with `agent:invoke`       |
+| Transport            | Endpoint                                 | Credential                                          |
+| -------------------- | ---------------------------------------- | --------------------------------------------------- |
+| MCP, Streamable HTTP | `http://<host>:8787/mcp`                 | `Authorization: Bearer ttk_…` or `X-API-Key: ttk_…` |
+| MCP, stdio           | `deno task stdio` / `multi-mcp stdio`    | none (scopes from `TTK_ANON_SCOPES`)                |
+| A2A 1.0              | `/a2a` (JSON-RPC), `/a2a/v1` (HTTP+JSON) | Either header, a key with `agent:invoke`            |
 
 ## HTTP
 
@@ -38,6 +38,16 @@ claude mcp add --transport http multi-mcp http://127.0.0.1:8787/mcp --header "Au
 	}
 }
 ```
+
+**A client or gateway that sends API keys as `X-API-Key`** — the same key, verified the same way, with the same scopes
+and rate limit:
+
+```sh
+curl -H "X-API-Key: ttk_<key>" http://127.0.0.1:8787/api/v1/auth/me
+```
+
+Send one of the two headers. Both at once are accepted only when they carry the same key, and a `ttks_` sign-in token
+goes only in `Authorization: Bearer`; anything else is `400 invalid-request`.
 
 2025-era clients get a session that is told to re-list its tools after a deploy or a scope change
 (`TTK_MCP_STATEFUL=false` turns sessions off). On those sessions and on stdio the list starts with one entry tool per

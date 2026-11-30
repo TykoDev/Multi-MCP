@@ -230,7 +230,7 @@ start.cmd, start.ps1,    the one-step start: build, setup (inside the image), co
   start.sh
 Dockerfile               the gateway image (Deno + Chromium + ffmpeg)
 docker-compose*.yml      the full stack: gateway + sandbox; optional overlay (sandbox-docker): Docker sandbox backend
-.env.example             the Compose settings template setup copies to .env
+.env.example             the Compose settings template setup copies to .env (every Compose variable, listed once)
 docker/                  sandbox and workspace images; seccomp and AppArmor profiles; ttk
 scripts/                 gates, coverage, health checks, grant resolvers, web build helpers
 secrets/                 git-ignored file secrets `setup` writes (see secrets/README.md)
@@ -277,10 +277,14 @@ The complete inventory with versions, licenses and the vulnerability process:
 - **`TTK_*` variables**, parsed fail-fast in `packages/gateway/src/config.ts`; the catalogue in
   `packages/web/src/config_catalog.ts`; reference in `docs/reference/environment-variables.md`. `deno task doctor`
   prints the parsed configuration.
-- **Compose settings:** `.env` (template `.env.example`): `TTK_BIND` (published address, default `127.0.0.1`),
-  `TTK_PUBLIC_URL` (the URL clients use; seeds the Host and Origin allowlists), `TTK_ALLOWED_DOMAINS` (the browser's
-  navigation allowlist; empty is any site) and `TTK_GATEWAY_MEMORY` (gateway container memory, default `1536m`). Other
-  settings go under `environment:` in a git-ignored `docker-compose.override.yml`.
+- **Compose settings:** `.env` (template `.env.example`, which lists every variable the shipped compose files read;
+  `tests/unit/images_test.ts` keeps them in step). Active: `TTK_BIND` (published address, default `127.0.0.1`),
+  `TTK_PORT` (one port on both sides of the mapping), `TTK_PUBLIC_URL` (the URL clients use; seeds the Host and Origin
+  allowlists), `TTK_ALLOWED_HOSTS` (every name the server is reached under; the Origin list follows it),
+  `TTK_ALLOWED_DOMAINS` (the browser's navigation allowlist; empty is any site) and `TTK_MEMORY_LIMIT` (gateway
+  container memory, default `1536m`; `TTK_GATEWAY_MEMORY` is its earlier name). The rest are commented out at their
+  defaults and passed through as `${VAR:-}`. `TTK_HOST` is never in `.env`: it stays `0.0.0.0` in the container. A
+  setting `.env.example` does not list goes under `environment:` in a git-ignored `docker-compose.override.yml`.
 - **Secrets:** files in `secrets/` written by `deno task setup` ([secrets/README.md](secrets/README.md)); mounted as
   Compose file secrets; never values in the environment.
 - **Local defaults:** the checkout's `dev`, `stdio`, `doctor` and `seed` tasks pass `--local-defaults` (`localDefaults`

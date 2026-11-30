@@ -116,8 +116,12 @@ $setupOutput = $null
 Write-Step 'Starting Multi-MCP'
 docker compose up -d
 if ($LASTEXITCODE -ne 0) { Stop-WithError "The stack could not be started. 'docker compose logs' shows why." }
-$address = docker compose port multi-mcp 8787 | Select-Object -Last 1
-if (-not $address) { $address = '127.0.0.1:8787' }
+# TTK_PORT from .env is the port on both sides of the mapping (docker-compose.yml).
+$port = '8787'
+$portLine = Get-Content -LiteralPath '.env' -ErrorAction SilentlyContinue | Where-Object { $_ -match '^TTK_PORT=\d+\s*$' } | Select-Object -Last 1
+if ($portLine) { $port = $portLine.Substring('TTK_PORT='.Length).Trim() }
+$address = docker compose port multi-mcp $port | Select-Object -Last 1
+if (-not $address) { $address = "127.0.0.1:$port" }
 $address = $address -replace '^0\.0\.0\.0:', '127.0.0.1:' -replace '^\[::\]:', '127.0.0.1:'
 Write-Host -NoNewline "Waiting for the web app at http://$address/ "
 $ready = $false
@@ -133,8 +137,8 @@ Write-Host ''
 if (-not $ready) { Stop-WithError "The web app did not answer within 3 minutes. See 'docker compose ps' and 'docker compose logs multi-mcp'." }
 
 # The address you open: TTK_PUBLIC_URL from .env.
-$url = 'http://127.0.0.1:8787'
-$line = Get-Content -LiteralPath '.env' -ErrorAction SilentlyContinue | Where-Object { $_ -match '^TTK_PUBLIC_URL=.+' } | Select-Object -Last 1
+$url = "http://127.0.0.1:$port"
+$line =Get-Content -LiteralPath '.env' -ErrorAction SilentlyContinue | Where-Object { $_ -match '^TTK_PUBLIC_URL=.+' } | Select-Object -Last 1
 if ($line) { $url = $line.Substring('TTK_PUBLIC_URL='.Length).Trim() }
 if (-not $NoBrowser -and $url -match '^https?://') { Start-Process "$url/" }
 

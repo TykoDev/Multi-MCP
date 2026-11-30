@@ -124,7 +124,10 @@ Deno.test('sloplord: the cards — SlopLord advertises text only with a reachabl
 		]);
 		assertEquals(card.defaultInputModes, ['text/plain']);
 		assertEquals((card.skills as Record<string, unknown>[]).map((skill) => skill.id), ['sandbox-coding']);
-		assertEquals(card.securityRequirements, [{ bearer: ['agent:invoke'] }]);
+		assertEquals(card.securityRequirements, [{ bearer: ['agent:invoke'] }, { apiKey: ['agent:invoke'] }]);
+		assertEquals((card.securitySchemes as Record<string, unknown>).apiKey, {
+			apiKeySecurityScheme: { location: 'header', name: 'X-API-Key' },
+		});
 		assertEquals((card.capabilities as Record<string, unknown>).extendedAgentCard, false);
 		for (const runtime of [noSandbox, noProvider]) {
 			const honest = profileAgentCard('https://mcp.example.com', runtime, SLOPLORD);

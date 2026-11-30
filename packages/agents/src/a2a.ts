@@ -35,9 +35,16 @@ function interfaces(publicUrl: string, base: string, httpJson: boolean | undefin
 	];
 }
 
+/**
+ * The two carriers the gateway's auth gate accepts for one credential (`presentedCredential` in
+ * `packages/gateway/src/auth.ts`, whose `API_KEY_HEADER` this header name spells): each requirement is an alternative.
+ */
 const SECURITY = {
-	securitySchemes: { bearer: { httpAuthSecurityScheme: { scheme: 'Bearer' } } },
-	securityRequirements: [{ bearer: ['agent:invoke'] }],
+	securitySchemes: {
+		bearer: { httpAuthSecurityScheme: { scheme: 'Bearer' } },
+		apiKey: { apiKeySecurityScheme: { location: 'header', name: 'X-API-Key' } },
+	},
+	securityRequirements: [{ bearer: ['agent:invoke'] }, { apiKey: ['agent:invoke'] }],
 };
 
 /** Where a profile's public card is served — the A2A well-known name below its own endpoint. */

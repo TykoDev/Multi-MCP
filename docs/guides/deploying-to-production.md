@@ -27,9 +27,11 @@ flowchart LR
    ```
 
    `TTK_PUBLIC_URL` opens the Host and Origin allowlists; with `https` the sign-in cookie becomes `__Host-` and
-   `Secure`, so serve the web app only there. Compose passes only the names it lists from `.env`
-   ([Compose](../reference/environment-variables.md#compose)); set the rest under the gateway's `environment:` in a
-   `docker-compose.override.yml` ([yours](../reference/docker-reference.md#overlays)):
+   `Secure`, so serve the web app only there. If clients also reach the server under other names (a LAN address, the
+   loopback names on the host), list every one in `TTK_ALLOWED_HOSTS`; the Origin list follows it. Every setting below
+   but `TTK_METRICS` is in `.env`, commented out at its default
+   ([Compose](../reference/environment-variables.md#compose)); one `.env` does not list goes under the gateway's
+   `environment:` in a `docker-compose.override.yml` ([yours](../reference/docker-reference.md#overlays)):
 
    | Setting                                                 | Default     | Set it to                                                       |
    | ------------------------------------------------------- | ----------- | --------------------------------------------------------------- |
@@ -74,7 +76,7 @@ location / {
 
 The image grants the server unscoped outbound network; the code that dials bounds it
 ([security](../concepts/security-model.md#process-permissions)). To remove general egress, restate the `CMD` in
-`docker-compose.override.yml`:
+`docker-compose.override.yml` (with another `TTK_PORT`, name that port in place of `8787`):
 
 ```yaml
 services:
