@@ -2,8 +2,8 @@
 import type { Implementation } from '@modelcontextprotocol/server';
 import type { TykotechCapabilities } from './capabilities.ts';
 
-/** The implementation name. Wire-visible and stable; the registry name is `eu.tykotech/tykotech-mcp` (server.json). */
-export const SERVER_NAME = 'tykotech-mcp';
+/** The implementation name. Wire-visible and stable; the registry name is `eu.tykotech/multi-mcp` (server.json). */
+export const SERVER_NAME = 'multi-mcp';
 /** The human-readable title a client shows. */
 export const SERVER_TITLE = 'Multi-MCP';
 /** One line, for a client's server list and the registry entry. */

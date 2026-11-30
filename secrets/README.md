@@ -172,9 +172,9 @@ name the origin it is reached at. Format and limits:
 - The model writes `<secret>github_pw</secret>` in `browser_type`. The server substitutes it on the way to the browser,
   refuses it outside `domains`, and never returns it. `browser_fill_secret` refuses a secret without `domains`.
 - Names: `[A-Za-z0-9_.-]`, up to 64. A plain string value has no `domains`.
-- Fill it in, then `docker compose restart tykotech-mcp`: the first non-empty file is sealed into `ttk.db` (needs
+- Fill it in, then `docker compose restart multi-mcp`: the first non-empty file is sealed into `ttk.db` (needs
   `ttk_db_key`). Later edits are not applied on their own; apply them with
-  `docker compose run --rm --no-deps tykotech-mcp ttk seed --force --only secrets && docker compose restart tykotech-mcp`.
+  `docker compose run --rm --no-deps multi-mcp ttk seed --force --only secrets && docker compose restart multi-mcp`.
 
 ## Git remotes
 
@@ -211,7 +211,7 @@ Rotate it:
 
 ```sh
 deno task setup --only sandbox-token --force
-docker compose up -d --force-recreate tykotech-mcp sandbox
+docker compose up -d --force-recreate multi-mcp sandbox
 ```
 
 Without Deno, stop the stack (`docker compose down`), delete `secrets/ttk_sandbox_token` and run the start script again:

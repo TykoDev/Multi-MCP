@@ -1,4 +1,4 @@
-# Multi-MCP (tykotech-mcp), the full stack: the gateway with its sandboxed Chromium, and the private coding sandbox.
+# Multi-MCP (multi-mcp), the full stack: the gateway with its sandboxed Chromium, and the private coding sandbox.
 # A2A, A2UI, the coding agent (SlopLord), memory and the file share are on.
 #
 #   ./start.sh   (Windows: start.cmd)  # builds the images, runs setup, starts this file, opens the web app
@@ -19,11 +19,11 @@
 #   docker-compose.sandbox-docker.yml  one Docker container per coding workspace instead of a bubblewrap cage
 
 services:
-  tykotech-mcp:
+  multi-mcp:
     build:
       context: .
       dockerfile: Dockerfile
-    image: tykotech-mcp:0.2.0
+    image: multi-mcp:0.2.0
     user: '1993:1993'
     ports:
       - '${TTK_BIND:-127.0.0.1}:8787:8787'
@@ -54,7 +54,7 @@ services:
       TTK_ADMIN_USER_FILE: /run/secrets/ttk_admin_user
       TTK_DB_KEY_FILE: /run/secrets/ttk_db_key
       # Credentials a model types by name without seeing them. `{}` from setup; fill it in, then
-      # `docker compose restart tykotech-mcp`. Copied into ttk.db once (secrets/README.md#browser-typed-secrets).
+      # `docker compose restart multi-mcp`. Copied into ttk.db once (secrets/README.md#browser-typed-secrets).
       TTK_SECRETS_FILE: /run/secrets/ttk_secrets
       TTK_LOG_LEVEL: info
       # The server's JavaScript heap limit; Chromium's memory is outside it, inside mem_limit above.
@@ -137,7 +137,7 @@ secrets:
     file: ./secrets/ttk_db_key
   ttk_secrets:
     file: ./secrets/ttk_secrets.json
-  # The sandbox's bearer, 64 hex characters; mounted read-only by `tykotech-mcp` and `sandbox` only.
+  # The sandbox's bearer, 64 hex characters; mounted read-only by `multi-mcp` and `sandbox` only.
   ttk_sandbox_token:
     file: ./secrets/ttk_sandbox_token
   ttk_git_remotes:

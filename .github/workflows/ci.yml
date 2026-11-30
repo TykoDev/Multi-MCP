@@ -86,8 +86,8 @@ jobs:
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
         with:
           deno-version: '2.9.7'
-      - run: docker build -t tykotech-mcp:ci .
-      - run: deno task test:container tykotech-mcp:ci
+      - run: docker build -t multi-mcp:ci .
+      - run: deno task test:container multi-mcp:ci
 
   sandbox:
     name: sandbox cages

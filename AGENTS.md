@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Technical documentation and development guidelines for AI agents, copilots and developers changing Multi-MCP
-(`tykotech-mcp`): an MCP server with a sandboxed Chromium, a live view, a coding sandbox and agents, on Deno 2.9 and the
+(`multi-mcp`): an MCP server with a sandboxed Chromium, a live view, a coding sandbox and agents, on Deno 2.9 and the
 MCP TypeScript SDK v2. This file consolidates every agent and copilot instruction for the repository; there is no
 separate `CLAUDE.md`, `.github/copilot-instructions.md` or `.cursorrules`. Human-facing docs start at
 [README.md](README.md) and [docs/index.md](docs/index.md).
@@ -225,7 +225,7 @@ tools (`packages/mcp/src/tool_groups.ts`, `TTK_MCP_TOOL_GROUPS`) until opened, a
 
 ```
 deno.json, deno.lock     workspace, imports, tasks, fmt/lint config; frozen lockfile
-server.json              MCP Registry metadata (name eu.tykotech/tykotech-mcp)
+server.json              MCP Registry metadata (name eu.tykotech/multi-mcp)
 start.cmd, start.ps1,    the one-step start: build, setup (inside the image), compose up, open the web app
   start.sh
 Dockerfile               the gateway image (Deno + Chromium + ffmpeg)

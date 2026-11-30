@@ -87,23 +87,37 @@ sign-ins (**Reset password**, **Sign out everywhere**) and its state on the **Ov
 
 ## System
 
-Needs `admin`. Four tabs, each its own route (`#/system`, `#/system/mcp`, `#/system/agents`, `#/system/config`);
-**Compose configuration** and **Raw** sit in the bar:
+Needs `admin`. Six tabs, each its own route (`#/system`, `#/system/mcp`, `#/system/agents`, `#/system/config`,
+`#/system/compose`, `#/system/diagnostics`); **Raw capabilities** sits in the bar:
 
 - **Overview**: uptime, memory, sessions, viewers and tools; every capability on or off, grouped, with what it does and
   while off the setting that turns it on; the network facts (bind, public URL, browser reach, allowed origins).
-- **MCP**: the tools this credential is served and the ones withheld with why, the event stream, the protocol facts, and
-  the live-view origins: the process-wide list and your own credential's overlay, which **Save overlay** narrows
-  (`PUT /api/v1/live/origins`; needs a data directory).
+- **MCP**: **Connect a client** first — the exact endpoint (`/mcp` under `TTK_PUBLIC_URL`, with a copy button), the
+  transport (Streamable HTTP, `type: http`; the legacy HTTP+SSE transport is not served), the credential
+  (`Authorization: Bearer ttk_<your-key>`, a key holding `mcp:invoke`) and a ready configuration per client (Claude
+  Code, VS Code, Cursor and others, curl, stdio), each with the key as a placeholder and **Create an API key** linking
+  to Users. Then the tools this credential is served and the ones withheld with why, the event stream, the protocol
+  facts, and the live-view origins: the process-wide list and your own credential's overlay, which **Save overlay**
+  narrows (`PUT /api/v1/live/origins`; needs a data directory).
 - **Agents**: the model providers the agents run on — **Add provider** starts from a preset (OpenAI, Anthropic, Ollama,
-  vLLM / llama.cpp, OpenRouter) or a custom one; in the editor the reload button fetches the models the provider lists
-  (**Add all** takes them); each provider card has icon buttons to make it the default, edit it and remove it; a key
-  typed here is sealed in the database (needs `TTK_DB_KEY_FILE`) and never shown again — every agent (the built-in model
-  agent, SlopLord, the peers) with **Edit** for its default model and A2A, A2UI and memory switches, **Agent memory**
-  (the embedder new collections use), A2A and the agent runtime.
-- **Configuration**: every setting with its running value and where it came from. **Compose configuration** drafts a
-  `.env` and a Compose override from presets (loopback dev, LAN with API keys, agents + sandbox, model providers) or the
-  running values (**Start from running**); nothing is written on the server.
+  vLLM / llama.cpp, OpenRouter) or a custom one. The editor takes a **Name** (the id is derived from it once and then
+  fixed), the endpoint and the key, then **Load models** lists what the provider serves; a new provider at a host no
+  saved provider uses is saved first to do so, and removed again if you close the editor without saving. Press a model
+  to keep it; each kept model reads **chat** or **embedding** (guessed by name, pressed to switch) and one chat model is
+  the **default**. Each provider card has icon buttons to make it the default, edit it and remove it, and marks its
+  embedding models; a key typed here is sealed in the database (needs `TTK_DB_KEY_FILE`) and never shown again — every
+  agent (the built-in model agent, SlopLord, the peers) with **Edit** for its default model and A2A, A2UI and memory
+  switches, **Agent memory** (the embedder new collections use, from any provider's embedding models), A2A and the agent
+  runtime.
+- **Configuration**: every setting with its running value and where it came from.
+- **Compose**: drafts a `.env`, a Compose override and a providers file from presets (loopback dev, LAN with API keys,
+  agents + sandbox, model providers) or the running values (**Start from running**), with the diff against the running
+  values beside the form; nothing is written on the server — apply by restarting with the values.
+- **Diagnostics**: live checks you run to test the configuration, each with its last result, latency and facts — **MCP
+  endpoint** (a `ping` and a fresh `tools/list` from the page), **Model provider** (one tiny call to a saved provider's
+  chat model, or one embedding from an embedding model), **Browser reach** (whether `browser_navigate` may open a URL
+  under `TTK_ALLOWED_DOMAINS`; nothing is requested) and **Coding sandbox** (the service's health). **Run all** runs
+  them together; nothing runs until pressed.
 
 ## Related
 

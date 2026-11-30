@@ -192,6 +192,7 @@ Deno.test('sloplord: with a provider and the sandbox, a message to SlopLord runs
 					host: new URL(fake.url).host,
 					baseUrl: fake.url,
 					models: ['test-model'],
+					embeddingModels: [],
 					defaultModel: 'test-model',
 					apiKey: 'sk-test-0123456789abcdefghijklmnop',
 					keySource: 'inline',

@@ -349,6 +349,21 @@ function providerEmbedder(
 	};
 }
 
+/**
+ * Embeds one short text with a provider's embedding model and answers the vector's length — the System › Diagnostics
+ * check. Dials only the saved provider's own `base_url`, with the memory call's checks (no redirect, bounded body, no
+ * error body read); a failure is a {@linkcode MemoryError} whose phrase names the class, never the provider's words.
+ */
+export async function probeEmbedding(
+	provider: ModelProviderSettings,
+	model: string,
+	signal?: AbortSignal,
+	options: ProviderEmbedderOptions = {},
+): Promise<{ readonly dims: number }> {
+	const [vector] = await providerEmbedder(provider, model, options).embed(['Multi-MCP diagnostics probe'], signal);
+	return { dims: vector?.length ?? 0 };
+}
+
 // --- the store ------------------------------------------------------------------------------------------------------
 
 /** One item to save. */
@@ -403,7 +418,8 @@ export interface MemoryEmbedderTotal {
 export interface MemoryStoreOptions {
 	/**
 	 * The model providers in force (operator file and control-plane store), read on every call so a provider added or
-	 * removed applies at once. Only `kind: 'openai'` providers embed; Anthropic has no embeddings API.
+	 * removed applies at once. A provider's embedding models embed, whatever its `kind`: the call is the OpenAI-shaped
+	 * `/embeddings`, which a multi-protocol gateway serves beside an Anthropic-style `/messages`.
 	 */
 	readonly providers?: () => readonly ModelProviderSettings[];
 	/** Test seams for provider calls. */
@@ -496,15 +512,14 @@ export class MemoryStore {
 	// --- embedders --------------------------------------------------------------------------------------------------
 
 	/**
-	 * The embedders an administrator may choose: the built-in one, then one per model listed on each OpenAI-compatible
-	 * provider (an embedding model must be listed on its provider like any other model — the providers file and the
-	 * control plane remain the only places a model is named).
+	 * The embedders an administrator may choose: the built-in one, then one per embedding model of each provider (an
+	 * embedding model must be listed on its provider like any other model — the providers file and the control plane
+	 * remain the only places a model is named; `embedding_models`, or the name rule, says which are embedding models).
 	 */
 	availableEmbedders(): EmbedderInfo[] {
 		const out: EmbedderInfo[] = [BUILTIN_INFO];
 		for (const provider of this.#providers()) {
-			if (provider.kind !== 'openai') continue;
-			for (const model of provider.models) {
+			for (const model of provider.embeddingModels) {
 				out.push({
 					id: `${PROVIDER_PREFIX}${provider.id}/${model}`,
 					label: `${provider.label}: ${model}`,
@@ -557,7 +572,7 @@ export class MemoryStore {
 		const providerId = rest.slice(0, slash);
 		const model = rest.slice(slash + 1);
 		const provider = this.#providers().find((entry) => entry.id === providerId);
-		if (provider === undefined || provider.kind !== 'openai' || !provider.models.includes(model)) return null;
+		if (provider === undefined || !provider.embeddingModels.includes(model)) return null;
 		return providerEmbedder(provider, model, this.#providerOptions);
 	}
 

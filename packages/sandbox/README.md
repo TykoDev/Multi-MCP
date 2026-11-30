@@ -13,7 +13,7 @@ missing file refuses the start; after the one read the service gives up its read
 the service, its health probe withholds the `sandbox_*` tools.
 
 Rotate it with `deno task setup --only sandbox-token --force`, then
-`docker compose up -d --force-recreate tykotech-mcp sandbox`.
+`docker compose up -d --force-recreate multi-mcp sandbox`.
 
 ## API
 

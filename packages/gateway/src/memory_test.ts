@@ -60,7 +60,8 @@ function provider(
 		label: 'Local',
 		baseUrl,
 		host: new URL(baseUrl).host,
-		models: ['chat-model', 'embed-small'],
+		models: ['chat-model'],
+		embeddingModels: ['embed-small'],
 		defaultModel: 'chat-model',
 		apiKey,
 		keySource: apiKey === null ? 'none' : 'inline',
@@ -333,13 +334,22 @@ Deno.test('memory: a collection keeps the embedder it was created with, and refu
 	let providers: ModelProviderSettings[] = [provider(stub.url, KEY)];
 	try {
 		const store = new MemoryStore(db, { providers: () => providers });
-		// Only OpenAI-compatible providers embed; one entry per listed model.
-		providers = [...providers, provider('https://api.anthropic.com/v1', KEY, { id: 'claude', kind: 'anthropic' })];
+		// One entry per embedding model, whatever the provider's kind; chat models never embed.
+		providers = [
+			...providers,
+			provider('https://gw.example/v1', KEY, {
+				id: 'gw',
+				kind: 'anthropic',
+				models: ['claude-x'],
+				embeddingModels: ['vendor/text-embedding-3-large'],
+			}),
+		];
 		assertEquals(store.availableEmbedders().map((e) => [e.id, e.kind]), [
 			[BUILTIN_EMBEDDER_ID, 'builtin'],
-			['provider:local/chat-model', 'provider'],
 			['provider:local/embed-small', 'provider'],
+			['provider:gw/vendor/text-embedding-3-large', 'provider'],
 		]);
+		assertThrows(() => store.setEmbedder('local/chat-model'), MemoryError, 'not one of the available embedders');
 		assertEquals(store.embedderSetting(), 'builtin');
 
 		await store.save(ALICE, 'lexical', [{ text: 'a cat' }]);
@@ -531,11 +541,7 @@ Deno.test('memory: the control-plane view and its PUT body are validated strictl
 		const store = new MemoryStore(db, { providers: () => [provider('https://embed.example/v1', KEY)] });
 		const view = memorySystemView(store);
 		assertEquals(view.embedder, BUILTIN_EMBEDDER_ID);
-		assertEquals(view.embedders.map((e) => e.id), [
-			BUILTIN_EMBEDDER_ID,
-			'provider:local/chat-model',
-			'provider:local/embed-small',
-		]);
+		assertEquals(view.embedders.map((e) => e.id), [BUILTIN_EMBEDDER_ID, 'provider:local/embed-small']);
 		assertEquals(view.totals, []);
 		assertEquals(parseMemoryConfigBody({ embedder: 'builtin' }), { embedder: 'builtin' });
 		for (const body of [{ embedder: 'builtin', extra: 1 }, { embedder: '' }, {}, null, 'builtin']) {

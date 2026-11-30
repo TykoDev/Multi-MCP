@@ -10,7 +10,7 @@ the one `docker-compose.yml`. Credentials and the database key come from files; 
 ```mermaid
 flowchart LR
   U[Clients and browsers] -- https --> P[Reverse proxy<br/>TLS, WebSockets, no SSE buffering]
-  P -- "http 127.0.0.1:8787" --> G[tykotech-mcp]
+  P -- "http 127.0.0.1:8787" --> G[multi-mcp]
   G --- S[sandbox]
   G --- D[(ttk-data)]
   K[secrets/ttk_db_key<br/>backed up separately] -.-> G
@@ -78,7 +78,7 @@ The image grants the server unscoped outbound network; the code that dials bound
 
 ```yaml
 services:
-  tykotech-mcp:
+  multi-mcp:
     command:
       - deno
       - run
@@ -102,9 +102,9 @@ Back up two things, stored **separately**: the `ttk-data` volume and `secrets/tt
 secret can be restored; with both in one place the encryption protects nothing.
 
 ```sh
-docker compose stop tykotech-mcp
+docker compose stop multi-mcp
 docker run --rm -v <project>_ttk-data:/data:ro -v "$PWD":/backup debian:stable-slim tar czf /backup/ttk-data.tgz -C /data .
-docker compose start tykotech-mcp
+docker compose start multi-mcp
 ```
 
 To update: `git pull`, then the start script (it rebuilds, creates only what is missing, repairs modes and restarts).

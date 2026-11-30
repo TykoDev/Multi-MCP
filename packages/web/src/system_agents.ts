@@ -31,6 +31,7 @@ import {
 	type ProviderInput,
 	type ProviderKeyInput,
 } from './api.ts';
+import { looksLikeEmbeddingModel } from '@tykotech/wire';
 import { el, on } from './dom.ts';
 import { invoke, mcp } from './mcp.ts';
 import { SYSTEM_GLYPHS as G } from './system_facts.ts';
@@ -63,7 +64,10 @@ export function inputOf(provider: ManagedProvider, key: ProviderKeyInput = { mod
 		label: provider.label,
 		base_url: provider.base_url,
 		models: [...provider.models],
-		default_model: provider.default_model,
+		// Sent as the gateway resolved it, so a PUT keeps each model's role; absent from an older gateway, it is guessed.
+		...(provider.embedding_models === undefined ? {} : { embedding_models: [...provider.embedding_models] }),
+		// An embedding-only provider has no default chat model, and an empty one would be refused.
+		...(provider.default_model === '' ? {} : { default_model: provider.default_model }),
 		...(Object.keys(provider.headers).length === 0 ? {} : { headers: { ...provider.headers } }),
 		allow_http: provider.allow_http,
 		max_tokens_param: provider.max_tokens_param,
@@ -121,6 +125,73 @@ export function parseHeaders(text: string): Record<string, string> {
 /** One model name per line (or comma), trimmed, duplicates dropped, order kept. */
 export function parseModels(text: string): string[] {
 	return [...new Set(text.split(/[\n,]/).map((model) => model.trim()).filter(Boolean))];
+}
+
+/**
+ * A provider id from its name: lower-case ASCII, `-` between words, a letter first, at most 32 characters
+ * (`ID_PATTERN`), made unique among `taken` by a numeric suffix. The name is the label; the id is derived from it.
+ */
+export function idOf(name: string, taken: ReadonlySet<string>): string {
+	const words = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+		.replace(/[^a-z0-9_-]+/g, '-').replace(/-{2,}/g, '-').replace(/^[^a-z]+/, '');
+	// 28 leaves room for a `-NN` suffix inside the 32 the id allows.
+	const base = words.slice(0, 28).replace(/[-_]+$/, '') || 'provider';
+	let candidate = base;
+	for (let n = 2; taken.has(candidate); n++) candidate = `${base}-${n}`;
+	return candidate;
+}
+
+/** One model in the editor's list: whether the provider is saved with it, and whether it embeds rather than chats. */
+export interface ModelChoice {
+	readonly name: string;
+	readonly chosen: boolean;
+	readonly embedding: boolean;
+}
+
+/** A saved provider's models as editor choices, all chosen, each with the role the gateway resolved (or guessed). */
+export function choicesOf(provider: Pick<ManagedProvider, 'models' | 'embedding_models'>): ModelChoice[] {
+	const embedding = embeddingOf(provider);
+	return provider.models.map((name) => ({ name, chosen: true, embedding: embedding.has(name) }));
+}
+
+/** `choices` with every listed name it lacks appended, unchosen, its role from the gateway's guess or the name rule. */
+export function withListed(
+	choices: readonly ModelChoice[],
+	listed: readonly string[],
+	embedding: ReadonlySet<string>,
+): ModelChoice[] {
+	const known = new Set(choices.map((choice) => choice.name));
+	return [
+		...choices,
+		...listed.filter((name) => !known.has(name)).map((name) => ({
+			name,
+			chosen: false,
+			embedding: embedding.has(name) || looksLikeEmbeddingModel(name),
+		})),
+	];
+}
+
+/**
+ * The chosen models as the PUT takes them: every one, which of them embed, and the default — `preferred` while it is a
+ * chosen chat model, else the first chosen chat model, else none (an embedding-only provider has no default).
+ */
+export function modelsOf(
+	choices: readonly ModelChoice[],
+	preferred: string,
+): Pick<ProviderInput, 'models' | 'embedding_models' | 'default_model'> {
+	const chosen = choices.filter((choice) => choice.chosen);
+	const chat = chosen.filter((choice) => !choice.embedding).map((choice) => choice.name);
+	const defaultModel = chat.includes(preferred) ? preferred : chat[0];
+	return {
+		models: chosen.map((choice) => choice.name),
+		embedding_models: chosen.filter((choice) => choice.embedding).map((choice) => choice.name),
+		...(defaultModel === undefined ? {} : { default_model: defaultModel }),
+	};
+}
+
+/** The embedding models of a provider, as the gateway resolved them (guessed by name from an older gateway). */
+export function embeddingOf(provider: Pick<ManagedProvider, 'models' | 'embedding_models'>): Set<string> {
+	return new Set(provider.embedding_models ?? provider.models.filter(looksLikeEmbeddingModel));
 }
 
 /** Up to two initials of a provider's label, for its card's mark. */
@@ -192,93 +263,68 @@ function failureLine(): { node: HTMLElement; show(text: string): void; hide(): v
 
 // --- the provider editor -------------------------------------------------------------------------------------------
 
+/** What the editor needs of the tab: the providers as the server holds them, and the two writes it makes. */
+interface EditorStore {
+	/** The providers in force now (after any save the editor made). */
+	current(): ModelProvidersConfig;
+	/** Saves the list with `provider` added or replaced, says `words`, and resolves once the server holds it. */
+	save(provider: ProviderInput, words: string): Promise<void>;
+	/** Removes a provider: the new one the editor saved to list its models, when the editor is then abandoned. */
+	discard(id: string, words: string): Promise<void>;
+}
+
 /**
- * The provider editor: presets (for a new one), identity, endpoint and models, the key, and the advanced limits. The
- * key is typed into a password field and sent once (`set`, sealed in the database), kept as sealed (`keep`), or none.
- * Without a vault key only `keep` and `none` are offered. `save` receives the provider as the PUT takes it; a refusal
- * stays in the dialog, under the form.
+ * Saved with a new provider that has no model yet, so it can be saved to list its models (the gateway asks at least one
+ * of a saved provider); the editor's final save, or its discard, replaces it.
  */
-function openEditor(
-	config: ModelProvidersConfig,
-	existing: ManagedProvider | null,
-	save: (provider: ProviderInput) => Promise<void>,
-): void {
+const PENDING_MODEL = 'choose-a-model';
+
+/** The list beyond which the model chips get a filter. */
+const FILTER_FROM = 12;
+
+/**
+ * The provider editor: presets (for a new one), the name (the label; the id is derived from it once and then fixed),
+ * the endpoint, the key, the models, and the advanced limits. The key is typed into a password field and sent once
+ * (`set`, sealed in the database), kept as sealed (`keep`), or none; without a vault key only `keep` and `none` are
+ * offered.
+ *
+ * The models are chosen, not typed: Load models asks the gateway what the provider lists (the key never reaches the
+ * page) and shows each as a chip — pressed to keep it, with its role (chat or embedding, guessed by name and switchable)
+ * and, among the chat models, the default. The gateway lists models only from a saved provider's host (the egress
+ * rule), so a new provider at a new host is saved first and, if the editor is then closed without saving, removed
+ * again. A model can still be added by name. A refusal stays in the dialog, under the form.
+ */
+function openEditor(store: EditorStore, existing: ManagedProvider | null): void {
 	const isNew = existing === null;
-	const sealable = config.store.vault === 'unlocked';
-	const taken = new Set(config.providers.map((provider) => provider.id));
-	const id = input('pv-id', existing?.id ?? '', 'openai-main');
-	id.readOnly = !isNew;
+	const opened = store.current();
+	const sealable = opened.store.vault === 'unlocked';
+	const taken = new Set(opened.providers.map((provider) => provider.id));
+	/** The id once it can no longer change: an existing provider's, or a new one's after its first save. */
+	let fixedId: string | null = existing?.id ?? null;
+	/** A new provider the editor saved so its models could be listed, and not yet saved by the operator. */
+	let pendingSave = false;
+
+	// --- name (label and id), kind, endpoint
+	const name = input('pv-name', existing?.label ?? '', 'OpenRouter');
+	const idNote = el('span', { class: 'pv-hint pv-id-note' });
+	const idNow = (): string => fixedId ?? idOf(name.value, taken);
+	const paintId = (): void => {
+		idNote.replaceChildren(
+			el('span', { text: fixedId === null ? 'Saved as ' : 'Id ' }),
+			el('code', { class: 'mono', text: idNow() }),
+			el('span', { text: fixedId === null ? ': how tasks and agents name it.' : ', fixed once saved.' }),
+		);
+	};
+	on(name, 'input', paintId);
+	paintId();
 	const kind = select(
 		'pv-kind',
 		[['openai', 'OpenAI-compatible'], ['anthropic', 'Anthropic']],
 		existing?.kind ?? 'openai',
 	);
-	const label = input('pv-label', existing?.label ?? '', 'Shown in the agent picker');
 	const baseUrl = input('pv-base-url', existing?.base_url ?? '', 'https://api.openai.com/v1', 'url');
-	const models = el('textarea', { id: 'pv-models', class: 'pv-input mono', rows: 3, spellcheck: 'false' });
-	models.value = (existing?.models ?? []).join('\n');
-	const defaultModel = el('select', { id: 'pv-default-model', class: 'pv-input' });
-	const paintModels = (): void => {
-		const list = parseModels(models.value);
-		const keep = defaultModel.value || existing?.default_model || list[0] || '';
-		defaultModel.replaceChildren(...list.map((model) => el('option', { value: model, text: model })));
-		defaultModel.value = list.includes(keep) ? keep : list[0] ?? '';
-	};
-	on(models, 'input', () => {
-		paintModels();
-		paintFetched();
-	});
 
-	// D-158: the models the provider lists, fetched by the gateway (the key never reaches the page), each a chip that
-	// adds or removes its line in the list above, which stays editable by hand.
-	let listed: string[] = [];
-	const fetched = el('div', {
-		class: 'pv-fetched',
-		role: 'group',
-		'aria-label': 'Models the provider lists',
-		hidden: true,
-	});
-	const fetchNote = el('span', { class: 'pv-hint', role: 'status', 'aria-live': 'polite' });
-	const paintFetched = (): void => {
-		const chosen = new Set(parseModels(models.value));
-		fetched.hidden = listed.length === 0;
-		const addAll = button({ label: 'Add all', variant: 'ghost', small: true });
-		on(addAll, 'click', () => {
-			models.value = [...new Set([...parseModels(models.value), ...listed])].join('\n');
-			paintModels();
-			paintFetched();
-		});
-		fetched.replaceChildren(
-			el('div', { class: 'pv-fetched-head' }, [
-				el('span', { text: `${listed.length} listed · ${listed.filter((model) => chosen.has(model)).length} chosen` }),
-				...(listed.every((model) => chosen.has(model)) ? [] : [addAll]),
-			]),
-			el(
-				'div',
-				{ class: 'pv-fetched-list' },
-				listed.map((model) => {
-					const chip = el('button', {
-						type: 'button',
-						class: 'pv-fetched-chip mono',
-						'aria-pressed': String(chosen.has(model)),
-						text: model,
-					});
-					on(chip, 'click', () => {
-						const list = parseModels(models.value);
-						models.value = (list.includes(model) ? list.filter((entry) => entry !== model) : [...list, model])
-							.join('\n');
-						paintModels();
-						paintFetched();
-					});
-					return chip;
-				}),
-			),
-		);
-	};
-	const reload = iconButton(G.reloadModels, 'Fetch the models this provider lists', undefined, { small: true });
-	paintModels();
-
-	// The key: typed once and sealed, kept as sealed, or none. Sealing needs the vault's key (TTK_DB_KEY_FILE).
+	// --- the key: typed once and sealed, kept as sealed, or none. Sealing needs the vault's key (TTK_DB_KEY_FILE).
 	const hasKey = existing !== null && existing.key.source !== 'none';
 	const keyModes: Array<{ id: ProviderKeyInput['mode']; label: string }> = [
 		...(hasKey ? [{ id: 'keep' as const, label: 'Keep current' }] : []),
@@ -327,7 +373,16 @@ function openEditor(
 	keySwitch.node.setAttribute('aria-label', 'Key');
 	paintKey();
 	const keyNow = existing === null ? null : el('span', { class: 'pv-key-now', text: keyWords(existing.key) });
+	const keyOf = (): ProviderKeyInput => {
+		if (keyMode === 'set') {
+			const value = keyValue.value.trim();
+			if (value === '') throw new Error('Enter the API key, or choose No key');
+			return { mode: 'set', value };
+		}
+		return keyMode === 'keep' ? { mode: 'keep' } : { mode: 'none' };
+	};
 
+	// --- advanced
 	const allowHttp = el('input', { id: 'pv-allow-http', type: 'checkbox', class: 'pv-check' });
 	allowHttp.checked = existing?.allow_http ?? false;
 	const tokensParam = select('pv-tokens-param', [
@@ -338,7 +393,189 @@ function openEditor(
 	const maxOutput = input('pv-max-output', String(existing?.max_output_tokens ?? 4096), '4096', 'number');
 	const budget = input('pv-budget', String(existing?.token_budget ?? 400000), '400000', 'number');
 	const headers = el('textarea', { id: 'pv-headers', class: 'pv-input mono', rows: 2, spellcheck: 'false' });
-	headers.value = Object.entries(existing?.headers ?? {}).map(([name, value]) => `${name}: ${value}`).join('\n');
+	headers.value = Object.entries(existing?.headers ?? {}).map(([header, value]) => `${header}: ${value}`).join('\n');
+
+	// --- the models: chips, each pressed to keep it, with its role and (for a kept chat model) the default
+	let choices: ModelChoice[] = existing === null ? [] : choicesOf(existing);
+	let preferred = existing?.default_model ?? '';
+	const status = el('span', { class: 'pv-hint pv-models-status', role: 'status', 'aria-live': 'polite' });
+	const filter = el('input', {
+		type: 'search',
+		class: 'pv-input pv-models-filter',
+		placeholder: 'Filter models',
+		'aria-label': 'Filter models',
+		autocomplete: 'off',
+		spellcheck: 'false',
+		hidden: true,
+	});
+	const chips = el('div', { class: 'pv-choices', role: 'group', 'aria-labelledby': 'pv-models-label' });
+	const update = (name: string, patch: Partial<Omit<ModelChoice, 'name'>>): void => {
+		choices = choices.map((choice) => choice.name === name ? { ...choice, ...patch } : choice);
+		paintChoices();
+	};
+	function chipOf(choice: ModelChoice, isDefault: boolean): HTMLElement {
+		const pick = el('button', {
+			type: 'button',
+			class: 'pv-choice-pick mono',
+			'aria-pressed': String(choice.chosen),
+			text: choice.name,
+		});
+		on(pick, 'click', () => update(choice.name, { chosen: !choice.chosen }));
+		const parts: HTMLElement[] = [pick];
+		if (choice.chosen) {
+			// Words, no glyph: a chip per model must not repeat one (FXD-N1).
+			const role = el('button', {
+				type: 'button',
+				class: 'pv-choice-role',
+				'aria-pressed': String(choice.embedding),
+				'aria-label': `${choice.name} is ${choice.embedding ? 'an embedding' : 'a chat'} model: switch`,
+				text: choice.embedding ? 'embedding' : 'chat',
+			});
+			on(role, 'click', () => update(choice.name, { embedding: !choice.embedding }));
+			parts.push(role);
+			if (!choice.embedding) {
+				const star = el('button', {
+					type: 'button',
+					class: 'pv-choice-default',
+					'aria-pressed': String(isDefault),
+					'aria-label': isDefault ? `${choice.name} is the default model` : `Make ${choice.name} the default model`,
+					text: 'default',
+				});
+				on(star, 'click', () => {
+					preferred = choice.name;
+					paintChoices();
+				});
+				parts.push(star);
+			}
+		} else if (choice.embedding) {
+			parts.push(el('span', { class: 'pv-choice-mark', text: 'embedding' }));
+		}
+		const classes = [
+			'pv-choice',
+			choice.chosen ? 'on' : '',
+			choice.embedding ? 'embedding' : '',
+			isDefault ? 'default' : '',
+		]
+			.filter(Boolean).join(' ');
+		return el('div', { class: classes, 'data-model': choice.name }, parts);
+	}
+	function paintChoices(): void {
+		const { default_model: defaultModel } = modelsOf(choices, preferred);
+		const needle = filter.value.trim().toLowerCase();
+		filter.hidden = choices.length <= FILTER_FROM;
+		const shown = choices.filter((choice) => needle === '' || choice.name.toLowerCase().includes(needle));
+		chips.replaceChildren(
+			...(choices.length === 0
+				? [el('span', { class: 'pv-choices-empty', text: 'No models yet: load them, or add one by name.' })]
+				: shown.map((choice) => chipOf(choice, choice.name === defaultModel))),
+		);
+		const chosen = choices.filter((choice) => choice.chosen);
+		const embedding = chosen.filter((choice) => choice.embedding).length;
+		status.textContent = choices.length === 0 ? '' : [
+			`${choices.length} listed`,
+			`${chosen.length} chosen`,
+			...(embedding === 0 ? [] : [`${embedding} embedding`]),
+			...(defaultModel === undefined ? [] : [`default ${defaultModel}`]),
+		].join(' · ');
+	}
+	on(filter, 'input', paintChoices);
+	paintChoices();
+
+	const addName = el('input', {
+		id: 'pv-add-model',
+		type: 'text',
+		class: 'pv-input mono',
+		placeholder: 'Add a model by name',
+		'aria-label': 'Add a model by name',
+		autocomplete: 'off',
+		spellcheck: 'false',
+		maxlength: 128,
+	});
+	const addModel = (): void => {
+		const names = parseModels(addName.value);
+		if (names.length === 0) return;
+		const known = new Set(choices.map((choice) => choice.name));
+		choices = [
+			...choices.map((choice) => names.includes(choice.name) ? { ...choice, chosen: true } : choice),
+			...names.filter((model) => !known.has(model)).map((model) => ({
+				name: model,
+				chosen: true,
+				embedding: looksLikeEmbeddingModel(model),
+			})),
+		];
+		addName.value = '';
+		paintChoices();
+	};
+	const addButton = button({ label: 'Add', small: true });
+	on(addButton, 'click', addModel);
+	on(addName, 'keydown', (event) => {
+		if (event.key !== 'Enter') return;
+		event.preventDefault();
+		addModel();
+	});
+
+	/** The provider as the PUT takes it, from the form; `models` is the chosen list (it may be empty here). */
+	const draftOf = (): ProviderInput => {
+		const label = name.value.trim();
+		if (label === '') throw new Error('Name the provider');
+		const base = baseUrl.value.trim();
+		if (base === '') throw new Error('Enter the base URL');
+		const headerMap = parseHeaders(headers.value);
+		return {
+			id: idNow(),
+			kind: kind.value as ProviderInput['kind'],
+			label,
+			base_url: base,
+			...modelsOf(choices, preferred),
+			...(Object.keys(headerMap).length === 0 ? {} : { headers: headerMap }),
+			allow_http: allowHttp.checked,
+			max_tokens_param: tokensParam.value as ProviderInput['max_tokens_param'],
+			max_steps: Number(maxSteps.value),
+			max_output_tokens: Number(maxOutput.value),
+			token_budget: Number(budget.value),
+			key: keyOf(),
+		};
+	};
+
+	// --- Load models
+	// Worded with its glyph from the table: the one Load on this screen (FXD-N1).
+	const load = button({ label: 'Load models', icon: G.reloadModels, small: true });
+	on(load, 'click', () => {
+		status.textContent = '';
+		void busy(load, async () => {
+			const draft = draftOf();
+			const host = netHostOf(draft.base_url);
+			if (host === '') throw new Error('The base URL does not parse');
+			const savedHosts = new Set(store.current().providers.map((provider) => netHostOf(provider.base_url)));
+			if (!savedHosts.has(host)) {
+				// Models are listed only from a saved provider's host (the egress rule): save a new one first.
+				if (!isNew) {
+					throw new Error(
+						'The endpoint moved to a host no saved provider uses: save the provider, then load its models',
+					);
+				}
+				const models = draft.models.length === 0 ? [PENDING_MODEL] : draft.models;
+				await store.save({ ...draft, models }, `${draft.label} saved to list its models`);
+				fixedId = draft.id;
+				pendingSave = true;
+				paintId();
+			}
+			const probe: ModelsProbeInput = {
+				id: draft.id,
+				kind: draft.kind,
+				base_url: draft.base_url,
+				...(draft.headers === undefined ? {} : { headers: draft.headers }),
+				allow_http: draft.allow_http ?? false,
+				key: draft.key,
+			};
+			const answer = await api.listProviderModels(probe);
+			choices = withListed(choices, answer.models, new Set(answer.embedding_models ?? []));
+			paintChoices();
+			if (answer.models.length === 0) status.textContent = 'The provider lists no models: add one by name.';
+		}).catch((cause) => {
+			status.textContent = messageOf(cause);
+		});
+	});
 
 	const failure = failureLine();
 	// Worded, no glyph: the System screen's glyphs each mean one thing (FXD-N1), and a text button draws none.
@@ -352,16 +589,17 @@ function openEditor(
 					const chip = el('button', { type: 'button', class: 'pv-preset', text: preset.label });
 					on(chip, 'click', () => {
 						const draft = preset.draft;
-						// An id the effective set already uses gets a suffix, so a preset never collides.
-						let candidate = draft.id;
-						for (let n = 2; taken.has(candidate); n++) candidate = `${draft.id}-${n}`;
-						id.value = candidate;
+						name.value = preset.label;
+						paintId();
 						kind.value = draft.kind;
-						label.value = preset.label;
 						baseUrl.value = draft.baseUrl;
-						models.value = draft.models.join('\n');
-						paintModels();
-						defaultModel.value = draft.defaultModel ?? draft.models[0] ?? '';
+						choices = draft.models.map((model) => ({
+							name: model,
+							chosen: true,
+							embedding: looksLikeEmbeddingModel(model),
+						}));
+						preferred = draft.defaultModel ?? '';
+						paintChoices();
 						tokensParam.value = draft.maxTokensParam ?? 'max_tokens';
 						allowHttp.checked = draft.baseUrl.startsWith('http:') && !/^http:\/\/(127\.|localhost)/.test(draft.baseUrl);
 						keyMode = draft.key.mode !== 'none' && sealable ? 'set' : 'none';
@@ -374,50 +612,15 @@ function openEditor(
 		});
 	}
 
-	on(reload, 'click', () => {
-		fetchNote.textContent = '';
-		let probe: ModelsProbeInput;
-		try {
-			const headerMap = parseHeaders(headers.value);
-			if (keyMode === 'set' && keyValue.value.trim() === '') {
-				throw new Error('Enter the API key first, or choose No key');
-			}
-			probe = {
-				id: id.value.trim() || 'draft',
-				kind: kind.value as ModelsProbeInput['kind'],
-				base_url: baseUrl.value.trim(),
-				...(Object.keys(headerMap).length === 0 ? {} : { headers: headerMap }),
-				allow_http: allowHttp.checked,
-				key: keyMode === 'set'
-					? { mode: 'set', value: keyValue.value.trim() }
-					: keyMode === 'keep'
-					? { mode: 'keep' }
-					: { mode: 'none' },
-			};
-		} catch (cause) {
-			fetchNote.textContent = messageOf(cause);
-			return;
-		}
-		void busy(reload, () => api.listProviderModels(probe)).then(({ models: names }) => {
-			listed = names;
-			fetchNote.textContent = names.length === 0 ? 'The provider lists no models.' : '';
-			paintFetched();
-		}).catch((cause) => {
-			fetchNote.textContent = messageOf(cause);
-		});
-	});
-
 	const form = el('form', { class: 'pv-form' }, [
 		...(isNew ? [presets] : []),
 		el('div', { class: 'pv-grid' }, [
-			field(
-				'pv-id',
-				'Id',
-				id,
-				isNew ? 'Lowercase letters, digits, - and _; how tasks name it.' : 'The id cannot change.',
-			),
+			el('div', { class: 'pv-field wide' }, [
+				el('label', { class: 'pv-label', for: 'pv-name', text: 'Name' }),
+				name,
+				idNote,
+			]),
 			field('pv-kind', 'Kind', kind),
-			field('pv-label', 'Label', label, undefined, true),
 			field(
 				'pv-base-url',
 				'Base URL',
@@ -425,20 +628,6 @@ function openEditor(
 				'https for remote hosts; http only on loopback or with Allow http.',
 				true,
 			),
-			el('div', { class: 'pv-field wide' }, [
-				el('div', { class: 'pv-label-row' }, [
-					el('label', { class: 'pv-label', for: 'pv-models', text: 'Models' }),
-					reload,
-				]),
-				models,
-				el('span', {
-					class: 'pv-hint',
-					text: 'One per line, typed or fetched: reload lists what the provider serves (a saved provider’s host only).',
-				}),
-				fetchNote,
-				fetched,
-			]),
-			field('pv-default-model', 'Default model', defaultModel, undefined, true),
 		]),
 		el('section', { class: 'pv-key' }, [
 			el('div', { class: 'pv-key-head' }, [
@@ -449,6 +638,24 @@ function openEditor(
 			keyValueField,
 			...(lockedNote === null ? [] : [lockedNote]),
 			hostNote,
+		]),
+		el('section', { class: 'pv-models-field' }, [
+			el('div', { class: 'pv-label-row' }, [
+				el('span', { id: 'pv-models-label', class: 'pv-label', text: 'Models' }),
+				load,
+			]),
+			el('span', {
+				class: 'pv-hint',
+				text: isNew
+					? 'Load models lists what the provider serves (a new provider is saved first to do so). Press a model to ' +
+						'keep it; mark one chat model the default. Embedding models serve agent memory.'
+					: 'Load models lists what the provider serves. Press a model to keep it; mark one chat model the ' +
+						'default. Embedding models serve agent memory.',
+			}),
+			status,
+			filter,
+			chips,
+			el('div', { class: 'pv-add-model' }, [addName, addButton]),
 		]),
 		el('details', { class: 'pv-advanced' }, [
 			el('summary', {}, [el('span', { text: 'Advanced' })]),
@@ -469,50 +676,34 @@ function openEditor(
 	]);
 	const dialog = openModal(isNew ? 'Add model provider' : `Edit ${existing.label}`, [form]);
 	dialog.node.classList.add('pv-modal');
-	// The typed key lives in this one field: it is cleared when the dialog goes, whatever closed it.
 	dialog.node.addEventListener('wa-after-hide', (event) => {
-		if (event.target === dialog.node) keyValue.value = '';
+		if (event.target !== dialog.node) return;
+		// The typed key lives in this one field: it is cleared when the dialog goes, whatever closed it.
+		keyValue.value = '';
+		// A new provider saved only to list its models, then abandoned, does not stay behind.
+		if (pendingSave && fixedId !== null) {
+			const label = name.value.trim() || fixedId;
+			void store.discard(fixedId, `${label} was not added`).catch((cause) => toast(messageOf(cause), 'error'));
+		}
 	});
 	on(form, 'submit', (event) => {
 		event.preventDefault();
 		failure.hide();
 		let provider: ProviderInput;
 		try {
-			const list = parseModels(models.value);
-			if (list.length === 0) throw new Error('Name at least one model');
-			if (isNew && taken.has(id.value.trim())) throw new Error(`The id ${id.value.trim()} is already in use`);
-			if (keyMode === 'set' && keyValue.value.trim() === '') throw new Error('Enter the API key, or choose No key');
-			const key: ProviderKeyInput = keyMode === 'set'
-				? { mode: 'set', value: keyValue.value.trim() }
-				: keyMode === 'keep'
-				? { mode: 'keep' }
-				: { mode: 'none' };
-			const headerMap = parseHeaders(headers.value);
-			provider = {
-				id: id.value.trim(),
-				kind: kind.value as ProviderInput['kind'],
-				...(label.value.trim() === '' ? {} : { label: label.value.trim() }),
-				base_url: baseUrl.value.trim(),
-				models: list,
-				default_model: defaultModel.value || list[0]!,
-				...(Object.keys(headerMap).length === 0 ? {} : { headers: headerMap }),
-				allow_http: allowHttp.checked,
-				max_tokens_param: tokensParam.value as ProviderInput['max_tokens_param'],
-				max_steps: Number(maxSteps.value),
-				max_output_tokens: Number(maxOutput.value),
-				token_budget: Number(budget.value),
-				key,
-			};
+			provider = draftOf();
+			if (provider.models.length === 0) throw new Error('Choose at least one model: load them, or add one by name');
 		} catch (cause) {
 			failure.show(messageOf(cause));
 			return;
 		}
 		void busy(submit, async () => {
-			await save(provider);
+			await store.save(provider, isNew ? `${provider.label} added` : `${provider.label} saved`);
+			pendingSave = false;
 			dialog.close();
 		}).catch((cause) => failure.show(messageOf(cause)));
 	});
-	(isNew ? id : label).focus();
+	name.focus();
 }
 
 // --- the agents (D-158) -------------------------------------------------------------------------------------------
@@ -816,6 +1007,13 @@ export function agentsTab(navigate: Navigate, onChange?: () => void): { node: HT
 		void api.memoryConfig().then((value) => paintMemory(value, null), () => {});
 	}
 
+	/** The editor's view of the list: always the one in force, so a save it made first is built on. */
+	const editorStore: EditorStore = {
+		current: () => config!,
+		save: (provider, words) => saveStore(withProvider(storeOf(config!), provider), words),
+		discard: (id, words) => saveStore(withoutProvider(storeOf(config!), id), words),
+	};
+
 	function providerCard(provider: ManagedProvider, manageable: boolean): HTMLElement {
 		const current = config!;
 		const store = storeOf(current);
@@ -833,12 +1031,7 @@ export function agentsTab(navigate: Navigate, onChange?: () => void): { node: HT
 				actions.push(makeDefault);
 			}
 			actions.push(
-				iconButton('edit', `Edit ${provider.label}`, () =>
-					openEditor(
-						current,
-						provider,
-						(next) => saveStore(withProvider(store, next), `${provider.label} saved`),
-					), { small: true }),
+				iconButton('edit', `Edit ${provider.label}`, () => openEditor(editorStore, provider), { small: true }),
 				confirmButton(
 					{ label: `Remove ${provider.label}`, icon: 'trash', small: true, iconOnly: true },
 					() => saveStore(withoutProvider(store, provider.id), `${provider.label} removed`),
@@ -880,13 +1073,19 @@ export function agentsTab(navigate: Navigate, onChange?: () => void): { node: HT
 				el(
 					'div',
 					{ class: 'pv-models' },
-					provider.models.map((model) =>
-						el('span', {
-							class: `pv-model mono${model === provider.default_model ? ' on' : ''}`,
+					provider.models.map((model) => {
+						// An embedding model serves agent memory, never a task: marked so, and never the default.
+						const embedding = embeddingOf(provider).has(model);
+						return el('span', {
+							class: `pv-model mono${model === provider.default_model ? ' on' : ''}${embedding ? ' embedding' : ''}`,
 							text: model,
-							'data-tip': model === provider.default_model ? 'Default model' : undefined,
-						})
-					),
+							'data-tip': model === provider.default_model
+								? 'Default model'
+								: embedding
+								? 'Embedding model: offered to agent memory'
+								: undefined,
+						});
+					}),
 				),
 				el('div', { class: 'pv-meta' }, [
 					el('span', { class: `pv-key-source ${provider.key.source}`, text: keyWords(provider.key) }),
@@ -903,14 +1102,9 @@ export function agentsTab(navigate: Navigate, onChange?: () => void): { node: HT
 		const current = config;
 		if (current === null) return;
 		const manageable = current.store.available;
-		const store = storeOf(current);
 		// Worded, no glyph: `plus` is the origins overlay's Add on this screen (FXD-N1).
 		const add = button({ label: 'Add provider', variant: 'primary', small: true });
-		on(
-			add,
-			'click',
-			() => openEditor(current, null, (next) => saveStore(withProvider(store, next), `${next.label ?? next.id} added`)),
-		);
+		on(add, 'click', () => openEditor(editorStore, null));
 		add.disabled = !manageable;
 		// A disabled button takes no pointer: the reason rides on a wrapper (the menuButton pattern).
 		providersActions.replaceChildren(
@@ -991,8 +1185,8 @@ export function agentsTab(navigate: Navigate, onChange?: () => void): { node: HT
 			factRow('Stored', `${collections} collections · ${items} items`, false),
 			el('p', {
 				class: 'pv-hint',
-				text: 'Built-in is lexical (word overlap), offline and free. A provider model gives semantic search; list ' +
-					'an embedding model (e.g. text-embedding-3-small) on an OpenAI-compatible provider to offer it here.',
+				text: 'Built-in is lexical (word overlap), offline and free. A provider model gives semantic search: keep ' +
+					'an embedding model (e.g. text-embedding-3-large) on any provider, marked embedding, to offer it here.',
 			}),
 		);
 	}

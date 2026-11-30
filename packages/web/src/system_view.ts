@@ -1,48 +1,48 @@
 /**
- * The System screen (admin), as four page tabs in the context bar (D-149), each its own route:
+ * The System screen (admin), as six page tabs in the context bar (D-149), each its own route:
  *
  * - **Overview** (`#/system`): the metrics strip; the capabilities, grouped, each tile saying what it does and — while
  *   off — the setting that turns it on; the network facts; the process memory.
- * - **MCP** (`#/system/mcp`): what this credential is served and, grouped by reason, what it is not; the event
- *   stream; the rest of the capabilities document as a grid of facts; the live-view origins and the token's overlay.
+ * - **MCP** (`#/system/mcp`): how a client connects (endpoint, transport, authorization, client snippets —
+ *   `system_connect.ts`); what this credential is served and, grouped by reason, what it is not; the event stream; the
+ *   rest of the capabilities document as a grid of facts; the live-view origins and the token's overlay.
  * - **Agents** (`#/system/agents`, D-152): the model providers, managed in place, and the A2A, agent runtime, peer and A2UI
  *   configuration (`system_agents.ts`).
  * - **Configuration** (`#/system/config`): the settings catalogue's rows as one card per section, with a filter.
+ * - **Compose** (`#/system/compose`): the configuration composer (`system_compose.ts`), once a drawer.
+ * - **Diagnostics** (`#/system/diagnostics`): live checks of the configuration (`system_diagnostics.ts`).
  *
- * Run model-providers-ui: the raw JSON has one home — a context-bar action opening a modal with Diagnostics and
- * Capabilities tabs — and the configuration composer is a drawer from the second bar action. The composer makes no
- * request: it reads a form and runs the pure generators in `config_composer.ts`; the screen's only network effects are
- * the 5 s diagnostics poll and one read of the MCP documents per visit (design §4).
+ * The raw capabilities document has one home — the context bar's Raw action. The composer makes no request: it reads
+ * a form and runs the pure generators in `config_composer.ts`; the screen's own network effects are the 5 s
+ * diagnostics poll, one read of the MCP documents per visit (design §4), and the checks an administrator runs.
  */
 import { api, isForbidden, type OriginsInfo, type SystemDiagnostics } from './api.ts';
 import {
 	readingSource,
 	reportedSettings,
 	runningValue,
-	runningValues,
 	SECTION_WORDS,
 	SECTIONS,
 	type Setting,
 	settingOf,
 	type SettingSection,
-	settingsSchema,
 	widensReach,
 } from './config_catalog.ts';
-import type { ConfigPreset, ProviderDraft } from './config_composer.ts';
 import { clear, el, mount, on } from './dom.ts';
 import { icon, type IconName } from './icons.ts';
 import { jsonFacts } from './json_facts.ts';
 import { onLeave } from './lifecycle.ts';
 import { mcp } from './mcp.ts';
-import { schemaForm } from './schema_form.ts';
 import { type Navigate, renderShell, type ShellOptions } from './shell.ts';
 import { agentsTab } from './system_agents.ts';
+import { composeTab, rowTag } from './system_compose.ts';
+import { connectPanel } from './system_connect.ts';
+import { diagnosticsTab } from './system_diagnostics.ts';
 import {
 	badge,
 	busy,
 	button,
 	copyButton,
-	diffView,
 	dot,
 	factGroup,
 	type FactRow,
@@ -61,7 +61,6 @@ import {
 	skeleton,
 	statTile,
 	tag,
-	textView,
 	tip,
 	toast,
 } from './ui.ts';
@@ -96,6 +95,8 @@ function systemTabs(active: SystemTab): NonNullable<ShellOptions['tabs']> {
 			{ id: 'mcp', label: 'MCP', glyph: G.tabMcp, route: '#/system/mcp' },
 			{ id: 'agents', label: 'Agents', glyph: G.tabAgents, route: '#/system/agents' },
 			{ id: 'config', label: 'Configuration', glyph: G.tabConfig, route: '#/system/config' },
+			{ id: 'compose', label: 'Compose', glyph: G.tabCompose, route: '#/system/compose' },
+			{ id: 'diagnostics', label: 'Diagnostics', glyph: G.tabDiagnostics, route: '#/system/diagnostics' },
 		],
 	};
 }
@@ -459,13 +460,6 @@ function processPanel(): { node: HTMLElement; update(diag: SystemDiagnostics): v
 
 // --- the Configuration tab ------------------------------------------------------------------------------------
 
-/** A words-only tag beside a configuration row; the reach tag is the one with a tone. */
-function rowTag(text: string, tone = '', explain?: string): HTMLElement {
-	const node = tag(text, undefined, tone);
-	if (tone !== '') node.classList.add('reach');
-	return explain === undefined ? node : tip(node, explain);
-}
-
 /** What the Configuration tab's filter reads of a row: its name, its value in words, and where the value came from. */
 interface RowFacts {
 	readonly key: string;
@@ -818,7 +812,11 @@ function eventsPanel(caps: Capabilities): HTMLElement {
 		'sys-events-panel',
 		panel('Events', G.events, [
 			el('div', { class: 'sys-origin-group' }, [
-				groupLabel('Transports', 'How a client can receive the event stream'),
+				// The browser event stream's transports, not MCP's: the Connect panel says how a client reaches /mcp.
+				groupLabel(
+					'Stream transports',
+					'How a client receives the browser event stream — not the MCP transport, which Connect a client shows',
+				),
 				el(
 					'div',
 					{ class: 'sys-tags' },
@@ -852,16 +850,13 @@ function protocolPanel(caps: Capabilities): HTMLElement {
 
 // --- the Raw modal -----------------------------------------------------------------------------------------------
 
-/** The overlays a bar action opened — torn down when the screen is left, which the kit would not do (BUG-2). */
+/** The overlay the bar action opened — torn down when the screen is left, which the kit would not do (BUG-2). */
 let rawModal: ModalHandle | null = null;
-let composerDrawer: { open: boolean } | null = null;
 
-/** Closes whichever overlays are open; their own `wa-after-hide` handlers remove them. */
+/** Closes the Raw modal if it is open; its own `wa-after-hide` handler removes it. */
 function closeOverlays(): void {
 	rawModal?.close();
 	rawModal = null;
-	if (composerDrawer !== null) composerDrawer.open = false;
-	composerDrawer = null;
 }
 
 /** A JSON document under its copy button. */
@@ -869,319 +864,24 @@ function rawDocument(value: unknown, label: string): HTMLElement {
 	return el('div', { class: 'sys-json' }, [copyButton(() => JSON.stringify(value, null, 2), label), jsonView(value)]);
 }
 
-/** The raw JSON, one home: a wide modal with a Diagnostics tab and a Capabilities tab, each copyable. */
-function openRaw(diag: SystemDiagnostics, caps: Capabilities | null): void {
-	const capabilities = caps === null
+/**
+ * The raw capabilities document, one home: a wide modal, copyable. The diagnostics document left it — what it showed
+ * is drawn on the Overview and Configuration tabs, and the Diagnostics tab tests it instead of printing it.
+ */
+function openRaw(caps: Capabilities | null): void {
+	const body = caps === null
 		? el('p', { class: 'muted', text: 'The capabilities document has not loaded.' })
 		: rawDocument(caps, 'Copy capabilities');
-	const tabs = el('wa-tab-group', { class: 'sys-raw' }, [
-		el('wa-tab', { panel: 'diagnostics', text: 'Diagnostics' }),
-		el('wa-tab', { panel: 'capabilities', text: 'Capabilities' }),
-		el('wa-tab-panel', { name: 'diagnostics' }, [rawDocument(diag, 'Copy diagnostics')]),
-		el('wa-tab-panel', { name: 'capabilities' }, [capabilities]),
-	]);
-	rawModal = openModal('Raw', [tabs], true);
-}
-
-// --- the configuration composer ------------------------------------------------------------------------------------
-
-type Composer = typeof import('./config_composer.ts');
-
-/** The kit controls a form seeds by value after render (`schemaForm` seeds selects and switches from `default`). */
-function seedInputs(root: HTMLElement, prefix: string, values: Readonly<Record<string, string>>): void {
-	for (const [name, value] of Object.entries(values)) {
-		const control = root.querySelector(`#${prefix}${name}`);
-		if (control instanceof HTMLElement && (control.localName === 'wa-input' || control.localName === 'wa-textarea')) {
-			(control as HTMLElement & { value: string }).value = value;
-		}
-	}
-}
-
-/** A labelled kit input for the providers sub-form. */
-function providerInput(label: string, value: string, hint: string, onInput: (value: string) => void): HTMLElement {
-	const input = el('wa-input', { label, value, hint, size: 's' });
-	on(input, 'input', () => onInput((input as HTMLElement & { value: string }).value));
-	return input;
-}
-
-/** A labelled kit select for the providers sub-form. */
-function providerSelect(
-	label: string,
-	value: string,
-	options: ReadonlyArray<{ readonly id: string; readonly label: string }>,
-	onChange: (value: string) => void,
-): HTMLElement {
-	const select = el(
-		'wa-select',
-		{ label, value, size: 's' },
-		options.map((option) => el('wa-option', { value: option.id, text: option.label })),
-	);
-	on(select, 'change', () => onChange((select as HTMLElement & { value: string }).value));
-	return select;
-}
-
-/**
- * The composer drawer (frontend §2(a)): a preset picker, the settings form (one group per catalogue section, the
- * schema form inside), the providers sub-form, and the four outputs with a copy button each. Everything is derived
- * from the form by the pure generators; the footer says how it is applied. Nothing is sent (G4).
- */
-function openComposer(composer: Composer, diag: SystemDiagnostics): void {
-	const seed = runningValues(diag.config, diag);
-	let providers: ProviderDraft[] = [];
-	let forms: Array<{ read(): Record<string, unknown> }> = [];
-	let scheduled = false;
-
-	// --- outputs
-	// `textView` of nothing is an empty `pre.code`; the class is not spelled here (the glyph-literal pin).
-	const envPre = textView('');
-	const composePre = textView('');
-	const providersHost = el('div', { class: 'sys-json' });
-	const diffHost = el('div');
-	const diffTab = el('wa-tab', { panel: 'changes', text: 'Diff' });
-	const fault = el('wa-callout', { class: 'sys-composer-fault', variant: 'danger', size: 's', hidden: true });
-	let outputs = { env: '', compose: '', providersFile: '' };
-	const out = el('div', { class: 'sys-composer-out' }, [
-		fault,
-		el('wa-tab-group', {}, [
-			el('wa-tab', { panel: 'env', text: '.env' }),
-			el('wa-tab', { panel: 'compose', text: 'compose' }),
-			el('wa-tab', { panel: 'providers', text: 'providers.json' }),
-			diffTab,
-			el('wa-tab-panel', { name: 'env' }, [
-				el('div', { class: 'sys-json' }, [copyButton(() => outputs.env, 'Copy .env'), envPre]),
-			]),
-			el('wa-tab-panel', { name: 'compose' }, [
-				el('div', { class: 'sys-json' }, [copyButton(() => outputs.compose, 'Copy compose override'), composePre]),
-			]),
-			el('wa-tab-panel', { name: 'providers' }, [providersHost]),
-			el('wa-tab-panel', { name: 'changes' }, [diffHost]),
-		]),
-	]);
-
-	function recompute(): void {
-		scheduled = false;
-		let read: Record<string, unknown> = {};
-		try {
-			for (const form of forms) read = { ...read, ...form.read() };
-			fault.hidden = true;
-		} catch (cause) {
-			fault.textContent = messageOf(cause);
-			fault.hidden = false;
-			return;
-		}
-		const result = composer.composeOutputs(read, providers, diag);
-		outputs = result;
-		envPre.textContent = result.env;
-		composePre.textContent = result.compose;
-		providersHost.replaceChildren(
-			copyButton(() => outputs.providersFile, 'Copy providers.json'),
-			jsonView(result.providersFile),
-		);
-		diffHost.replaceChildren(diffView(result.diff.map((row) => ({
-			key: row.key,
-			before: row.before,
-			after: row.after,
-			tags: [
-				...(row.compare === 'cannot compare'
-					? [rowTag('cannot compare', '', 'The diagnostics do not report it.')]
-					: []),
-				...(row.reach ? [rowTag('widens reach', 'warn')] : []),
-			],
-		}))));
-		diffTab.textContent = result.diff.length === 0 ? 'Diff' : `Diff (${result.diff.length})`;
-	}
-	function schedule(): void {
-		if (scheduled) return;
-		scheduled = true;
-		requestAnimationFrame(recompute);
-	}
-
-	// --- the settings form, one group per section
-	const formHost = el('div', { class: 'sys-composer-form' });
-	function renderForm(values: Readonly<Record<string, string>>, open: ReadonlySet<SettingSection>): void {
-		clear(formHost);
-		forms = [];
-		for (const section of SECTIONS) {
-			const schema = settingsSchema(section, values);
-			const names = Object.keys(schema.properties ?? {});
-			if (names.length === 0) continue;
-			const form = schemaForm(schema, 'cfg-');
-			seedInputs(form.node, 'cfg-', values);
-			forms.push(form);
-			const touched = names.filter((name) => values[name] !== undefined).length;
-			formHost.append(el('wa-details', { class: 'sys-section', open: open.has(section) }, [
-				el('span', { slot: 'summary' }, [
-					el('span', { text: SECTION_WORDS[section] }),
-					...(touched === 0 ? [] : [el('span', { class: 'sys-section-count', text: String(touched) })]),
-				]),
-				form.node,
-			]));
-		}
-	}
-
-	// --- the providers sub-form
-	const providerList = el('div', { class: 'sys-provider-list' });
-	function renderProviders(): void {
-		clear(providerList);
-		providers.forEach((draft, index) => {
-			const current = (): ProviderDraft => providers[index] ?? draft;
-			const update = (patch: Partial<ProviderDraft>): void => {
-				providers[index] = { ...current(), ...patch };
-				schedule();
-			};
-			const keyPath = providerInput(
-				'Key file path',
-				composer.keyPathOf(draft.key) ?? '',
-				'An absolute path the server reads; the key never enters this page.',
-				(value) => update({ key: composer.providerKey(current().key.mode, value) }),
-			);
-			keyPath.hidden = composer.keyPathOf(draft.key) === undefined;
-			const remove = button({ label: 'Remove', variant: 'ghost', small: true });
-			remove.classList.add('destructive');
-			on(remove, 'click', () => {
-				providers = providers.filter((_, at) => at !== index);
-				renderProviders();
-				schedule();
-			});
-			providerList.append(el('div', { class: 'sys-provider-card' }, [
-				providerInput('Id', draft.id, 'Lower-case letters, digits, - and _.', (value) => update({ id: value })),
-				providerSelect('Kind', draft.kind, [
-					{ id: 'openai', label: 'OpenAI-compatible' },
-					{ id: 'anthropic', label: 'Anthropic' },
-				], (value) => update({ kind: value === 'anthropic' ? 'anthropic' : 'openai' })),
-				providerInput(
-					'Base URL',
-					draft.baseUrl,
-					'https://, or http:// on loopback or a private host.',
-					(value) => update({ baseUrl: value }),
-				),
-				providerInput(
-					'Models',
-					draft.models.join(', '),
-					'Comma-separated model ids.',
-					(value) => update({ models: value.split(',').map((item) => item.trim()).filter((item) => item !== '') }),
-				),
-				providerInput(
-					'Default model',
-					draft.defaultModel ?? '',
-					'One of the models.',
-					(value) => update({ defaultModel: value === '' ? undefined : value }),
-				),
-				providerSelect('Key', draft.key.mode, composer.KEY_MODES, (value) => {
-					const key = composer.providerKey(value, composer.keyPathOf(current().key) ?? '');
-					update({ key });
-					keyPath.hidden = composer.keyPathOf(key) === undefined;
-				}),
-				keyPath,
-				el('div', { class: 'sys-provider-foot' }, [
-					el('span', { text: 'No key is typed here: the file carries REPLACE_WITH_KEY or a path.' }),
-					remove,
-				]),
-			]));
-		});
-	}
-	const providerAdd = el(
-		'div',
-		{ class: 'sys-provider-add' },
-		composer.PROVIDER_PRESETS.map((entry) => {
-			const add = button({ label: `+ ${entry.label}`, small: true });
-			on(add, 'click', () => {
-				providers.push({ ...entry.draft, models: [...entry.draft.models] });
-				renderProviders();
-				schedule();
-			});
-			return add;
-		}),
-	);
-	const providersSection = el('wa-details', { class: 'sys-section sys-providers-form' }, [
-		el('span', { slot: 'summary', text: 'Model providers file' }),
-		providerAdd,
-		providerList,
-	]);
-
-	// --- presets: native radio tiles (the Users scope-tile pattern)
-	function choose(next: ConfigPreset): void {
-		providers = (next.providers ?? []).map((draft) => ({ ...draft, models: [...draft.models] }));
-		const values = composer.applyPreset(seed, next);
-		// The first section (reachability) and the sections the preset touches open; the rest stay folded.
-		const open = new Set<SettingSection>(SECTIONS.slice(0, 1));
-		for (const name of Object.keys(next.values)) {
-			const section = settingOf(name)?.section;
-			if (section !== undefined) open.add(section);
-		}
-		renderForm(values, open);
-		renderProviders();
-		providersSection.open = providers.length > 0;
-		schedule();
-	}
-	const presetTiles = el(
-		'div',
-		{ class: 'sys-preset-tiles' },
-		composer.PRESETS.map((entry, index) => {
-			const box = el('input', {
-				type: 'radio',
-				name: 'sys-preset',
-				value: entry.id,
-				class: 'sys-preset-box sr-only',
-				checked: index === 0,
-			});
-			on(box, 'change', () => {
-				if (box.checked) choose(entry);
-			});
-			return el('label', { class: 'sys-preset' }, [
-				box,
-				el('span', { class: 'sys-preset-name', text: entry.label }),
-				el('span', { class: 'sys-preset-hint', text: entry.explain }),
-			]);
-		}),
-	);
-	const presets = el('fieldset', { class: 'sys-presets' }, [
-		el('legend', { class: 'sys-presets-legend', text: 'Preset' }),
-		presetTiles,
-	]);
-
-	const body = el('div', { class: 'sys-composer-body' }, [
-		presets,
-		el('div', { class: 'sys-composer-left' }, [formHost, providersSection]),
-		out,
-	]);
-	on(body, 'input', schedule);
-	on(body, 'change', schedule);
-	on(body, 'click', schedule);
-	const heading = el('span', { slot: 'label', class: 'sys-composer-title' }, [
-		icon(G.composer),
-		el('span', { text: 'Compose configuration' }),
-	]);
-	const footer = el('p', { slot: 'footer', class: 'sys-composer-apply' }, [
-		el('span', { text: 'Apply by restarting with these values. Nothing is sent from this page.' }),
-	]);
-	const node = el('wa-drawer', { class: 'sys-composer', label: 'Compose configuration', placement: 'end' }, [
-		heading,
-		body,
-		footer,
-	]);
-	node.addEventListener('wa-after-hide', (event) => {
-		// Kit overlays inside the drawer emit the same event; only the drawer's own ends it.
-		if (event.target !== node) return;
-		node.remove();
-		if (composerDrawer === node) composerDrawer = null;
-	});
-	document.body.append(node);
-	composerDrawer = node;
-	choose(composer.PRESETS[0]!);
-	// Not if the screen was left before the frame (BUG-2).
-	requestAnimationFrame(() => {
-		if (composerDrawer === node) node.open = true;
-	});
+	rawModal = openModal('Raw capabilities', [el('div', { class: 'sys-raw' }, [body])], true);
 }
 
 // --- the screen -------------------------------------------------------------------------------------------------
 
 /**
- * One tab of the System screen (D-149). Every tab polls the diagnostics (the bar's Raw and Compose actions read
- * them, and they are the admin gate) and reads the capabilities document once (the Raw modal's second tab); the
- * Overview draws them as tiles and facts, the MCP tab adds the tool list and the origins, and the Configuration tab
- * draws the catalogue.
+ * One tab of the System screen (D-149). Every tab polls the diagnostics (the admin gate; the Overview draws them as
+ * tiles and facts, the Configuration tab as the catalogue, the MCP tab's Connect panel reads the public URL from them,
+ * and the Compose tab is seeded from them once) and reads the capabilities document once (the Raw action's document);
+ * the MCP tab adds the tool list and the origins, and the Diagnostics tab runs its checks on demand.
  */
 export function systemView(navigate: Navigate, tabParam?: string): void {
 	const tab = systemTabOf(tabParam);
@@ -1210,10 +910,15 @@ export function systemView(navigate: Navigate, tabParam?: string): void {
 	const networkSlot = el('div', { class: 'sys-slot' });
 	const process = processPanel();
 	process.node.hidden = true;
-	// MCP: Tool access beside Events, then Protocol and the origins across the width.
+	// MCP: Connect across the width, Tool access beside Events, then Protocol and the origins across the width.
+	// Connect is drawn at once from this page's origin and redrawn with the public URL once the diagnostics answer.
+	const connectSlot = el('div', { class: 'sys-slot sys-connect-slot' }, [connectPanel(undefined, navigate)]);
 	const mcpSlot = el('div', { class: 'sys-slot sys-mcp-slot' }, [skeleton(4)]);
 	// Configuration: the catalogue.
 	const configuration = configurationTab();
+	// Compose: built once from the first diagnostics, so a poll never wipes what the operator typed.
+	const composeSlot = el('div', { class: 'sys-compose-slot' }, [skeleton(6)]);
+	let composeBuilt = false;
 
 	let body: HTMLElement[];
 	if (tab === 'overview') {
@@ -1226,11 +931,17 @@ export function systemView(navigate: Navigate, tabParam?: string): void {
 			]),
 		];
 	} else if (tab === 'mcp') {
-		body = [notice, el('div', { class: 'sys-grid sys-mcp' }, [mcpSlot])];
+		body = [notice, el('div', { class: 'sys-grid sys-mcp' }, [connectSlot, mcpSlot])];
 	} else if (tab === 'agents') {
 		const agents = agentsTab(navigate);
 		void agents.load().catch((cause) => toast(`Could not load the agent settings: ${messageOf(cause)}`, 'error'));
 		body = [notice, agents.node];
+	} else if (tab === 'compose') {
+		body = [notice, composeSlot];
+	} else if (tab === 'diagnostics') {
+		const checks = diagnosticsTab();
+		void checks.load().catch((cause) => toast(`Could not load the checks: ${messageOf(cause)}`, 'error'));
+		body = [notice, checks.node];
 	} else {
 		configuration.node.hidden = true;
 		body = [notice, configuration.node];
@@ -1239,30 +950,17 @@ export function systemView(navigate: Navigate, tabParam?: string): void {
 	const anchor = body[body.length - 1]!;
 	let configSignature = '';
 
-	let latest: SystemDiagnostics | null = null;
 	let latestCaps: Capabilities | null = null;
 
-	// The two bar actions are shown once the diagnostics answer: without `admin` the page keeps its notice only.
-	const rawAction = iconButton(G.raw, 'Raw', () => {
-		if (latest !== null) openRaw(latest, latestCaps);
-	});
-	const composeAction = iconButton(G.composer, 'Compose configuration', () => {
-		const diag = latest;
-		if (diag === null) return;
-		void busy(composeAction, async () => {
-			// The composer's generators load on first use; they are not part of the screen's chunk.
-			const composer = await import('./config_composer.ts');
-			openComposer(composer, diag);
-		}).catch((cause) => toast(messageOf(cause), 'error'));
-	});
-	rawAction.hidden = composeAction.hidden = true;
+	// The bar action is shown once the diagnostics answer: without `admin` the page keeps its notice only.
+	const rawAction = iconButton(G.raw, 'Raw capabilities', () => openRaw(latestCaps));
+	rawAction.hidden = true;
 
 	/** The screen stays live (D-092: no refresh or pause controls) until the server refuses it. */
 	let auto = true;
 
 	function renderDiagnostics(diag: SystemDiagnostics): void {
-		latest = diag;
-		rawAction.hidden = composeAction.hidden = false;
+		rawAction.hidden = false;
 		tiles.status.set(diag.status.toUpperCase(), `v${diag.version}`);
 		tiles.status.node.classList.toggle('ok', diag.status === 'ok');
 		tiles.status.node.classList.toggle('warn', diag.status !== 'ok');
@@ -1296,8 +994,19 @@ export function systemView(navigate: Navigate, tabParam?: string): void {
 			capsSlot.append(capabilityGrid(diag.config, diag));
 			networkSlot.replaceChildren(networkPanel(diag));
 			configuration.node.hidden = false;
+			if (tab === 'mcp') connectSlot.replaceChildren(connectPanel(diag.config.publicUrl, navigate));
 		}
 		configuration.update(diag, changed);
+		if (tab === 'compose' && !composeBuilt) {
+			composeBuilt = true;
+			// The composer's generators load on first use; they are not part of the screen's chunk.
+			void import('./config_composer.ts')
+				.then((composer) => composeSlot.replaceChildren(composeTab(composer, diag)))
+				.catch((cause) => {
+					composeBuilt = false;
+					toast(messageOf(cause), 'error');
+				});
+		}
 	}
 
 	async function loadExtras(): Promise<void> {
@@ -1335,6 +1044,7 @@ export function systemView(navigate: Navigate, tabParam?: string): void {
 			notice.hidden = false;
 			// Nothing is coming to replace the loading placeholders; leave the notice to explain.
 			if (capsSlot.querySelector('.skeleton-group') !== null) clear(capsSlot);
+			if (!composeBuilt) clear(composeSlot);
 			const forbidden = isForbidden(cause);
 			noticeText.textContent = forbidden
 				? 'Access denied. The diagnostics endpoint requires the admin scope.'
@@ -1350,11 +1060,11 @@ export function systemView(navigate: Navigate, tabParam?: string): void {
 			title: 'System',
 			subtitle: 'Security posture, MCP capabilities, model providers and agent protocols',
 			tabs: systemTabs(tab),
-			actions: [composeAction, rawAction],
+			actions: [rawAction],
 		}, body),
 	);
-	// The composer drawer and the Raw modal live on the body: leaving the screen takes them down (BUG-2). The poll
-	// clears itself once the tab's content is gone.
+	// The Raw modal lives on the body: leaving the screen takes it down (BUG-2). The poll clears itself once the tab's
+	// content is gone.
 	onLeave(closeOverlays);
 	void load();
 	void loadExtras().catch((cause) => toast(`Could not load the MCP documents: ${messageOf(cause)}`, 'error'));

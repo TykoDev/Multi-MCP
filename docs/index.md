@@ -1,8 +1,8 @@
 # Multi-MCP documentation
 
-Multi-MCP (`tykotech-mcp` 0.2.0) is an MCP server with a real, sandboxed Chromium inside it, a live view where people
-can watch and take over, a private coding sandbox, agents and an encrypted state database. These pages are organised by
-the [Diátaxis](https://diataxis.fr/) model: tutorials to learn, how-to guides to get a task done, explanations to
+Multi-MCP (`multi-mcp` 0.2.0) is an MCP server with a real, sandboxed Chromium inside it, a live view where people can
+watch and take over, a private coding sandbox, agents and an encrypted state database. These pages are organised by the
+[Diátaxis](https://diataxis.fr/) model: tutorials to learn, how-to guides to get a task done, explanations to
 understand, and reference to look things up. Everything here is derived from the code; where something could not be
 verified, the page says so.
 

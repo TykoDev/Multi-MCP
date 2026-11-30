@@ -12,7 +12,7 @@
 <img alt="CI" src="https://img.shields.io/badge/CI-manual%20runs%20only-lightgrey">
 </p>
 
-Multi-MCP (`tykotech-mcp`) gives AI assistants a server-side Chromium they drive through MCP tools, and gives the people
+Multi-MCP (`multi-mcp`) gives AI assistants a server-side Chromium they drive through MCP tools, and gives the people
 supervising them a live view of the same browser where they can watch, take control and hand back. Around the browser it
 adds a private coding sandbox, an agent runtime with A2A 1.0, a file and prompt library, a vector memory and an
 encrypted state database, all behind one credential and scope model. It is for teams that want an assistant to browse,

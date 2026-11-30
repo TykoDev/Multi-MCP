@@ -89,7 +89,7 @@ Run these in a terminal in the `Multi-MCP` folder.
 | Start again               | the start script, or `docker compose up -d`                                                                |
 | See whether it is healthy | `docker compose ps` (both services say `healthy`)                                                          |
 | Update                    | `git pull` (or download the new ZIP over the folder, keeping `secrets/` and `.env`), then the start script |
-| Read the logs             | `docker compose logs tykotech-mcp` (the web app), `docker compose logs sandbox`                            |
+| Read the logs             | `docker compose logs multi-mcp` (the web app), `docker compose logs sandbox`                               |
 | Remove everything         | `docker compose down -v`: **deletes all data**; `secrets/` and `.env` stay                                 |
 
 **Back up** `secrets/ttk_db_key` somewhere apart from Docker's data: it encrypts every secret stored in the database
@@ -103,7 +103,7 @@ Run these in a terminal in the `Multi-MCP` folder.
 | `permission denied ... docker.sock` (Linux)                 | Your user may not use Docker yet: [post-install steps](https://docs.docker.com/engine/install/linux-postinstall/).                                                               |
 | `port is already allocated`                                 | Something else uses port 8787. Stop it, or change the first `8787` under `ports:` in `docker-compose.yml` and the port in `TTK_PUBLIC_URL`.                                      |
 | `unable to apply apparmor profile` (Linux)                  | The sandbox's AppArmor profile is missing: run the script again and enter your password at the `sudo` prompt.                                                                    |
-| The web app did not answer within 3 minutes                 | `docker compose ps` and `docker compose logs tykotech-mcp` say why.                                                                                                              |
+| The web app did not answer within 3 minutes                 | `docker compose ps` and `docker compose logs multi-mcp` say why.                                                                                                                 |
 | `Docker still holds data from an earlier Multi-MCP install` | Its key (`secrets/ttk_db_key`) is gone. Put your old `secrets/` folder back, or delete the old data with `docker compose down -v` (cannot be undone), then run the script again. |
 | Lost the administrator password or API key                  | Another administrator can reset it in the web app (**Users**, **API keys**); otherwise see [secrets/README.md](../../secrets/README.md#administrator-account).                   |
 

@@ -67,7 +67,7 @@ services, also give the container a network that reaches only allowed sites.
 
 ```yaml
 services:
-  tykotech-mcp:
+  multi-mcp:
     environment:
       TTK_MAX_SESSIONS: '4' # concurrent browsers (default 8)
       TTK_SESSION_TTL_S: '900' # close idle sessions after 15 minutes (default 1800)
@@ -80,12 +80,13 @@ Run `docker compose up -d`; Compose merges the override on its own. More:
 ## Step 4: Check what the server parsed
 
 ```sh
-docker compose run --rm --no-deps tykotech-mcp ttk doctor
+docker compose run --rm --no-deps multi-mcp ttk doctor
 ```
 
 `doctor` prints the parsed configuration and its warnings, never a secret, and exits 1 on an error. In the web app,
 **System › Configuration** shows every setting with its running value and whether it was set, defaulted or derived;
-**Compose configuration** drafts a `.env` and an override for you (nothing is written on the server).
+**System › Compose** drafts a `.env` and an override for you (nothing is written on the server), and **System ›
+Diagnostics** runs live checks of the MCP endpoint, a model provider, browser reach and the coding sandbox.
 
 ## Step 5: Give people and programs access
 
@@ -101,7 +102,7 @@ Give each client its own key with only the scopes it needs, and each person thei
 ```sh
 deno task doctor --new-key my-client --scopes mcp:invoke,view:watch --save
 # without Deno:
-docker compose run --rm --no-deps tykotech-mcp ttk doctor --new-key my-client --scopes mcp:invoke,view:watch
+docker compose run --rm --no-deps multi-mcp ttk doctor --new-key my-client --scopes mcp:invoke,view:watch
 ```
 
 The raw key is printed once; `--save` (checkout only) adds the hashed record to `secrets/ttk_api_keys.json`, which the
@@ -110,13 +111,13 @@ what each allows: [Managing access](../guides/managing-access.md).
 
 ## Step 6: Optional features
 
-| Feature                  | Turn it on                                                                                                                                |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Built-in agent, SlopLord | Add a model provider in **System › Agents** ([how](../guides/coding-sandbox-and-agents.md#model-providers)).                              |
-| Browser-typed secrets    | Fill in `secrets/ttk_secrets.json` ([format](../../secrets/README.md#browser-typed-secrets)), then `docker compose restart tykotech-mcp`. |
-| Credentialed git clones  | Fill in `secrets/ttk_git_remotes` ([format](../../secrets/README.md#git-remotes)), then `docker compose restart sandbox`.                 |
-| A2A peers                | `TTK_AGENT_PEERS_FILE` plus a token file ([how](../guides/coding-sandbox-and-agents.md#a2a)).                                             |
-| Prometheus metrics       | `TTK_METRICS=true` in an override ([monitoring](../guides/setting-up-monitoring.md)).                                                     |
+| Feature                  | Turn it on                                                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Built-in agent, SlopLord | Add a model provider in **System › Agents** ([how](../guides/coding-sandbox-and-agents.md#model-providers)).                           |
+| Browser-typed secrets    | Fill in `secrets/ttk_secrets.json` ([format](../../secrets/README.md#browser-typed-secrets)), then `docker compose restart multi-mcp`. |
+| Credentialed git clones  | Fill in `secrets/ttk_git_remotes` ([format](../../secrets/README.md#git-remotes)), then `docker compose restart sandbox`.              |
+| A2A peers                | `TTK_AGENT_PEERS_FILE` plus a token file ([how](../guides/coding-sandbox-and-agents.md#a2a)).                                          |
+| Prometheus metrics       | `TTK_METRICS=true` in an override ([monitoring](../guides/setting-up-monitoring.md)).                                                  |
 
 Next: connect your clients ([Connecting clients](../guides/connecting-clients.md)), or run the code from source
 ([3. Local development](03-local-development.md)).

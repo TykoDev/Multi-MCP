@@ -31,11 +31,11 @@
 		],
 		"component": {
 			"type": "application",
-			"bom-ref": "tykotech-mcp@0.2.0",
-			"name": "tykotech-mcp",
+			"bom-ref": "multi-mcp@0.2.0",
+			"name": "multi-mcp",
 			"version": "0.2.0",
 			"description": "Browser control with a live view, a coding sandbox and agents over MCP",
-			"purl": "pkg:generic/tykotech-mcp@0.2.0",
+			"purl": "pkg:generic/multi-mcp@0.2.0",
 			"licenses": [
 				{
 					"license": {
@@ -46,7 +46,7 @@
 			"properties": [
 				{
 					"name": "mcp:registry-name",
-					"value": "eu.tykotech/tykotech-mcp"
+					"value": "eu.tykotech/multi-mcp"
 				}
 			]
 		}
@@ -3008,7 +3008,7 @@
 				},
 				{
 					"name": "ttk:note",
-					"value": "unpinned apt install in tykotech-mcp"
+					"value": "unpinned apt install in multi-mcp"
 				}
 			]
 		},
@@ -3038,7 +3038,7 @@
 				},
 				{
 					"name": "ttk:note",
-					"value": "unpinned apt install in tykotech-mcp"
+					"value": "unpinned apt install in multi-mcp"
 				}
 			]
 		},
@@ -3068,7 +3068,7 @@
 				},
 				{
 					"name": "ttk:note",
-					"value": "unpinned apt install in tykotech-mcp"
+					"value": "unpinned apt install in multi-mcp"
 				}
 			]
 		},
@@ -3098,7 +3098,7 @@
 				},
 				{
 					"name": "ttk:note",
-					"value": "unpinned apt install in tykotech-mcp, tykotech-sandbox, tykotech-sandbox-workspace"
+					"value": "unpinned apt install in multi-mcp, tykotech-sandbox, tykotech-sandbox-workspace"
 				}
 			]
 		},
@@ -3128,7 +3128,7 @@
 				},
 				{
 					"name": "ttk:note",
-					"value": "unpinned apt install in tykotech-mcp"
+					"value": "unpinned apt install in multi-mcp"
 				}
 			]
 		},
@@ -3158,16 +3158,16 @@
 				},
 				{
 					"name": "ttk:note",
-					"value": "unpinned apt install in tykotech-mcp"
+					"value": "unpinned apt install in multi-mcp"
 				}
 			]
 		},
 		{
 			"type": "container",
-			"bom-ref": "img:tykotech-mcp@0.2.0",
-			"name": "tykotech-mcp",
+			"bom-ref": "img:multi-mcp@0.2.0",
+			"name": "multi-mcp",
 			"version": "0.2.0",
-			"purl": "pkg:oci/tykotech-mcp@0.2.0",
+			"purl": "pkg:oci/multi-mcp@0.2.0",
 			"scope": "required",
 			"licenses": [
 				{
@@ -3714,7 +3714,7 @@
 	],
 	"dependencies": [
 		{
-			"ref": "tykotech-mcp@0.2.0",
+			"ref": "multi-mcp@0.2.0",
 			"dependsOn": [
 				"jsr:@std/assert@1.0.19",
 				"jsr:@std/async@1.5.1",
@@ -3747,7 +3747,7 @@
 				"ws:@tykotech/gateway@0.2.0",
 				"ws:@tykotech/web@0.2.0",
 				"ws:@tykotech/cli@0.2.0",
-				"img:tykotech-mcp@0.2.0",
+				"img:multi-mcp@0.2.0",
 				"img:tykotech-sandbox@0.2.0",
 				"img:tykotech-sandbox-workspace@0.2.0",
 				"app:deno@2.9.7",
@@ -4281,7 +4281,7 @@
 			"dependsOn": []
 		},
 		{
-			"ref": "img:tykotech-mcp@0.2.0",
+			"ref": "img:multi-mcp@0.2.0",
 			"dependsOn": [
 				"img:denoland/deno@2.9.7",
 				"deb:chromium",

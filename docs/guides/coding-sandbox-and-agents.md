@@ -89,7 +89,7 @@ calls with the caller's current scopes, and stops when the model answers.
 
 ```yaml
 services:
-  tykotech-mcp:
+  multi-mcp:
     environment:
       TTK_MODEL_PROVIDERS_FILE: /run/secrets/ttk_model_providers
     secrets: [ttk_model_providers]
@@ -118,16 +118,17 @@ secrets:
 
 The file is copied in once; afterwards the database is the source (`ttk seed --force --only providers` re-copies).
 
-| Field                                            | Rule                                                                                                                            |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                             | `^[a-z][a-z0-9_-]{0,31}$`                                                                                                       |
-| `kind`                                           | `openai` or `anthropic` (which needs a key)                                                                                     |
-| `base_url`                                       | `https:` anywhere; `http:` to loopback; `http:` to a private host or service name with `allow_http`, a key included.            |
-| `models`, `default_model`                        | 1–64 model names; default the first.                                                                                            |
-| `api_key` / `api_key_file`                       | One or the other (`api_key_file` an absolute path); sealed in the database for `base_url`'s host only. Needs `TTK_DB_KEY_FILE`. |
-| `headers`                                        | ≤8 non-credential headers; `host` is refused.                                                                                   |
-| `max_tokens_param`                               | `max_tokens` (default) or `max_completion_tokens`.                                                                              |
-| `max_steps`, `max_output_tokens`, `token_budget` | Defaults 24, 4096, 400 000.                                                                                                     |
+| Field                                            | Rule                                                                                                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                                             | `^[a-z][a-z0-9_-]{0,31}$`                                                                                                                        |
+| `kind`                                           | `openai` or `anthropic` (which needs a key)                                                                                                      |
+| `base_url`                                       | `https:` anywhere; `http:` to loopback; `http:` to a private host or service name with `allow_http`, a key included.                             |
+| `models`, `default_model`                        | 1–64 model names; the default is a chat model, the first one when omitted.                                                                       |
+| `embedding_models`                               | Which of `models` embed (agent memory only, never a task or the default); omitted, those named `embed`, `bge`, `gte`, `e5`, `minilm` or `mpnet`. |
+| `api_key` / `api_key_file`                       | One or the other (`api_key_file` an absolute path); sealed in the database for `base_url`'s host only. Needs `TTK_DB_KEY_FILE`.                  |
+| `headers`                                        | ≤8 non-credential headers; `host` is refused.                                                                                                    |
+| `max_tokens_param`                               | `max_tokens` (default) or `max_completion_tokens`.                                                                                               |
+| `max_steps`, `max_output_tokens`, `token_budget` | Defaults 24, 4096, 400 000.                                                                                                                      |
 
 `http:` off loopback sends the key unencrypted, and the start-up log warns; `http:` to a public or link-local address is
 refused whatever the flag. A text task may name `provider` (and `model`); without one it uses the agent's own default
@@ -153,8 +154,12 @@ An owner-scoped vector store in `ttk.db` (needs `TTK_DATA_DIR`): `memory_save` (
 `{ id?, text, metadata? }`, creates the collection), `memory_search` (best matches first, optional metadata filter),
 `memory_list` (your collections and the default embedder) and `memory_delete` (items, or the whole collection; asks).
 The default embedder `builtin:lexical-512` is offline and matches shared words. For semantic search, list an embedding
-model (e.g. `text-embedding-3-small`) on an `openai`-kind provider and make it the default in System › Agents › **Agent
-memory** (or `PUT /api/v1/system/memory`). A collection keeps the embedder it was created with.
+model (e.g. `text-embedding-3-small`, `openai/text-embedding-3-large`) on a provider and make it the default in System ›
+Agents › **Agent memory** (or `PUT /api/v1/system/memory`). Any provider's embedding models are offered, whatever its
+`kind`: the gateway calls OpenAI-shaped `POST {base_url}/embeddings` with `Authorization: Bearer`. A model is an
+embedding model when `embedding_models` lists it, or by its name when that field is omitted; the editor's **embedding**
+toggle sets it. Embedding models are never offered to a task or as a default model. A collection keeps the embedder it
+was created with. System › Diagnostics › **Model provider** checks an embedding model with one embedding.
 
 ## A2A
 

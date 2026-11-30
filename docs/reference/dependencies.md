@@ -98,7 +98,7 @@ the provenance; they change only when necessary, with a comment at the changed s
 
 | Image                                                                                             | Base                                                                                   | System packages (`apt-get install --no-install-recommends`)                                                      |
 | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `tykotech-mcp:0.2.0` (`Dockerfile`)                                                               | `denoland/deno:2.9.7@sha256:fa335acd…` (build and runtime stages)                      | `chromium`, `chromium-sandbox`, `fonts-liberation`, `ca-certificates`, `dumb-init`, `ffmpeg`                     |
+| `multi-mcp:0.2.0` (`Dockerfile`)                                                                  | `denoland/deno:2.9.7@sha256:fa335acd…` (build and runtime stages)                      | `chromium`, `chromium-sandbox`, `fonts-liberation`, `ca-certificates`, `dumb-init`, `ffmpeg`                     |
 | `tykotech-sandbox:0.2.0` (`docker/Dockerfile.sandbox`)                                            | `denoland/deno:2.9.7@sha256:fa335acd…`                                                 | `bubblewrap`, `socat`, `git`, `python3`, `python3-pip`, `nodejs`, `npm`, `curl`, `ca-certificates`, `util-linux` |
 | `tykotech-sandbox-workspace:0.2.0` (`docker/Dockerfile.sandbox-workspace`, opt-in Docker backend) | `debian:trixie-slim@sha256:a99cfc51…`, with `/usr/bin/deno` copied from the Deno image | `socat`, `git`, `python3`, `python3-pip`, `nodejs`, `npm`, `curl`, `ca-certificates`, `util-linux`               |
 
@@ -137,6 +137,6 @@ version conflicts are recorded in `deno.lock`: each package resolves to exactly 
    `deno task build:image` and `deno task test:container` (and `test:sandbox` for the sandbox image).
 4. **Moving Deno** means a new digest in all three Dockerfiles and the `deno-version` in `ci.yml` at once
    (`docker buildx imagetools inspect denoland/deno:<tag>`); `tests/unit/images_test.ts` fails otherwise.
-5. **Scan.** `deno task audit` for the locked packages; scan the built images (`trivy image tykotech-mcp:0.2.0`) for
+5. **Scan.** `deno task audit` for the locked packages; scan the built images (`trivy image multi-mcp:0.2.0`) for
    Chromium and the OS packages; regenerate the [SBOM](sbom.md#generation-and-maintenance).
 6. **Record it** in [CHANGELOG.md](../../CHANGELOG.md) under `Security` when the update fixes an advisory.

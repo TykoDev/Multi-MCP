@@ -4,11 +4,15 @@
  * key `keep`, never a key value), the edits made to it, the host a kept key is bound to, and the editor's readings of
  * models and headers.
  */
-import { assertEquals, assertThrows } from '@std/assert';
+import { assert, assertEquals, assertThrows } from '@std/assert';
 import type { ManagedAgent, ManagedProvider, ModelProvidersConfig } from './api.ts';
 import {
+	choicesOf,
+	embeddingOf,
+	idOf,
 	inputOf,
 	keyWords,
+	modelsOf,
 	modelWords,
 	monogram,
 	netHostOf,
@@ -16,6 +20,7 @@ import {
 	parseModels,
 	protocolsOn,
 	storeOf,
+	withListed,
 	withoutProvider,
 	withProvider,
 } from './system_agents.ts';
@@ -127,4 +132,72 @@ Deno.test('system agents (D-158): an agent row reads its default model and the p
 	// A switch that does not apply is never shown as on, whatever it holds.
 	assertEquals(protocolsOn(agent({ applies: { model: true, a2a: true, a2ui: false, memory: true } })), ['A2A']);
 	assertEquals(protocolsOn(agent({ kind: 'peer', settings: null })), ['A2A']);
+});
+
+Deno.test('system agents (run system-ux-fixes): one Name field — the id is derived from it, unique and valid', () => {
+	const none = new Set<string>();
+	assertEquals(idOf('OpenRouter', none), 'openrouter');
+	assertEquals(idOf('Local Ollama', none), 'local-ollama');
+	assertEquals(idOf('Crème  brûlée / v2', none), 'creme-brulee-v2');
+	// A letter first (ID_PATTERN), a fallback for a name with no letters, and a suffix on a collision.
+	assertEquals(idOf('42 Labs', none), 'labs');
+	assertEquals(idOf('***', none), 'provider');
+	assertEquals(idOf('OpenRouter', new Set(['openrouter', 'openrouter-2'])), 'openrouter-3');
+	const long = idOf('A very long provider name that runs past the limit', new Set(['a-very-long-provider-name-th']));
+	assert(/^[a-z][a-z0-9_-]{0,31}$/.test(long), long);
+	assertEquals(long, 'a-very-long-provider-name-th-2');
+});
+
+Deno.test('system agents (run system-ux-fixes): the model chips — roles, the default, and what the PUT carries', () => {
+	const provider = {
+		models: ['gpt-4o', 'openai/text-embedding-3-large', 'TykoTech/qwen3-vl-embedding-8b'],
+		embedding_models: ['openai/text-embedding-3-large', 'TykoTech/qwen3-vl-embedding-8b'],
+	};
+	const saved = choicesOf(provider);
+	assertEquals(saved.map((choice) => [choice.name, choice.chosen, choice.embedding]), [
+		['gpt-4o', true, false],
+		['openai/text-embedding-3-large', true, true],
+		['TykoTech/qwen3-vl-embedding-8b', true, true],
+	]);
+	// An older gateway sends no roles: the name rule stands in.
+	assertEquals([...embeddingOf({ models: provider.models })], provider.embedding_models);
+	// A load appends what the list lacks, unchosen; a known name keeps its state.
+	const loaded = withListed(
+		saved,
+		['gpt-4o', 'gpt-4o-mini', 'nomic-embed-text', 'odd-embedder'],
+		new Set(['odd-embedder']),
+	);
+	assertEquals(loaded.slice(3).map((choice) => [choice.name, choice.chosen, choice.embedding]), [
+		['gpt-4o-mini', false, false],
+		['nomic-embed-text', false, true],
+		['odd-embedder', false, true],
+	]);
+	assertEquals(modelsOf(loaded, 'gpt-4o'), {
+		models: provider.models,
+		embedding_models: provider.embedding_models,
+		default_model: 'gpt-4o',
+	});
+	// The default follows the chosen chat models: never an embedding model, the first chat model when unset or gone.
+	const mini = loaded.map((choice) => choice.name === 'gpt-4o-mini' ? { ...choice, chosen: true } : choice);
+	assertEquals(modelsOf(mini, 'gpt-4o-mini').default_model, 'gpt-4o-mini');
+	assertEquals(modelsOf(mini, 'openai/text-embedding-3-large').default_model, 'gpt-4o');
+	const embeddingOnly = loaded.map((choice) => choice.name === 'gpt-4o' ? { ...choice, chosen: false } : choice);
+	assertEquals(modelsOf(embeddingOnly, 'gpt-4o'), {
+		models: provider.embedding_models,
+		embedding_models: provider.embedding_models,
+	});
+});
+
+Deno.test('system agents (run system-ux-fixes): a PUT keeps each model role and omits an empty default', () => {
+	const embeddingOnly: ManagedProvider = {
+		...FILE_PROVIDER,
+		models: ['nomic-embed-text'],
+		embedding_models: ['nomic-embed-text'],
+		default_model: '',
+	};
+	const input = inputOf(embeddingOnly);
+	assertEquals(input.embedding_models, ['nomic-embed-text']);
+	assertEquals('default_model' in input, false);
+	// From an older gateway (no roles), the PUT leaves them to the gateway's name rule.
+	assertEquals('embedding_models' in inputOf(FILE_PROVIDER), false);
 });

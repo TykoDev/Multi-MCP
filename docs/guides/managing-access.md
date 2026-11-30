@@ -41,7 +41,7 @@ A credential that names no scopes gets the four defaults. Tools outside a creden
 (`{ "id", "sha256", "scopes", "label"? }`) for you to add. The file is watched: an edit applies within a second, and a
 removed key stops at once together with its sign-ins, tasks, streams and signed links. Under Compose the file is a bind
 mount, so edit it in place (`--save` does); a replaced file reaches the container only when it is recreated
-(`docker compose up -d --force-recreate tykotech-mcp`). `doctor --new-key-set <prefix>` mints one single-scope key per
+(`docker compose up -d --force-recreate multi-mcp`). `doctor --new-key-set <prefix>` mints one single-scope key per
 scope.
 
 ## Accounts
@@ -62,11 +62,11 @@ run the start script) and start it: a changed record replaces that account's pas
   the account disabled or the user signs out.
 
 If no enabled account holds `admin`, the server warns at start-up. To recover, stop the gateway
-(`docker compose stop tykotech-mcp`), set the account's scopes offline (`--grant` replaces them), then start it again:
+(`docker compose stop multi-mcp`), set the account's scopes offline (`--grant` replaces them), then start it again:
 
 ```sh
 # Compose: on the data volume
-docker compose run --rm --no-deps tykotech-mcp \
+docker compose run --rm --no-deps multi-mcp \
   ttk doctor --grant admin --scopes mcp:invoke,view:watch,view:control,files:read,admin
 # A checkout: on ./data
 deno run --deny-ffi --allow-read=.,data --allow-write=data --allow-env=TTK_* \

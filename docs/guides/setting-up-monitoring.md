@@ -45,7 +45,7 @@ scrape_configs:
 `x-request-id`. Secrets, passwords and tokens are never logged.
 
 ```sh
-docker compose logs -f tykotech-mcp | jq 'select(.level == "warn" or .level == "error")'
+docker compose logs -f multi-mcp | jq 'select(.level == "warn" or .level == "error")'
 ```
 
 Worth alerting on: start-up lines `error: …` (exit 1, restart loop), `auth.login_failed`, `auth.login_throttled`,

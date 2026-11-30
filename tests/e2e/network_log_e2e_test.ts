@@ -192,7 +192,7 @@ Deno.test({
 					};
 				};
 				assertEquals(har.log.version, '1.2');
-				assertEquals(har.log.creator.name, 'tykotech-mcp');
+				assertEquals(har.log.creator.name, 'multi-mcp');
 				assertEquals(har.log.entries.length, payload.entries);
 				assert(payload.bytes <= 1_048_576);
 				for (const entry of har.log.entries) {

@@ -20,7 +20,7 @@ Deno.test('compose proof: the deployed tags are the release version and every ta
 	const tags = await deployedTags();
 	const { version } = JSON.parse(await Deno.readTextFile('deno.json'));
 	assert(tags.has(version), `deno.json version ${version}`);
-	// Only image references: `tykotech-mcp:8787` in a URL is a port, not a tag.
+	// Only image references: `multi-mcp:8787` in a URL is a port, not a tag.
 	assert(!tags.has('8787'), [...tags].join());
 });
 
@@ -81,7 +81,7 @@ Deno.test('compose proof: a path is inside the scratch folder only when it reall
 function resolved(scratch: string, over: Partial<ComposeConfig> = {}): ComposeConfig {
 	return {
 		services: {
-			'tykotech-mcp': { image: 'tykotech-mcp:verify-fxc' },
+			'multi-mcp': { image: 'multi-mcp:verify-fxc' },
 			sandbox: { image: 'tykotech-sandbox:verify-fxc' },
 		},
 		secrets: {
@@ -97,7 +97,7 @@ Deno.test('compose proof: the resolved stack runs only the tag and mounts only t
 	const scratch = resolve('tests/.scratch/sandbox-compose-x');
 	const expected = {
 		scratch,
-		images: { 'tykotech-mcp': 'tykotech-mcp:verify-fxc', sandbox: 'tykotech-sandbox:verify-fxc' },
+		images: { 'multi-mcp': 'multi-mcp:verify-fxc', sandbox: 'tykotech-sandbox:verify-fxc' },
 		required: ['ttk_admin_user'],
 	};
 	assertIsolated(resolved(scratch), expected);
@@ -109,9 +109,9 @@ Deno.test('compose proof: the resolved stack runs only the tag and mounts only t
 		],
 		[
 			resolved(scratch, {
-				services: { ...resolved(scratch).services, 'tykotech-mcp': { image: 'tykotech-mcp:0.2.0' } },
+				services: { ...resolved(scratch).services, 'multi-mcp': { image: 'multi-mcp:0.2.0' } },
 			}),
-			'not tykotech-mcp:verify-fxc',
+			'not multi-mcp:verify-fxc',
 		],
 		[
 			resolved(scratch, {
@@ -127,7 +127,7 @@ Deno.test('compose proof: the resolved stack runs only the tag and mounts only t
 		],
 		// A service nobody pinned, and a required secret nobody declared.
 		[
-			resolved(scratch, { services: { ...resolved(scratch).services, extra: { image: 'tykotech-mcp:0.2.0' } } }),
+			resolved(scratch, { services: { ...resolved(scratch).services, extra: { image: 'multi-mcp:0.2.0' } } }),
 			'does not pin',
 		],
 		[

@@ -18,7 +18,7 @@ Deno.test('version: the root and every workspace manifest, the image tag and VER
 		assertEquals((await json<{ version?: string }>(`${member}/deno.json`)).version, VERSION, member);
 	}
 	for (const file of ['deno.json', 'docker-compose.yml']) {
-		assert((await Deno.readTextFile(file)).includes(`tykotech-mcp:${VERSION}`), `${file}: the image tag`);
+		assert((await Deno.readTextFile(file)).includes(`multi-mcp:${VERSION}`), `${file}: the image tag`);
 	}
 });
 
@@ -39,14 +39,14 @@ interface ServerJson {
 Deno.test('registry entry: server.json carries the identity the server reports and every variable a deployer sets', async () => {
 	const entry = await json<ServerJson>('server.json');
 	assertEquals([entry.name, entry.version, entry.title, entry.description], [
-		'eu.tykotech/tykotech-mcp',
+		'eu.tykotech/multi-mcp',
 		VERSION,
 		SERVER_TITLE,
 		SERVER_DESCRIPTION,
 	]);
 	assertEquals(entry.packages.length, 1);
 	const [oci] = entry.packages;
-	assertEquals([oci!.registryType, oci!.identifier], ['oci', `tykotech-mcp:${VERSION}`]);
+	assertEquals([oci!.registryType, oci!.identifier], ['oci', `multi-mcp:${VERSION}`]);
 	assertEquals(oci!.transport, { type: 'streamable-http', url: 'http://localhost:8787/mcp' });
 	for (const key of ['$schema', 'remotes', 'repository']) {
 		assertEquals(entry[key], undefined, `${key}: set at publication`);

@@ -51,6 +51,6 @@ complete component inventory, licenses and the vulnerability-scanning process ar
 
 - **Code dependencies:** `deno task audit` (`deno audit`) checks the npm and JSR packages against known advisories.
 - **Images:** scan the built images for the Chromium, ffmpeg and Debian packages, for example
-  `trivy image tykotech-mcp:0.2.0` and `trivy image tykotech-sandbox:0.2.0`.
+  `trivy image multi-mcp:0.2.0` and `trivy image tykotech-sandbox:0.2.0`.
 - **CI:** `.github/workflows/ci.yml` includes a `deno audit` job, but CI is currently paused and runs only when started
   by hand (`workflow_dispatch`); until it runs on every change, run `deno task audit` before each release.

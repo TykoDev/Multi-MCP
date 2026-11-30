@@ -39,6 +39,7 @@ function provider(id: string, overrides: Partial<ModelProviderSettings> = {}): M
 		baseUrl: 'https://api.example.com/v1',
 		host: 'api.example.com',
 		models: ['m1'],
+		embeddingModels: [],
 		defaultModel: 'm1',
 		apiKey: PROVIDER_KEY,
 		keySource: 'file',

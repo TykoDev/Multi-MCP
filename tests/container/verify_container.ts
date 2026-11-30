@@ -26,7 +26,7 @@ import { grantedDocker } from '../../scripts/resolve_docker.ts';
 const args = parseArgs(Deno.args, { string: ['providers-fixture'] });
 const tagArg = args._[0] === undefined ? undefined : String(args._[0]);
 // The tag `deno task build:image` produces, when no tag is given.
-const IMAGE = tagArg ?? 'tykotech-mcp:0.2.0';
+const IMAGE = tagArg ?? 'multi-mcp:0.2.0';
 const CONTAINER = `ttk-verify-${crypto.randomUUID().slice(0, 8)}`;
 /** The signed-links leg runs in a container of its own, so the default run's tool set stays the default. */
 const LINKS_CONTAINER = `${CONTAINER}-links`;
@@ -1025,9 +1025,7 @@ try {
 	// so the check proves the names were set where the overrides had something to override.
 	const environs = await procEnvirons(CONTAINER, /chrom/i);
 	const browserEnv = environs.find((entry) => !entry.argv.some((arg) => arg.startsWith('--type=')));
-	const gatewayEnv = (await procEnvirons(CONTAINER, /deno|tykotech-mcp/)).find((entry) =>
-		entry.env.has('TTK_API_KEYS')
-	);
+	const gatewayEnv = (await procEnvirons(CONTAINER, /deno|multi-mcp/)).find((entry) => entry.env.has('TTK_API_KEYS'));
 	check(
 		'child env: the gateway itself holds the inline secret and exporter names the overrides target',
 		gatewayEnv !== undefined && (gatewayEnv.env.get('TTK_API_KEYS') ?? '') !== '' &&

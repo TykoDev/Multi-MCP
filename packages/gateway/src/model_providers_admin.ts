@@ -1,5 +1,6 @@
 /** Model providers live in the database. One source in force. Keys are sealed, write-only, and stay with their host. */
 import { anthropicClient, ModelProviderError, openAiClient } from '@tykotech/agents';
+import { looksLikeEmbeddingModel } from '@tykotech/wire';
 import * as z from 'zod';
 import { type Database, now } from './database.ts';
 import { modelGrantProven, providerNetHost } from './expansion.ts';
@@ -47,6 +48,7 @@ const ProviderInputSchema = z.object({
 	label: z.string().max(256).optional(),
 	base_url: z.string().max(4096),
 	models: z.array(z.string().max(256)).max(128),
+	embedding_models: z.array(z.string().max(256)).max(128).optional(),
 	default_model: z.string().max(256).optional(),
 	headers: z.record(z.string().max(256), z.string().max(4096)).optional(),
 	allow_http: z.boolean().optional(),
@@ -82,6 +84,8 @@ const MODELS_PROBE_TIMEOUT_MS = 20_000;
 /** The answer of the model-list probe. */
 export interface ModelsProbeAnswer {
 	readonly models: readonly string[];
+	/** Which of `models` look like embedding models by name — the editor's first guess, which it lets the admin flip. */
+	readonly embedding_models: readonly string[];
 }
 
 /** A validated PUT body. */
@@ -90,6 +94,7 @@ type ProviderInput = ModelProvidersPut['providers'][number];
 
 /** The optional fields a body may carry, in the order a row stores them. */
 const PASSTHROUGH_FIELDS = [
+	'embedding_models',
 	'headers',
 	'allow_http',
 	'max_tokens_param',
@@ -109,7 +114,10 @@ export interface ModelProviderAdminView {
 	readonly kind: 'openai' | 'anthropic';
 	readonly label: string;
 	readonly base_url: string;
+	/** Every listed model: the chat models, then the embedding models. */
 	readonly models: readonly string[];
+	/** Which of `models` are embedding models (memory only). */
+	readonly embedding_models: readonly string[];
 	readonly default_model: string;
 	readonly headers: Readonly<Record<string, string>>;
 	readonly allow_http: boolean;
@@ -330,7 +338,8 @@ export class ModelProvidersAdmin {
 		const options = { settings, ...(fetchImpl === undefined ? {} : { fetch: fetchImpl }) };
 		const client = settings.kind === 'anthropic' ? anthropicClient(options) : openAiClient(options);
 		try {
-			return { models: await client.listModels!(AbortSignal.timeout(MODELS_PROBE_TIMEOUT_MS)) };
+			const models = await client.listModels!(AbortSignal.timeout(MODELS_PROBE_TIMEOUT_MS));
+			return { models, embedding_models: models.filter(looksLikeEmbeddingModel) };
 		} catch (cause) {
 			if (cause instanceof ModelProviderError) {
 				throw new HttpProblem(
@@ -611,7 +620,8 @@ function adminView(
 		kind: settings.kind,
 		label: settings.label,
 		base_url: settings.baseUrl,
-		models: [...settings.models],
+		models: [...settings.models, ...settings.embeddingModels],
+		embedding_models: [...settings.embeddingModels],
 		default_model: settings.defaultModel,
 		headers: { ...settings.headers },
 		allow_http: settings.allowHttp,
@@ -639,8 +649,11 @@ export function entryOf(settings: ModelProviderSettings): Record<string, unknown
 		kind: settings.kind,
 		label: settings.label,
 		base_url: settings.baseUrl,
-		models: [...settings.models],
-		default_model: settings.defaultModel,
+		models: [...settings.models, ...settings.embeddingModels],
+		// Written out, as the defaults are: a later change of the name rule must not silently re-role a stored model.
+		embedding_models: [...settings.embeddingModels],
+		// An embedding-only provider has no chat default; the parser derives none from an absent field.
+		...(settings.defaultModel === '' ? {} : { default_model: settings.defaultModel }),
 		...(Object.keys(settings.headers).length === 0 ? {} : { headers: { ...settings.headers } }),
 		...(settings.allowHttp ? { allow_http: true } : {}),
 		max_tokens_param: settings.maxTokensParam,

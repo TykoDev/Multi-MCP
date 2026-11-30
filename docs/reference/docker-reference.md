@@ -23,7 +23,7 @@ setup: [Deploying to production](../guides/deploying-to-production.md).
 
 | File                                  | Builds or runs                                                                                                                                                                                                               |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile`                          | `tykotech-mcp:0.2.0`: Deno, the source, Chromium, ffmpeg.                                                                                                                                                                    |
+| `Dockerfile`                          | `multi-mcp:0.2.0`: Deno, the source, Chromium, ffmpeg.                                                                                                                                                                       |
 | `docker/Dockerfile.sandbox`           | `tykotech-sandbox:0.2.0`: the coding-sandbox service.                                                                                                                                                                        |
 | `docker/Dockerfile.sandbox-workspace` | `tykotech-sandbox-workspace:0.2.0`: per-workspace container (Docker backend).                                                                                                                                                |
 | `docker/ttk`                          | The image's maintenance command.                                                                                                                                                                                             |
@@ -37,12 +37,12 @@ setup: [Deploying to production](../guides/deploying-to-production.md).
 
 ## Docker Compose services
 
-| Service        | Image                                                             | Ports                                      | Purpose                                                       | Volumes                                          |
-| -------------- | ----------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------ |
-| `tykotech-mcp` | `tykotech-mcp:0.2.0` (built from `Dockerfile`)                    | `${TTK_BIND:-127.0.0.1}:8787:8787`         | The gateway: MCP, REST, A2A, live view, web app and Chromium. | `ttk-data:/data`                                 |
-| `sandbox`      | `tykotech-sandbox:0.2.0` (built from `docker/Dockerfile.sandbox`) | none published (8080 on `sandbox-private`) | Coding workspaces: one bubblewrap cage per command.           | `ttk-code:/work`, tmpfs `/tmp/ttk-sandbox` (64m) |
+| Service     | Image                                                             | Ports                                      | Purpose                                                       | Volumes                                          |
+| ----------- | ----------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------- | ------------------------------------------------ |
+| `multi-mcp` | `multi-mcp:0.2.0` (built from `Dockerfile`)                       | `${TTK_BIND:-127.0.0.1}:8787:8787`         | The gateway: MCP, REST, A2A, live view, web app and Chromium. | `ttk-data:/data`                                 |
+| `sandbox`   | `tykotech-sandbox:0.2.0` (built from `docker/Dockerfile.sandbox`) | none published (8080 on `sandbox-private`) | Coding workspaces: one bubblewrap cage per command.           | `ttk-code:/work`, tmpfs `/tmp/ttk-sandbox` (64m) |
 
-| Setting         | `tykotech-mcp`                                                                                                    | `sandbox`                                                                                                                |
+| Setting         | `multi-mcp`                                                                                                       | `sandbox`                                                                                                                |
 | --------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | User            | `1993:1993`                                                                                                       | `1993:1993`                                                                                                              |
 | Root filesystem | writable                                                                                                          | `read_only: true`                                                                                                        |
@@ -91,7 +91,7 @@ Variables the compose file sets itself on the gateway: `TTK_HOST=0.0.0.0`, `TTK_
 
 | Mount                                      | Service                  | Kind                                          | Holds                                                                                                    | Back up                     |
 | ------------------------------------------ | ------------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `ttk-data` → `/data`                       | `tykotech-mcp`           | named volume                                  | `ttk.db`, accounts, sign-ins, tasks, surfaces, profiles, share, recordings ([data model](data-model.md)) | **yes**                     |
+| `ttk-data` → `/data`                       | `multi-mcp`              | named volume                                  | `ttk.db`, accounts, sign-ins, tasks, surfaces, profiles, share, recordings ([data model](data-model.md)) | **yes**                     |
 | `ttk-code` → `/work`                       | `sandbox`                | named volume                                  | Coding workspaces (git checkouts, homes)                                                                 | if workspaces matter        |
 | tmpfs `/tmp/ttk-sandbox`                   | `sandbox`                | tmpfs, 64m, 0700                              | Service scratch                                                                                          | no                          |
 | `secrets/*` → `/run/secrets/*`             | both                     | Compose file secrets (bind mounts, read-only) | Keys, accounts, database key, tokens ([secrets/README.md](../../secrets/README.md))                      | `ttk_db_key` **separately** |
@@ -100,11 +100,11 @@ Variables the compose file sets itself on the gateway: `TTK_HOST=0.0.0.0`, `TTK_
 
 ## Network configuration
 
-| Network           | Kind                     | Members                   | Purpose                                                                      |
-| ----------------- | ------------------------ | ------------------------- | ---------------------------------------------------------------------------- |
-| `default`         | bridge                   | `tykotech-mcp`            | The published port and the gateway's outbound traffic (browsing, providers). |
-| `sandbox-private` | bridge, `internal: true` | `tykotech-mcp`, `sandbox` | Gateway → `http://sandbox:8080` only; nothing on it reaches outside.         |
-| `sandbox-egress`  | bridge                   | `sandbox`                 | The sandbox service's registry and git proxy; cages themselves have none.    |
+| Network           | Kind                     | Members                | Purpose                                                                      |
+| ----------------- | ------------------------ | ---------------------- | ---------------------------------------------------------------------------- |
+| `default`         | bridge                   | `multi-mcp`            | The published port and the gateway's outbound traffic (browsing, providers). |
+| `sandbox-private` | bridge, `internal: true` | `multi-mcp`, `sandbox` | Gateway → `http://sandbox:8080` only; nothing on it reaches outside.         |
+| `sandbox-egress`  | bridge                   | `sandbox`              | The sandbox service's registry and git proxy; cages themselves have none.    |
 
 Port mapping: only `8787` is published, on `TTK_BIND`. Chromium's DevTools (CDP) port is bound to loopback inside the
 gateway container and never published. The sandbox's `8080` is exposed on `sandbox-private` only. No CORS headers are
@@ -112,10 +112,10 @@ ever sent; cross-origin browser access is governed by `TTK_ALLOWED_ORIGINS`.
 
 ## The gateway image
 
-`tykotech-mcp:0.2.0` holds Deno 2.9.7, the source, Chromium and ffmpeg, and runs as `deno` (uid 1993) under `dumb-init`.
-It sets `TTK_HOST=0.0.0.0`, `TTK_PORT=8787`, `TTK_BROWSER_PATH=/usr/bin/chromium`, `TTK_FFMPEG=/usr/bin/ffmpeg`,
+`multi-mcp:0.2.0` holds Deno 2.9.7, the source, Chromium and ffmpeg, and runs as `deno` (uid 1993) under `dumb-init`. It
+sets `TTK_HOST=0.0.0.0`, `TTK_PORT=8787`, `TTK_BROWSER_PATH=/usr/bin/chromium`, `TTK_FFMPEG=/usr/bin/ffmpeg`,
 `TTK_DATA_DIR=/data`, `TTK_HEADLESS=true`, `TTK_LOG_FORMAT=json`, `DENO_DIR=/deno-dir`, `DENO_NO_PROMPT=1`, carries the
-label `io.modelcontextprotocol.server.name=eu.tykotech/tykotech-mcp`, and probes `scripts/healthcheck.ts` every 30 s.
+label `io.modelcontextprotocol.server.name=eu.tykotech/multi-mcp`, and probes `scripts/healthcheck.ts` every 30 s.
 
 **Multi-stage build.** The `build` stage copies `deno.json`, `deno.lock`, `packages`, `scripts` and `tests`, runs
 `deno cache --frozen` on the CLI and the health check, and `deno task build:web`. The runtime stage installs `chromium`,
@@ -244,7 +244,7 @@ networks:
 | Goal                      | Command                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------- |
 | Build both stack images   | `docker compose build`                                                                      |
-| Build only the gateway    | `deno task build:image` (`docker build -t tykotech-mcp:0.2.0 .`)                            |
+| Build only the gateway    | `deno task build:image` (`docker build -t multi-mcp:0.2.0 .`)                               |
 | Build the workspace image | `docker build -f docker/Dockerfile.sandbox-workspace -t tykotech-sandbox-workspace:0.2.0 .` |
 | Build from a mirror       | `docker compose build --build-arg DENO_IMAGE=<mirror>/denoland/deno:2.9.7@sha256:…`         |
 | Build, set up and start   | `./start.sh` or `start.cmd` / `start.ps1`                                                   |
@@ -256,19 +256,19 @@ networks:
 | Start all services                        | `docker compose up -d` (or the start script)                                                 |
 | Rebuild and restart                       | `docker compose up -d --build`                                                               |
 | Start one service                         | `docker compose up -d sandbox`                                                               |
-| Restart the gateway                       | `docker compose restart tykotech-mcp`                                                        |
-| Recreate after a secret file was replaced | `docker compose up -d --force-recreate tykotech-mcp`                                         |
+| Restart the gateway                       | `docker compose restart multi-mcp`                                                           |
+| Recreate after a secret file was replaced | `docker compose up -d --force-recreate multi-mcp`                                            |
 | Stop (data kept)                          | `docker compose down`                                                                        |
 | Reset to a clean state                    | `docker compose down -v` — **deletes `ttk-data` and `ttk-code`**; `secrets/` and `.env` stay |
 
 ### Viewing logs
 
-| Goal                     | Command                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| All services, follow     | `docker compose logs -f`                                                                    |
-| The gateway              | `docker compose logs -f tykotech-mcp`                                                       |
-| The sandbox              | `docker compose logs -f sandbox`                                                            |
-| Warnings and errors only | `docker compose logs -f tykotech-mcp \| jq 'select(.level == "warn" or .level == "error")'` |
+| Goal                     | Command                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------- |
+| All services, follow     | `docker compose logs -f`                                                                 |
+| The gateway              | `docker compose logs -f multi-mcp`                                                       |
+| The sandbox              | `docker compose logs -f sandbox`                                                         |
+| Warnings and errors only | `docker compose logs -f multi-mcp \| jq 'select(.level == "warn" or .level == "error")'` |
 
 The gateway logs one JSON object per line to stdout/stderr (`TTK_LOG_FORMAT=json` in the image); there is no log file
 inside the containers. Docker keeps them according to its logging driver (the sandbox: `json-file`, 3 × 10 MB).
@@ -279,17 +279,17 @@ inside the containers. Docker keeps them according to its logging driver (the sa
 | --------------------------- | -------------------------------------------------------------- |
 | Health and state            | `docker compose ps` (both services report `healthy`)           |
 | Health check history        | `docker inspect --format '{{json .State.Health}}' <container>` |
-| What the server would parse | `docker compose run --rm --no-deps tykotech-mcp ttk doctor`    |
-| A shell in the gateway      | `docker compose exec tykotech-mcp sh`                          |
+| What the server would parse | `docker compose run --rm --no-deps multi-mcp ttk doctor`       |
+| A shell in the gateway      | `docker compose exec multi-mcp sh`                             |
 | Resource use                | `docker stats`                                                 |
 | Network subnets             | `docker network inspect multi-mcp_sandbox-egress`              |
 
 ### Maintenance
 
 ```sh
-docker compose run --rm --no-deps tykotech-mcp ttk doctor          # what the server would parse
-docker compose run --rm --no-deps tykotech-mcp ttk seed --force    # re-copy providers file and browser secrets
-docker compose restart tykotech-mcp                                # a running server keeps what it loaded
+docker compose run --rm --no-deps multi-mcp ttk doctor          # what the server would parse
+docker compose run --rm --no-deps multi-mcp ttk seed --force    # re-copy providers file and browser secrets
+docker compose restart multi-mcp                                # a running server keeps what it loaded
 ```
 
 ## Data persistence and backup
@@ -300,9 +300,9 @@ project name (`<project>_ttk-data`). Back up two things, stored **separately**: 
 nothing.
 
 ```sh
-docker compose stop tykotech-mcp
+docker compose stop multi-mcp
 docker run --rm -v <project>_ttk-data:/data:ro -v "$PWD":/backup debian:stable-slim tar czf /backup/ttk-data.tgz -C /data .
-docker compose start tykotech-mcp
+docker compose start multi-mcp
 ```
 
 Restore by reversing it with the gateway stopped (extract into the volume, then start), with the **same**

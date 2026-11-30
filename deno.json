@@ -105,8 +105,8 @@
 			"command": "rm -rf packages/web/dist && deno bundle --platform browser --minify --code-splitting --outdir packages/web/dist packages/web/src/app.ts && deno bundle --platform browser --minify --outdir packages/web/dist packages/web/src/styles/app.css && deno bundle --platform browser --minify --outdir packages/web/dist/screens packages/web/src/styles/screens/tools.css packages/web/src/styles/screens/resources.css packages/web/src/styles/screens/agents.css packages/web/src/styles/screens/users.css packages/web/src/styles/screens/system.css && deno run --deny-ffi --allow-read=packages/web --allow-write=packages/web/dist scripts/build_icons.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/embed_live.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/embed_a2ui.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/embed_terminal.ts && deno bundle --platform browser --minify --outdir packages/web/dist/embed-src packages/web/src/styles/embed.css && deno run --deny-ffi --allow-read=packages/web --allow-write=packages/web/dist scripts/build_embed.ts"
 		},
 		"build:image": {
-			"description": "Build the bundled image tykotech-mcp:0.2.0 (docker compose build builds the whole stack)",
-			"command": "docker build -t tykotech-mcp:0.2.0 ."
+			"description": "Build the bundled image multi-mcp:0.2.0 (docker compose build builds the whole stack)",
+			"command": "docker build -t multi-mcp:0.2.0 ."
 		},
 		"ok": {
 			"description": "Pre-commit gate: fmt:check, lint, check, gate:tasks, gate:lock, test:unit",
@@ -153,7 +153,7 @@
 			"command": "deno test --deny-ffi --allow-run --allow-read=. --allow-env --allow-net=127.0.0.1 tests/stdio/"
 		},
 		"test:container": {
-			"description": "Verify the image (default tykotech-mcp:0.2.0; another: deno task test:container <tag>)",
+			"description": "Verify the image (default multi-mcp:0.2.0; another: deno task test:container <tag>)",
 			"command": "deno run --deny-ffi \"--allow-run=$(deno task -q resolve:docker || echo ttk-tier/no-docker-resolved)\" --allow-net --allow-read=. --allow-env tests/container/verify_container.ts"
 		},
 		"test:sandbox": {

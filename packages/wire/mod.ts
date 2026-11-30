@@ -1,6 +1,6 @@
 /**
- * `@tykotech/wire` — the live-view and A2UI contract, imported by both the gateway and the browser bundle. It depends
- * on nothing but Zod, so the bundle never carries the server's dependency graph.
+ * `@tykotech/wire` — the live-view and A2UI contract and the model-role rule, imported by both the gateway and the
+ * browser bundle. It depends on nothing but Zod, so the bundle never carries the server's dependency graph.
  */
 export {
 	type ClientMsg,
@@ -47,3 +47,4 @@ export {
 	validateA2uiJson,
 	validateA2uiTree,
 } from './src/a2ui.ts';
+export { looksLikeEmbeddingModel } from './src/models.ts';

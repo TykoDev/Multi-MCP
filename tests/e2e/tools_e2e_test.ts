@@ -72,7 +72,7 @@ Deno.test({
 			assertEquals([read.title, read.human_has_control], ['TykoTech Fixture Index', false]);
 			assert(read.viewport.width > 0 && read.viewport.height > 0 && read.tabs.length >= 1);
 			assertStringIncludes(read.page, h.site.nonce);
-			assertStringIncludes(read.page, 'The index page of the TykoTech-MCP fixture site.');
+			assertStringIncludes(read.page, 'The index page of the Multi-MCP fixture site.');
 			for (const tag of ['button', 'input', 'a']) indexOf(read, (e) => e.tag === tag);
 		});
 
