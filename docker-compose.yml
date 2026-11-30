@@ -9,8 +9,9 @@
 #   docker compose up -d --build
 #   open http://127.0.0.1:8787/      # sign in as admin with the password setup printed
 #
-# Host-specific settings live in `.env` (template: .env.example); nothing here needs editing. To serve the LAN, set
-# TTK_BIND=0.0.0.0 and TTK_PUBLIC_URL=http://<host address>:8787 there.
+# Host-specific settings live in `.env` (template: .env.example, which lists every variable this file reads); nothing
+# here needs editing. To serve the LAN, set TTK_BIND=0.0.0.0 and TTK_PUBLIC_URL=http://<host address>:8787 there, and
+# TTK_ALLOWED_HOSTS to every name you open it under.
 #
 # State: `ttk-data` holds /data/ttk.db; every secret stored there is AES-256-GCM sealed with secrets/ttk_db_key, a
 # Docker secret that is never on the volume. Back up both, separately.
@@ -26,26 +27,31 @@ services:
     image: multi-mcp:0.2.0
     user: '1993:1993'
     ports:
-      - '${TTK_BIND:-127.0.0.1}:8787:8787'
+      # One port, the same on the host and in the container, so TTK_PORT means one thing everywhere.
+      - '${TTK_BIND:-127.0.0.1}:${TTK_PORT:-8787}:${TTK_PORT:-8787}'
     volumes:
       - ttk-data:/data
     # Chromium's default 64 MB /dev/shm kills tabs mid-navigation.
     shm_size: '1gb'
     # The server and every browser session it launches share this limit (Sessions shows each session's share).
-    mem_limit: '${TTK_GATEWAY_MEMORY:-1536m}'
+    # TTK_GATEWAY_MEMORY is the earlier name, still read when TTK_MEMORY_LIMIT is unset.
+    mem_limit: '${TTK_MEMORY_LIMIT:-${TTK_GATEWAY_MEMORY:-1536m}}'
     # A fork or thread bomb from an escaped page stops here (every thread counts). Sized for TTK_MAX_SESSIONS' default
-    # of 8 browsers, each a few hundred threads, with headroom; the sandbox service's 512 would starve them.
+    # of 8 browsers, each a few hundred threads, with headroom; the sandbox service's 512 would starve them. Raising
+    # TTK_MAX_SESSIONS far past 8 needs this and TTK_MEMORY_LIMIT raised with it.
     pids_limit: 4096
     security_opt:
       # Chromium's setuid sandbox helper needs this profile. no-new-privileges is deliberately absent:
       # it would block the helper's setuid step, and the Chromium sandbox is the point.
       - seccomp:./docker/seccomp-chromium.json
     environment:
+      # Inside the container the server listens on every interface; TTK_BIND decides what the host publishes.
       TTK_HOST: '0.0.0.0'
-      TTK_PORT: '8787'
+      TTK_PORT: '${TTK_PORT:-8787}'
       # The address clients use. It opens the Host and Origin allowlists to that address.
-      TTK_PUBLIC_URL: '${TTK_PUBLIC_URL:-http://127.0.0.1:8787}'
-      # Optional overrides. Empty derives both lists from TTK_PUBLIC_URL; a value replaces the derived list.
+      TTK_PUBLIC_URL: '${TTK_PUBLIC_URL:-http://127.0.0.1:${TTK_PORT:-8787}}'
+      # Every name the server is reached under; empty derives it from TTK_PUBLIC_URL. The Origin list follows the
+      # hosts list unless TTK_ALLOWED_ORIGINS names its own.
       TTK_ALLOWED_HOSTS: '${TTK_ALLOWED_HOSTS:-}'
       TTK_ALLOWED_ORIGINS: '${TTK_ALLOWED_ORIGINS:-}'
       # Navigation allowlist; browser_head follows it too. Empty: unrestricted.
@@ -56,11 +62,34 @@ services:
       # Credentials a model types by name without seeing them. `{}` from setup; fill it in, then
       # `docker compose restart multi-mcp`. Copied into ttk.db once (secrets/README.md#browser-typed-secrets).
       TTK_SECRETS_FILE: /run/secrets/ttk_secrets
-      TTK_LOG_LEVEL: info
+      TTK_LOG_LEVEL: '${TTK_LOG_LEVEL:-info}'
       # The server's JavaScript heap limit; Chromium's memory is outside it, inside mem_limit above.
-      DENO_V8_FLAGS: '--max-old-space-size=${TTK_GATEWAY_HEAP_MB:-1024}'
+      # TTK_GATEWAY_HEAP_MB is the earlier name, still read when TTK_HEAP_MB is unset.
+      DENO_V8_FLAGS: '--max-old-space-size=${TTK_HEAP_MB:-${TTK_GATEWAY_HEAP_MB:-1024}}'
       # The container's limit, told to the server for the Sessions screen's memory meters (it cannot read cgroup).
-      TTK_MEMORY_LIMIT: '${TTK_GATEWAY_MEMORY:-1536m}'
+      TTK_MEMORY_LIMIT: '${TTK_MEMORY_LIMIT:-${TTK_GATEWAY_MEMORY:-1536m}}'
+      # Settings from .env (.env.example lists each with its default). Empty or unset keeps the server's default.
+      TTK_ALLOWED_DOMAINS_SCOPE: '${TTK_ALLOWED_DOMAINS_SCOPE:-}'
+      TTK_LOGIN_TTL_S: '${TTK_LOGIN_TTL_S:-}'
+      TTK_RATE_RPM: '${TTK_RATE_RPM:-}'
+      TTK_MAX_BODY_KB: '${TTK_MAX_BODY_KB:-}'
+      TTK_MAX_SESSIONS: '${TTK_MAX_SESSIONS:-}'
+      TTK_SESSION_TTL_S: '${TTK_SESSION_TTL_S:-}'
+      TTK_SESSION_OWNERSHIP: '${TTK_SESSION_OWNERSHIP:-}'
+      TTK_MAX_VIEWERS: '${TTK_MAX_VIEWERS:-}'
+      TTK_CAST_QUALITY: '${TTK_CAST_QUALITY:-}'
+      TTK_HUMAN_HANDOFF: '${TTK_HUMAN_HANDOFF:-}'
+      TTK_CONFIRM_DESTRUCTIVE: '${TTK_CONFIRM_DESTRUCTIVE:-}'
+      TTK_BROWSER_ARGS: '${TTK_BROWSER_ARGS:-}'
+      TTK_DISK_BUDGET_MB: '${TTK_DISK_BUDGET_MB:-}'
+      TTK_SIGNED_LINKS: '${TTK_SIGNED_LINKS:-}'
+      TTK_SIGNED_LINK_TTL_S: '${TTK_SIGNED_LINK_TTL_S:-}'
+      TTK_MCP_APPS: '${TTK_MCP_APPS:-}'
+      TTK_MCP_APPS_ORIGINS: '${TTK_MCP_APPS_ORIGINS:-}'
+      TTK_MCP_STATEFUL: '${TTK_MCP_STATEFUL:-}'
+      TTK_MCP_TOOL_GROUPS: '${TTK_MCP_TOOL_GROUPS:-}'
+      TTK_AGENT_TASK_TIMEOUT_S: '${TTK_AGENT_TASK_TIMEOUT_S:-}'
+      TTK_A2A_PUSH_ALLOWED_HOSTS: '${TTK_A2A_PUSH_ALLOWED_HOSTS:-}'
       # The coding sandbox, on the internal network. Its tools need the sandbox:execute scope.
       TTK_SANDBOX_URL: http://sandbox:8080
       # The bearer both services share; setup writes it. No depends_on on the sandbox: the gateway starts without it,
@@ -103,8 +132,9 @@ services:
     environment:
       # The same secret as the gateway's; read once at start, then the grant to it is revoked.
       TTK_SANDBOX_TOKEN_FILE: /run/secrets/ttk_sandbox_token
-      # Public clones (sandbox_clone) from these exact hosts, through the service's proxy. Empty turns them off.
-      TTK_SANDBOX_GIT_HOSTS: github.com,gitlab.com,bitbucket.org,codeberg.org
+      # Public clones (sandbox_clone) from these exact hosts, through the service's proxy. Empty turns them off, so this
+      # uses `-` rather than `:-`: unset keeps the four hosts, an empty TTK_SANDBOX_GIT_HOSTS= in .env means none.
+      TTK_SANDBOX_GIT_HOSTS: '${TTK_SANDBOX_GIT_HOSTS-github.com,gitlab.com,bitbucket.org,codeberg.org}'
       # Credentialed remotes, JSON [{"id", "url", "username"?, "token"?}]. `[]` from setup; fill it in, then
       # `docker compose restart sandbox`. Read once at start; credentials never enter a cage.
       TTK_SANDBOX_GIT_REMOTES_FILE: /run/secrets/ttk_git_remotes

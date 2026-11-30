@@ -9,6 +9,9 @@ and Origin allowlists, and browser-typed secrets. Why access works this way:
 | `ttk_`  | API key         | `deno task setup`, `doctor --new-key`, or an account's key (Users screen).           |
 | `ttks_` | Sign-in session | `POST /api/v1/auth/login` with a password or an API key (the web app uses a cookie). |
 
+Clients send either as `Authorization: Bearer <token>`; an API key may also go in `X-API-Key: <key>`, with the same
+effect ([connecting clients](connecting-clients.md#http)).
+
 With no credential configured, a loopback bind serves anonymous requests with `TTK_ANON_SCOPES` (and warns). Any other
 bind refuses to start without an API key or an account.
 

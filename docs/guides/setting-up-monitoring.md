@@ -49,8 +49,9 @@ docker compose logs -f multi-mcp | jq 'select(.level == "warn" or .level == "err
 ```
 
 Worth alerting on: start-up lines `error: …` (exit 1, restart loop), `auth.login_failed`, `auth.login_throttled`,
-`auth.csrf_failed`, `rate limit exceeded for …`, `… is not reachable; its tools are withheld`,
-`no enabled account holds the admin scope…`, `TTK_CHROMIUM_NO_SANDBOX is set…`, and any `level: "error"`.
+`auth.csrf_failed`, `auth.credential_refused` (a malformed or conflicting `X-API-Key`), `rate limit exceeded for …`,
+`… is not reachable; its tools are withheld`, `no enabled account holds the admin scope…`,
+`TTK_CHROMIUM_NO_SANDBOX is set…`, and any `level: "error"`.
 
 | Signal                | Source                                 | Alert                    |
 | --------------------- | -------------------------------------- | ------------------------ |

@@ -744,19 +744,114 @@ const SECRET_FILE_MODE = 0o644;
  */
 export const ENV_TEMPLATE =
 	`# Multi-MCP settings for Docker Compose. Change a value, save, then run the start script again
-# (or \`docker compose up -d\`). Every other setting: docs/reference/environment-variables.md.
+# (or \`docker compose up -d\`). Every setting in detail: docs/reference/environment-variables.md.
+#
+# The first block is what most people change. Everything below it is commented out at its default:
+# remove the leading \`# \` to change one. A commented line keeps the default, and so does an empty value, except where
+# the comment says otherwise.
+
+# --- Essentials ----------------------------------------------------------------------------------------------------
 
 # Which network address the web app listens on. 127.0.0.1 = this computer only; 0.0.0.0 = your whole network too.
 TTK_BIND=127.0.0.1
 
+# The port, the same on this computer and inside the container. Change TTK_PUBLIC_URL with it.
+TTK_PORT=8787
+
 # The address you type in the browser. For your network: http://<this computer's address>:8787
 TTK_PUBLIC_URL=http://127.0.0.1:8787
+
+# Every name you open the web app under, comma-separated, if more than the one in TTK_PUBLIC_URL
+# (127.0.0.1,localhost,192.168.1.10,mcp.example.com). Empty = TTK_PUBLIC_URL's name plus 127.0.0.1 and localhost.
+# A name missing here is refused, and the live view with it.
+TTK_ALLOWED_HOSTS=
 
 # Websites the browser may open, comma-separated (example.com,docs.example.com). Empty = any website.
 TTK_ALLOWED_DOMAINS=
 
 # Memory for the web app and every browser it runs (for example 1536m or 4g).
-TTK_GATEWAY_MEMORY=1536m
+TTK_MEMORY_LIMIT=1536m
+
+# --- Access --------------------------------------------------------------------------------------------------------
+
+# Browser page origins allowed to call the server, as bare names. Empty = the same names as TTK_ALLOWED_HOSTS.
+# TTK_ALLOWED_ORIGINS=
+# How long a sign-in lasts, in seconds (7 days).
+# TTK_LOGIN_TTL_S=604800
+# Requests per minute per credential.
+# TTK_RATE_RPM=120
+# Largest API request body in KiB (/mcp, sign-in and uploads have their own limits).
+# TTK_MAX_BODY_KB=256
+
+# --- Browser and live view -----------------------------------------------------------------------------------------
+
+# Browsers that may run at once. Each needs memory: raise TTK_MEMORY_LIMIT with it.
+# TTK_MAX_SESSIONS=8
+# Seconds an idle browser is kept before it is closed (and its live view with it).
+# TTK_SESSION_TTL_S=1800
+# Who may use a browser session: owner (the credential that opened it) or shared (every credential).
+# TTK_SESSION_OWNERSHIP=owner
+# People who may watch one browser at once.
+# TTK_MAX_VIEWERS=4
+# Live-view picture quality, 1-100 (lower uses less bandwidth).
+# TTK_CAST_QUALITY=60
+# Let a model hand a page to a person (browser_request_human).
+# TTK_HUMAN_HANDOFF=true
+# Ask the person before destructive tools run, when the client supports it.
+# TTK_CONFIRM_DESTRUCTIVE=true
+# What TTK_ALLOWED_DOMAINS judges: documents (pages) or all (every request; needs TTK_ALLOWED_DOMAINS set).
+# TTK_ALLOWED_DOMAINS_SCOPE=documents
+# Extra Chromium switches, comma-separated (for example --proxy-server=http://proxy:3128). Sandbox-weakening ones are
+# refused.
+# TTK_BROWSER_ARGS=
+
+# --- MCP clients ---------------------------------------------------------------------------------------------------
+
+# The live view inside MCP clients that support MCP Apps: control, watch or off. Beyond this computer it needs an
+# https TTK_PUBLIC_URL.
+# TTK_MCP_APPS=control
+# MCP Apps host origins (https://host) an embed may be bound to. Empty = any https origin the Origin list admits.
+# TTK_MCP_APPS_ORIGINS=
+# Sessions for MCP clients from 2025 (they are told to re-list tools after a change).
+# TTK_MCP_STATEFUL=true
+# Start with one entry tool per group; set false for a client that does not re-list tools.
+# TTK_MCP_TOOL_GROUPS=true
+
+# --- Files and links -----------------------------------------------------------------------------------------------
+
+# MiB the file share and recordings may use together.
+# TTK_DISK_BUDGET_MB=2048
+# Download links that need no credential (browser_file_link). Empty = on.
+# TTK_SIGNED_LINKS=true
+# Seconds a link lasts when the caller names none (10-3600).
+# TTK_SIGNED_LINK_TTL_S=3600
+
+# --- Agents and the coding sandbox ---------------------------------------------------------------------------------
+
+# Seconds a text or delegated agent task may run.
+# TTK_AGENT_TASK_TIMEOUT_S=600
+# Hosts A2A push notifications may be sent to, comma-separated. Empty = push off.
+# TTK_A2A_PUSH_ALLOWED_HOSTS=
+# Hosts the coding sandbox may clone public repositories from. An empty value turns cloning off.
+# TTK_SANDBOX_GIT_HOSTS=github.com,gitlab.com,bitbucket.org,codeberg.org
+
+# --- Operations ----------------------------------------------------------------------------------------------------
+
+# Log detail: debug, info, warn or error.
+# TTK_LOG_LEVEL=info
+# The server's own memory (JavaScript heap) in MiB, inside TTK_MEMORY_LIMIT; browsers use the rest.
+# TTK_HEAP_MB=1024
+
+# --- Docker sandbox backend (only with docker-compose.sandbox-docker.yml) -------------------------------------------
+
+# Group that owns the Docker socket (\`stat -c %g /var/run/docker.sock\`; 0 on Docker Desktop).
+# TTK_SANDBOX_DOCKER_GID=0
+# TTK_SANDBOX_WORKSPACE_IMAGE=tykotech-sandbox-workspace:0.2.0
+# TTK_SANDBOX_DOCKER_VOLUME=ttk-code
+# TTK_SANDBOX_DOCKER_SOCK_VOLUME=ttk-sandbox-sock
+
+# Not settable here: TTK_HOST must stay 0.0.0.0 inside the container (TTK_BIND above decides what is reachable), and
+# secrets are files in secrets/, never values in this file.
 `;
 
 /** Whether `path` exists (a stat needs only the directory's search right, so a file another uid owns still counts). */

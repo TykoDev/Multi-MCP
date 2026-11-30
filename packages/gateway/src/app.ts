@@ -30,6 +30,7 @@ import {
 	expansionOwner,
 	generateAccountKey,
 	holderNameOf,
+	presentedCredential,
 	type Principal,
 	principalFromAuthInfo,
 	VerifierChain,
@@ -523,9 +524,15 @@ export function createGatewayApp(deps: GatewayDeps): GatewayApp {
 			return await next();
 		}
 
-		// The Authorization header wins whenever it is present; only without one is the cookie read, and only a `ttks_`
-		// sign-in token is ever taken from it (`parseSessionCookie`).
-		const jar = c.req.header('authorization') === undefined
+		// `Authorization: Bearer` and `X-API-Key` are two spellings of one credential slot (`presentedCredential`).
+		// Either wins whenever it is present; only without both is the cookie read, and only a `ttks_` sign-in token is
+		// ever taken from it (`parseSessionCookie`).
+		const presented = presentedCredential(c.req.raw.headers);
+		if (presented.kind === 'refused') {
+			logger.warn('auth.credential_refused', { reason: presented.reason, path, source: remoteAddrOf(c) });
+			return problemResponse('invalid-request', c.get('requestId'), presented.detail);
+		}
+		const jar = presented.kind === 'none'
 			? parseSessionCookie(c.req.header('cookie'), cookieSpec.name)
 			: { kind: 'absent' as const };
 		if (jar.kind === 'refused') {
@@ -541,10 +548,11 @@ export function createGatewayApp(deps: GatewayDeps): GatewayApp {
 			return refused;
 		}
 		const cookieToken = jar.kind === 'token' ? jar.token : null;
+		// The SDK's gate reads only `Authorization`, so a cookie or an `X-API-Key` value is handed to it in that form:
+		// one verifier chain, one challenge, one rejection log line for every carrier.
+		const carried = cookieToken ?? (presented.kind === 'api-key' ? presented.token : null);
 		const result = await gate(
-			cookieToken === null
-				? c.req.raw
-				: new Request(c.req.url, { headers: { authorization: `Bearer ${cookieToken}` } }),
+			carried === null ? c.req.raw : new Request(c.req.url, { headers: { authorization: `Bearer ${carried}` } }),
 		);
 		if (result instanceof Response) {
 			if (cookieToken === null) return result;

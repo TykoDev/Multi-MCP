@@ -106,8 +106,11 @@ fi
 # 5. Start the stack in the background and wait until the web app answers.
 step "Starting Multi-MCP"
 docker compose up -d || fail "The stack could not be started. 'docker compose logs' shows why."
-address=$(docker compose port multi-mcp 8787 2>/dev/null | tail -n 1)
-address=$(printf '%s' "${address:-127.0.0.1:8787}" | sed 's/^0\.0\.0\.0:/127.0.0.1:/; s/^\[::\]:/127.0.0.1:/')
+# TTK_PORT from .env is the port on both sides of the mapping (docker-compose.yml).
+port=$(sed -n 's/^TTK_PORT=//p' .env 2>/dev/null | tail -n 1 | tr -d '[:space:]')
+case $port in '' | *[!0-9]*) port=8787 ;; esac
+address=$(docker compose port multi-mcp "$port" 2>/dev/null | tail -n 1)
+address=$(printf '%s' "${address:-127.0.0.1:$port}" | sed 's/^0\.0\.0\.0:/127.0.0.1:/; s/^\[::\]:/127.0.0.1:/')
 printf 'Waiting for the web app at http://%s/ ' "$address"
 ready=no
 tries=0
@@ -128,7 +131,7 @@ echo
 
 # The address you open: TTK_PUBLIC_URL from .env.
 url=$(sed -n 's/^TTK_PUBLIC_URL=//p' .env 2>/dev/null | tail -n 1)
-url=${url:-http://127.0.0.1:8787}
+url=${url:-http://127.0.0.1:$port}
 if [ "$open_browser" = yes ]; then
 	if command -v open >/dev/null 2>&1 && [ "$(uname -s)" = "Darwin" ]; then
 		open "$url/" || true

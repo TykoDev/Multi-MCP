@@ -6,6 +6,7 @@
 import { assert, assertEquals } from '@std/assert';
 import { PROVIDER_KEY_VARIABLE } from '../../scripts/check_tasks.ts';
 import { SECRET_TOKEN_FILE } from '../../packages/sandbox/src/token.ts';
+import { ENV_NAMES } from '../../packages/gateway/mod.ts';
 
 const read = (path: string): Promise<string> => Deno.readTextFile(path);
 
@@ -183,7 +184,8 @@ Deno.test('images: the sandbox CMD and the Docker overlay command, whole, and th
 	const compose = await read('docker-compose.yml');
 	const active = activeText(compose);
 	const hosts = [...active.matchAll(/^\s+TTK_SANDBOX_GIT_HOSTS: (.*)$/gm)].map((match) => match[1]);
-	assertEquals(hosts, ['github.com,gitlab.com,bitbucket.org,codeberg.org']);
+	// `-`, not `:-`: unset keeps the four forges, and an empty value in .env turns public clones off.
+	assertEquals(hosts, ["'${TTK_SANDBOX_GIT_HOSTS-github.com,gitlab.com,bitbucket.org,codeberg.org}'"]);
 	const sandbox = serviceBlock(compose, 'sandbox') ?? '';
 	assert(sandbox.includes('TTK_SANDBOX_GIT_HOSTS:') && sandbox.includes(`TTK_SANDBOX_GIT_REMOTES_FILE: ${remotes}`));
 	assert(sandbox.includes('    secrets:\n      - ttk_sandbox_token\n      - ttk_git_remotes\n'), 'as compose secrets');
@@ -198,7 +200,11 @@ Deno.test('stack: the gateway and the hardened sandbox, the token mounted by exa
 	assertEquals([...services.matchAll(/^ {2}([a-z0-9-]+):$/gm)].map((match) => match[1]), ['multi-mcp', 'sandbox']);
 	assert(!/a2a-peer|agent-runner|ttk_peer|ttk_agent_peers|ttk-peer-data|TTK_AGENT_PEERS_FILE|TTK_PEER_/.test(active));
 	const ports = [...active.matchAll(/^\s+ports:\n\s+- '([^']+)'$/gm)].map((match) => match[1]);
-	assertEquals(ports, ['${TTK_BIND:-127.0.0.1}:8787:8787'], 'only the gateway publishes, on the bind .env names');
+	assertEquals(
+		ports,
+		['${TTK_BIND:-127.0.0.1}:${TTK_PORT:-8787}:${TTK_PORT:-8787}'],
+		'only the gateway publishes, on the bind and the one port .env names',
+	);
 	const gateway = serviceBlock(compose, 'multi-mcp') ?? '';
 	const sandbox = serviceBlock(compose, 'sandbox') ?? '';
 	for (
@@ -265,4 +271,45 @@ Deno.test('sandbox: the AppArmor profile is docker-default with the cage mounts 
 	assert(!(serviceBlock(await read('docker-compose.yml'), 'multi-mcp') ?? '').includes('apparmor='));
 	const overlay = serviceBlock(await read('docker-compose.sandbox-docker.yml'), 'sandbox') ?? '';
 	assert(overlay.includes('    security_opt: !override\n') && !overlay.includes('apparmor='), 'the Docker backend');
+});
+
+Deno.test('stack: .env.example lists every variable the shipped compose files read, and nothing else', async () => {
+	const composed = new Set<string>();
+	for (const file of await composeFiles()) {
+		for (const match of activeText(await read(file)).matchAll(/\$\{(TTK_[A-Z0-9_]+)/g)) composed.add(match[1]!);
+	}
+	const example = await read('.env.example');
+	const listed = [...example.matchAll(/^(?:# )?(TTK_[A-Z0-9_]+)=/gm)].map((match) => match[1]!);
+	assertEquals(listed.length, new Set(listed).size, 'each variable once');
+	// The earlier names stay readable as fallbacks, and are not offered to a new install.
+	const aliases = ['TTK_GATEWAY_MEMORY', 'TTK_GATEWAY_HEAP_MB'];
+	assertEquals([...listed].sort(), [...composed].filter((name) => !aliases.includes(name)).sort());
+	// TTK_HOST must stay 0.0.0.0 in the container; TTK_BIND is its host-side twin.
+	assert(!listed.includes('TTK_HOST'));
+	// The essentials are the active lines; everything else is commented out at its default.
+	const active = [...example.matchAll(/^(TTK_[A-Z0-9_]+)=/gm)].map((match) => match[1]);
+	assertEquals(active, [
+		'TTK_BIND',
+		'TTK_PORT',
+		'TTK_PUBLIC_URL',
+		'TTK_ALLOWED_HOSTS',
+		'TTK_ALLOWED_DOMAINS',
+		'TTK_MEMORY_LIMIT',
+	]);
+	// Compose's own names, and the sandbox service's, are the only ones the gateway does not read: a typo in a
+	// pass-through would otherwise set a variable nothing reads.
+	const notGateway = new Set([
+		...aliases,
+		'TTK_BIND',
+		'TTK_HEAP_MB',
+		'TTK_SANDBOX_GIT_HOSTS',
+		'TTK_SANDBOX_DOCKER_GID',
+		'TTK_SANDBOX_WORKSPACE_IMAGE',
+		'TTK_SANDBOX_DOCKER_VOLUME',
+		'TTK_SANDBOX_DOCKER_SOCK_VOLUME',
+	]);
+	const gatewayNames = new Set<string>(ENV_NAMES);
+	for (const name of composed) {
+		if (!notGateway.has(name)) assert(gatewayNames.has(name), `${name} is passed to the gateway, which never reads it`);
+	}
 });

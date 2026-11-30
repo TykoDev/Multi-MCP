@@ -9,6 +9,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **API keys are also accepted as `X-API-Key: <key>`**, beside `Authorization: Bearer <key>`, on every authenticated
+  route (`/mcp`, REST, A2A). The value is handed to the same bearer gate, so verification, scopes, rate limit,
+  revocation and logging are those of a bearer key; like `Authorization` it shuts out the sign-in cookie and needs no
+  CSRF proof. It fails closed with `400 invalid-request` (logged as `auth.credential_refused`) when empty or
+  multi-valued, when it holds a `ttks_` sign-in, or when `Authorization` carries a different credential. The A2A cards
+  declare an `apiKey` security scheme as an alternative to `bearer`.
+- **`.env.example` lists every variable the Compose stack reads.** The essentials stay active (`TTK_BIND`, `TTK_PORT`,
+  `TTK_PUBLIC_URL`, `TTK_ALLOWED_HOSTS`, `TTK_ALLOWED_DOMAINS`, `TTK_MEMORY_LIMIT`); the rest are grouped and commented
+  out at their defaults: access (`TTK_ALLOWED_ORIGINS`, `TTK_LOGIN_TTL_S`, `TTK_RATE_RPM`, `TTK_MAX_BODY_KB`), browser
+  and live view (`TTK_MAX_SESSIONS`, `TTK_SESSION_TTL_S`, `TTK_SESSION_OWNERSHIP`, `TTK_MAX_VIEWERS`,
+  `TTK_CAST_QUALITY`, `TTK_HUMAN_HANDOFF`, `TTK_CONFIRM_DESTRUCTIVE`, `TTK_ALLOWED_DOMAINS_SCOPE`, `TTK_BROWSER_ARGS`),
+  MCP clients (`TTK_MCP_APPS`, `TTK_MCP_APPS_ORIGINS`, `TTK_MCP_STATEFUL`, `TTK_MCP_TOOL_GROUPS`), files and links
+  (`TTK_DISK_BUDGET_MB`, `TTK_SIGNED_LINKS`, `TTK_SIGNED_LINK_TTL_S`), agents and the sandbox
+  (`TTK_AGENT_TASK_TIMEOUT_S`, `TTK_A2A_PUSH_ALLOWED_HOSTS`, `TTK_SANDBOX_GIT_HOSTS`), operations (`TTK_LOG_LEVEL`,
+  `TTK_HEAP_MB`) and the Docker sandbox overlay. `docker-compose.yml` passes each one on as `${VAR:-}` (empty keeps the
+  server's default; `TTK_SANDBOX_GIT_HOSTS` keeps its four forges unless set, and empty turns clones off), and
+  `tests/unit/images_test.ts` holds the two files in step. `TTK_HOST` stays out: it is `0.0.0.0` in the container.
+
 - **Documentation reorganized by the Diátaxis model** under `docs/`: `getting-started/` (installation, configuration,
   local development), `guides/` (connecting clients, managing access, the coding sandbox and agents, the web app,
   production, monitoring, tests, development planning), `concepts/` (architectural overview, security model,
@@ -37,8 +55,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   so an unchanged record never overrides what the web app changed since.
 - **The default Compose stack** runs the gateway and the coding sandbox, mounts browser-typed secrets
   (`TTK_SECRETS_FILE`) and credentialed git remotes (`TTK_SANDBOX_GIT_REMOTES_FILE`) from `setup`'s placeholders, reads
-  `TTK_ALLOWED_DOMAINS` from `.env`, and gives the gateway `mem_limit: ${TTK_GATEWAY_MEMORY:-1536m}` and a heap of
-  `${TTK_GATEWAY_HEAP_MB:-1024}` MiB.
+  its settings from `.env`, and gives the gateway `mem_limit: ${TTK_MEMORY_LIMIT:-1536m}` and a heap of
+  `${TTK_HEAP_MB:-1024}` MiB.
 - **`ttk.db`, a SQLite database with sealed secrets.** It holds model providers, browser secrets and the link-signing
   key (AES-256-GCM) and the agents' vector memory. New commands: `setup` and `seed` (both `--force`/`-Force`),
   `doctor --new-db-key`, and `ttk` inside the gateway image; stdio opens the same database. Getting started:
@@ -215,6 +233,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 #### Other changes
 
+- **The Origin allowlist follows `TTK_ALLOWED_HOSTS`.** With `TTK_ALLOWED_ORIGINS` unset and `TTK_ALLOWED_HOSTS` set,
+  the Origin list is the same names, so a server opened under several names (loopback, a LAN address, a proxied domain)
+  needs one list, and its web app and live view work under each instead of answering `403 origin-forbidden`.
+  `TTK_ALLOWED_ORIGINS` still sets the Origin list on its own. Nothing changes for a deployment that sets neither.
+- **One Compose name per setting.** `TTK_PORT` in `.env` is the published port, the container's listen port and the
+  default `TTK_PUBLIC_URL`'s port; the start scripts read it too. `TTK_MEMORY_LIMIT` in `.env` sets the container's
+  `mem_limit` and the server's Sessions meters alike, and `TTK_HEAP_MB` the server's heap; the earlier
+  `TTK_GATEWAY_MEMORY` and `TTK_GATEWAY_HEAP_MB` are still read while the new names are unset, so an existing `.env`
+  keeps working. `TTK_LOG_LEVEL` is settable from `.env` (default `info`). The System screen's Compose override leaves
+  out every setting `docker-compose.yml` reads from `.env`, so a value is never set in both.
 - **The web app shows durations and times one way.** Uptime, session idle time and run-log durations read alike
   (`2 h 5 min`, `3 d 4 h`); relative times (files, skills, prompts, accounts, keys, workspaces) update live; the
   workspace tree marks each file with its kind's glyph, as Resources does.

@@ -13,65 +13,67 @@ anything listens. Secrets are never values in the environment: they are files th
 
 | Where                                | What goes there                                                                                                                                                                 |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.env` (beside `docker-compose.yml`) | The four settings most installs change (below). Written by `setup` from `.env.example`; git-ignored.                                                                            |
+| `.env` (beside `docker-compose.yml`) | The settings most installs change, active, and every other Compose setting commented out at its default (below). Written by `setup` from `.env.example`; git-ignored.           |
 | `secrets/`                           | API keys, the admin account, the database key, browser secrets, the sandbox token, git remotes. Written by `setup`; git-ignored ([secrets/README.md](../../secrets/README.md)). |
-| `docker-compose.override.yml`        | Any other setting, under the gateway's `environment:`; extra file secrets. Yours, git-ignored, merged by Compose automatically.                                                 |
+| `docker-compose.override.yml`        | A setting `.env` does not list, under the gateway's `environment:`; extra file secrets. Yours, git-ignored, merged by Compose automatically.                                    |
 | The web app (System)                 | Model providers, agent settings, memory embedder, per-credential origins, accounts — stored in the data volume.                                                                 |
 
 ## Step 1: Look at `.env`
 
-`setup` created `.env` from `.env.example`:
+`setup` created `.env` from `.env.example`. Its first block is what most installs change:
 
 ```sh
-# Which network address the web app listens on. 127.0.0.1 = this computer only; 0.0.0.0 = your whole network too.
-TTK_BIND=127.0.0.1
-
-# The address you type in the browser. For your network: http://<this computer's address>:8787
-TTK_PUBLIC_URL=http://127.0.0.1:8787
-
-# Websites the browser may open, comma-separated (example.com,docs.example.com). Empty = any website.
-TTK_ALLOWED_DOMAINS=
-
-# Memory for the web app and every browser it runs (for example 1536m or 4g).
-TTK_GATEWAY_MEMORY=1536m
+TTK_BIND=127.0.0.1                     # 127.0.0.1 = this computer only; 0.0.0.0 = your whole network too
+TTK_PORT=8787                          # the port, the same on this computer and in the container
+TTK_PUBLIC_URL=http://127.0.0.1:8787   # the address you type in the browser
+TTK_ALLOWED_HOSTS=                     # every name you open it under, if more than TTK_PUBLIC_URL's
+TTK_ALLOWED_DOMAINS=                   # websites the browser may open; empty = any website
+TTK_MEMORY_LIMIT=1536m                 # memory for the web app and every browser it runs
 ```
 
-Change a value, save, and run the start script again (or `docker compose up -d`).
+Below it, every other setting Compose passes on is commented out at its default, grouped by topic (access, browser and
+live view, MCP clients, files and links, agents and the sandbox, operations): remove the leading `#` to change one.
+Change a value, save, and run the start script again (or `docker compose up -d`). An `.env` from an earlier version
+keeps working: a missing line keeps its default, and `TTK_GATEWAY_MEMORY` is still read when `TTK_MEMORY_LIMIT` is
+unset.
 
-| Goal                         | In `.env`                                                                                     |
-| ---------------------------- | --------------------------------------------------------------------------------------------- |
-| Reach it from your network   | `TTK_BIND=0.0.0.0` and `TTK_PUBLIC_URL=http://<this computer's address>:8787`                 |
-| Behind your own domain       | `TTK_PUBLIC_URL=https://mcp.example.com` ([production](../guides/deploying-to-production.md)) |
-| Limit the websites it visits | `TTK_ALLOWED_DOMAINS=example.com,docs.example.com`                                            |
-| More memory for browsers     | `TTK_GATEWAY_MEMORY=4g`                                                                       |
+| Goal                             | In `.env`                                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------- |
+| Reach it from your network       | `TTK_BIND=0.0.0.0` and `TTK_PUBLIC_URL=http://<this computer's address>:8787`                 |
+| Open it under several names      | `TTK_ALLOWED_HOSTS=127.0.0.1,localhost,192.168.1.10,mcp.example.com`                          |
+| Behind your own domain           | `TTK_PUBLIC_URL=https://mcp.example.com` ([production](../guides/deploying-to-production.md)) |
+| Another port                     | `TTK_PORT=9000` and `TTK_PUBLIC_URL=http://127.0.0.1:9000`                                    |
+| Limit the websites it visits     | `TTK_ALLOWED_DOMAINS=example.com,docs.example.com`                                            |
+| More memory and browsers         | `TTK_MEMORY_LIMIT=4g` and `TTK_MAX_SESSIONS=12`                                               |
+| Keep idle live views open longer | `TTK_SESSION_TTL_S=7200`                                                                      |
 
-**Why `TTK_PUBLIC_URL` matters.** The server refuses requests whose `Host` header is not one it expects
-(`400
-host-forbidden`) and browser requests from an unexpected `Origin` (`403 origin-forbidden`), which guards against
-DNS rebinding and cross-site requests. Both lists are derived from `TTK_PUBLIC_URL`, so set it to exactly the address
-people and clients type. `TTK_ALLOWED_HOSTS` and `TTK_ALLOWED_ORIGINS` replace the derived lists when you need more than
-one name.
+**Why `TTK_PUBLIC_URL` and `TTK_ALLOWED_HOSTS` matter.** The server refuses requests whose `Host` header is not one it
+expects (`400 host-forbidden`) and browser requests from an unexpected `Origin` (`403 origin-forbidden`), which guards
+against DNS rebinding and cross-site requests. Both lists are derived from `TTK_PUBLIC_URL`, so a server you open under
+one address needs nothing else. Opened under more than one (this computer, a LAN address, a domain), name them all in
+`TTK_ALLOWED_HOSTS`: the Origin list follows it, so the web app and its live view work under each. A name left out is
+refused, and the live view with it. `TTK_ALLOWED_ORIGINS` sets the Origin list on its own, for the rare case it must
+differ.
 
 ## Step 2: Restrict where the browser goes
 
 With `TTK_ALLOWED_DOMAINS` empty, the browser may open any site. Setting it to a list (a host matches itself and its
 subdomains) makes Chromium refuse every off-list document request — links, redirects, pop-ups, iframes — before it is
-sent, and bounds the server-side `browser_head` tool too. `TTK_ALLOWED_DOMAINS_SCOPE=all` (set in an override) extends
-the check to every request and disables WebRTC. The allowlist is not a network boundary: on a network with internal
-services, also give the container a network that reaches only allowed sites.
+sent, and bounds the server-side `browser_head` tool too. `TTK_ALLOWED_DOMAINS_SCOPE=all` (in `.env`) extends the check
+to every request and disables WebRTC. The allowlist is not a network boundary: on a network with internal services, also
+give the container a network that reaches only allowed sites.
 
 ## Step 3: Set anything else in an override
 
-`.env` only reaches the names the compose files pass on. For anything else, create `docker-compose.override.yml` next to
+`.env` reaches only the names it lists. For anything else, create `docker-compose.override.yml` next to
 `docker-compose.yml`:
 
 ```yaml
 services:
   multi-mcp:
     environment:
-      TTK_MAX_SESSIONS: '4' # concurrent browsers (default 8)
-      TTK_SESSION_TTL_S: '900' # close idle sessions after 15 minutes (default 1800)
-      TTK_LOG_LEVEL: debug
+      TTK_METRICS: 'true' # Prometheus metrics (default off)
+      TTK_AGENT_TASK_RETENTION_S: '172800' # keep finished agent tasks two days (default one)
 ```
 
 Run `docker compose up -d`; Compose merges the override on its own. More:

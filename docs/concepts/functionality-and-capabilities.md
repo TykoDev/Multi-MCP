@@ -203,9 +203,9 @@ The sandbox, agent, memory and A2UI tools together are the **26 extension tools*
 ### 6. Identity, access and administration
 
 - **What it does.** Authenticates every request through one bearer gate whose verifier chain is sign-in session → API
-  key → loopback anonymous; signs people in with passwords (PBKDF2-SHA256, 100 000 iterations) or API keys into `ttks_`
-  sessions or an HttpOnly cookie; authorizes by 14 scopes; manages accounts, account keys, per-credential origin
-  overlays and offline recovery.
+  key → loopback anonymous, the key sent as `Authorization: Bearer` or `X-API-Key`; signs people in with passwords
+  (PBKDF2-SHA256, 100 000 iterations) or API keys into `ttks_` sessions or an HttpOnly cookie; authorizes by 14 scopes;
+  manages accounts, account keys, per-credential origin overlays and offline recovery.
 - **Why.** The server exposes a browser and code execution to the network; every call must be attributable and limited.
 - **How.** `packages/gateway/src/auth.ts`, `admin_auth.ts`, `users.ts`, `logins.ts`, `login_guard.ts` (per-source and
   per-username backoff), `session_cookie.ts` (Origin plus `x-ttk-csrf`), `keyreload.ts` (live reload of the key file),

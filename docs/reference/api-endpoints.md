@@ -24,17 +24,17 @@ registrations.
 
 ## Conventions
 
-| Topic          | Rule                                                                                                                                                                                                                                           |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentication | `Authorization: Bearer <token>`: `ttk_` API key or `ttks_` sign-in session. The web app uses an HttpOnly cookie instead.                                                                                                                       |
-| Cookie CSRF    | A cookie-authenticated `POST`/`PUT`/`PATCH`/`DELETE` needs this server's origin in `Origin` and the sign-in's CSRF value in `x-ttk-csrf`, else `403 csrf-failed`.                                                                              |
-| Public routes  | `/`, `/assets/*`, `/healthz`, `/favicon.ico`, `POST /api/v1/auth/login`, the agent cards, `/live/*` (ticket), `/api/v1/links/file` (signed token, while links are on). Everything else, unknown paths included, is `401` without a credential. |
-| Anonymous      | With no API key and no account configured, a loopback bind treats every request as the anonymous loopback principal with `TTK_ANON_SCOPES`.                                                                                                    |
-| Rate limit     | `TTK_RATE_RPM` per principal (default 120/min, burst a third). `x-ratelimit-remaining` on every authenticated response; `429` with `Retry-After`.                                                                                              |
-| Request id     | `x-request-id` is echoed, or a ULID is generated; it appears in every problem body.                                                                                                                                                            |
-| Body limits    | `/mcp` 4 MiB, sign-in 16 KiB, share upload 64 MiB (streamed), other API routes `TTK_MAX_BODY_KB` (256 KiB). Over: `413`.                                                                                                                       |
-| Paths          | Dot segments, encoded slashes or backslashes, `//`, and percent-encoded unreserved (`A-Z a-z 0-9 - . _ ~`) or control characters are `400` before anything else runs.                                                                          |
-| CORS           | Never sent.                                                                                                                                                                                                                                    |
+| Topic          | Rule                                                                                                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Authentication | `Authorization: Bearer <token>`: `ttk_` API key or `ttks_` sign-in session; or an API key as `X-API-Key: <key>`. Both headers at once must carry the same key; a `ttks_` token in `X-API-Key` is refused. The web app uses an HttpOnly cookie instead. |
+| Cookie CSRF    | A cookie-authenticated `POST`/`PUT`/`PATCH`/`DELETE` needs this server's origin in `Origin` and the sign-in's CSRF value in `x-ttk-csrf`, else `403 csrf-failed`.                                                                                      |
+| Public routes  | `/`, `/assets/*`, `/healthz`, `/favicon.ico`, `POST /api/v1/auth/login`, the agent cards, `/live/*` (ticket), `/api/v1/links/file` (signed token, while links are on). Everything else, unknown paths included, is `401` without a credential.         |
+| Anonymous      | With no API key and no account configured, a loopback bind treats every request as the anonymous loopback principal with `TTK_ANON_SCOPES`.                                                                                                            |
+| Rate limit     | `TTK_RATE_RPM` per principal (default 120/min, burst a third). `x-ratelimit-remaining` on every authenticated response; `429` with `Retry-After`.                                                                                                      |
+| Request id     | `x-request-id` is echoed, or a ULID is generated; it appears in every problem body.                                                                                                                                                                    |
+| Body limits    | `/mcp` 4 MiB, sign-in 16 KiB, share upload 64 MiB (streamed), other API routes `TTK_MAX_BODY_KB` (256 KiB). Over: `413`.                                                                                                                               |
+| Paths          | Dot segments, encoded slashes or backslashes, `//`, and percent-encoded unreserved (`A-Z a-z 0-9 - . _ ~`) or control characters are `400` before anything else runs.                                                                                  |
+| CORS           | Never sent.                                                                                                                                                                                                                                            |
 
 Request pipeline, in order: drain gate → `Host` allowlist → `Origin` allowlist → path and body limit → authenticate /
 CSRF → per-credential origins → rate limit → route scope check → handler.
@@ -245,5 +245,6 @@ embed. Both send `frame-ancestors 'none'`, `X-Frame-Options: DENY` and `Cache-Co
 | `internal`                                            | 500    | Unhandled error or failed store write.                                                                     |
 
 Other shapes: a missing or rejected credential on any authenticated route answers the SDK's OAuth body
-(`{ "error": "invalid_token", … }`) with a `WWW-Authenticate: Bearer` challenge; unparseable JSON is plain
-`400 Invalid JSON`.
+(`{ "error": "invalid_token", … }`) with a `WWW-Authenticate: Bearer` challenge, whichever header carried it; an
+`X-API-Key` that is empty, not one token, a `ttks_` sign-in, or different from the `Authorization` credential beside it
+is `400 invalid-request` (RFC 6750: one method per request). Unparseable JSON is plain `400 Invalid JSON`.
